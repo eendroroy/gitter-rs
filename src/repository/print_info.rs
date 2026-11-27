@@ -22,11 +22,16 @@ pub fn get_info_line(
 ) -> String {
     let lengths_context = if align == &BoolChoice::Always { lengths.as_ref() } else { None };
     let evaluation = evaluate_placeholders_styled(template, status, lengths_context);
-    template
-        .split(' ')
-        .map(|x| replace_placeholders(x, &evaluation))
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<String>>()
-        .join(" ")
-        .replace("\\s", " ")
+    let mut line = String::new();
+    for segment in template.split(' ') {
+        let rendered = replace_placeholders(segment, &evaluation);
+        if rendered.is_empty() {
+            continue;
+        }
+        if !line.is_empty() {
+            line.push(' ');
+        }
+        line.push_str(&rendered);
+    }
+    line.replace("\\s", " ")
 }

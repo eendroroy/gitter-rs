@@ -47,10 +47,10 @@ pub fn find_repo_dirs<P: AsRef<Path>>(target_dir: P, depth: usize) -> Vec<PathBu
         }
 
         if entry.file_type().is_dir() && !active_ignore_rules_stack.is_empty() {
-            let all_active_rules: Vec<&IgnoreRule> =
-                active_ignore_rules_stack.iter().flat_map(|(_, rules)| rules.iter()).collect();
-
-            if is_ignored(current_entry_path, &all_active_rules) {
+            if active_ignore_rules_stack
+                .iter()
+                .any(|(_, rules)| is_ignored(current_entry_path, rules))
+            {
                 it.skip_current_dir();
                 continue;
             }

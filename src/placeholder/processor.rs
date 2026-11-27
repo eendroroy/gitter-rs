@@ -3,10 +3,16 @@ use crate::repository::needed::Needed;
 use crate::repository::repositories::{Properties, PropertyLengths};
 use lazy_static::lazy_static;
 use regex::{Captures, Regex};
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 
 lazy_static! {
     static ref PLACEHOLDER_RE: Regex = Regex::new(r"\{_([a-z:]+?)(?::(\d+))?_\}").unwrap();
+    static ref HOLDER_INDEX: HashMap<String, usize> = HOLDERS
+        .iter()
+        .enumerate()
+        .map(|(idx, holder)| (holder.tag.clone(), idx))
+        .collect();
 }
 
 pub fn evaluate_placeholders(base_string: &str, status: &Properties) -> HashMap<String, String> {
@@ -15,15 +21,13 @@ pub fn evaluate_placeholders(base_string: &str, status: &Properties) -> HashMap<
     for caps in PLACEHOLDER_RE.captures_iter(base_string) {
         let full_tag = caps.get(0).unwrap().as_str();
 
-        if evaluation.contains_key(full_tag) {
-            continue;
-        }
-
-        let key = caps.get(1).unwrap().as_str();
-
-        if let Some(holder) = HOLDERS.iter().find(|h| h.tag == key) {
-            let value = (holder.value)(status, Some(&caps));
-            evaluation.insert(full_tag.to_string(), value);
+        if let Entry::Vacant(slot) = evaluation.entry(full_tag.to_string()) {
+            let key = caps.get(1).unwrap().as_str();
+            if let Some(index) = HOLDER_INDEX.get(key) {
+                let holder = &HOLDERS[*index];
+                let value = (holder.value)(status, Some(&caps));
+                slot.insert(value);
+            }
         }
     }
 
@@ -39,15 +43,13 @@ pub fn evaluate_placeholders_styled(
 
     for caps in PLACEHOLDER_RE.captures_iter(base_string) {
         let full_tag = caps.get(0).unwrap().as_str();
-        if evaluation.contains_key(full_tag) {
-            continue;
-        }
-
-        let key = caps.get(1).unwrap().as_str();
-
-        if let Some(holder) = HOLDERS.iter().find(|h| h.tag == key) {
-            let value = (holder.status)(status, Some(&caps), lengths);
-            evaluation.insert(full_tag.to_string(), value);
+        if let Entry::Vacant(slot) = evaluation.entry(full_tag.to_string()) {
+            let key = caps.get(1).unwrap().as_str();
+            if let Some(index) = HOLDER_INDEX.get(key) {
+                let holder = &HOLDERS[*index];
+                let value = (holder.status)(status, Some(&caps), lengths);
+                slot.insert(value);
+            }
         }
     }
     evaluation
