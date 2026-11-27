@@ -44,7 +44,7 @@ pub fn ignore_patterns(ignore_file: &str) -> Vec<IgnoreRule> {
     rules
 }
 
-pub fn is_ignored(repo_abs_path: &Path, rules: &Vec<&IgnoreRule>) -> bool {
+pub fn is_ignored(repo_abs_path: &Path, rules: &[IgnoreRule]) -> bool {
     for rule in rules {
         match rule {
             IgnoreRule::RepoPath(ignore_path, pattern) => {

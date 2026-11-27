@@ -13,9 +13,11 @@ lazy_static! {
 fn parse_duration_string(s: &str) -> Option<Duration> {
     let mut total_duration = Duration::zero();
     let mut matched_any = false;
+    let mut matched_len = 0usize;
 
     for cap in DURATION_REGEX.captures_iter(s) {
         matched_any = true;
+        matched_len += cap.get(0)?.as_str().len();
         let value = cap[1].parse::<i64>().ok()?;
         let unit = &cap[2];
 
@@ -30,9 +32,7 @@ fn parse_duration_string(s: &str) -> Option<Duration> {
         }
     }
 
-    if matched_any
-        && DURATION_REGEX.find_iter(s).map(|m| m.as_str().len()).sum::<usize>() == s.len()
-    {
+    if matched_any && matched_len == s.len() {
         Some(total_duration)
     } else {
         None
@@ -78,13 +78,9 @@ impl ParsedFilter {
             clause = &clause[1..];
         }
 
-        let parts: Vec<&str> = clause.splitn(2, ':').collect();
-        if parts.len() != 2 {
-            return None;
-        }
-
-        let prefix = parts[0].trim();
-        let value_str = parts[1].trim();
+        let (prefix, value_str) = clause.split_once(':')?;
+        let prefix = prefix.trim();
+        let value_str = value_str.trim();
 
         let filter_type = match prefix {
             "path" => FilterType::Path,
@@ -166,7 +162,7 @@ impl ParsedFilter {
         if self.negate { !matched } else { matched }
     }
 
-    fn evaluate_condition(&self, target_string: &String) -> bool {
+    fn evaluate_condition(&self, target_string: &str) -> bool {
         match &self.condition {
             FilterCondition::Exact(s) => target_string == s,
             FilterCondition::StartsWith(s) => target_string.starts_with(s),
@@ -298,11 +294,13 @@ impl<'a> Tokenizer<'a> {
     }
 
     fn current_char(&self) -> char {
-        self.input.chars().nth(self.cursor).unwrap_or('\0')
+        self.input[self.cursor..].chars().next().unwrap_or('\0')
     }
 
     fn advance(&mut self) {
-        self.cursor += 1;
+        if self.cursor < self.input.len() {
+            self.cursor += self.current_char().len_utf8();
+        }
     }
 
     fn skip_whitespace(&mut self) {
