@@ -1,10 +1,8 @@
 use crate::repository::needed::Needed;
-use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{command, find_repos};
-use crate::repository::print_info::print_info_line;
+use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
+use crate::cli::processor::helper::{command, find_repos, run_per_repo};
 use colored::Colorize;
 use std::path::absolute;
-use std::process::Stdio;
 
 pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArgs) {
     let repos = find_repos(repo, Needed::NONE).await;
@@ -13,18 +11,10 @@ pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArg
 
     let script = absolute(&scripting.path).expect("Unable to find script");
 
-    repos.props.iter().for_each(|status| {
-        print_info_line(&repo.info_template, status, Some(repos.lens), &repo.align, &cmd.show_info);
+    run_per_repo(repo, cmd, &repos, |status| {
+        let command_line = format!("{} {}", &bin.green(), script.to_string_lossy().yellow());
+        let command = command(bin, [script.as_os_str()], &status.repo_path);
 
-        if cmd.show_command == BoolChoice::Always {
-            println!("$ {} {}", &bin.green(), script.to_string_lossy().yellow());
-        }
-
-        let mut command = command(bin, [script.to_str().unwrap()], &status.repo_path);
-
-        if cmd.quiet {
-            command.stdout(Stdio::null());
-        }
-        command.status().expect("Unable to execute command");
+        (command_line, command)
     });
 }

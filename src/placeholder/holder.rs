@@ -253,15 +253,15 @@ define_holders! {
     {
         "dirty", "{_dirty_}", "Marker for uncommitted changes.",
 
-        |s, _c| s.dirty.clone(),
-        |s, _c, l| apply_style(&s.dirty, l.map(|i| i.dirty), Some(&STYLE.dirty_style))
+        |s, _c| s.dirty_marker().to_string(),
+        |s, _c, l| apply_style(s.dirty_marker(), l.map(|i| i.dirty), Some(&STYLE.dirty_style))
     }
 
     {
         "bare", "{_bare_}", "Marker for bare status.",
 
-        |s, _c| s.bare.clone(),
-        |s, _c, l| apply_style(&s.bare, l.map(|i| i.bare), Some(&STYLE.bare_style))
+        |s, _c| s.bare_marker().to_string(),
+        |s, _c, l| apply_style(s.bare_marker(), l.map(|i| i.bare), Some(&STYLE.bare_style))
     }
 
     {
@@ -309,8 +309,8 @@ define_holders! {
     {
         "shallow", "{_shallow_}", "Marker for shallow clones.",
 
-        |s, _c| s.shallow.clone(),
-        |s, _c, l| apply_style(&s.shallow, l.map(|i| i.shallow), Some(&STYLE.repo_state))
+        |s, _c| s.shallow_marker().to_string(),
+        |s, _c, l| apply_style(s.shallow_marker(), l.map(|i| i.shallow), Some(&STYLE.repo_state))
     }
 
     {

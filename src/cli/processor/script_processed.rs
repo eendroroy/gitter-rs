@@ -1,13 +1,20 @@
 use crate::placeholder::processor::needed_for;
-use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{command, find_repos};
-use crate::placeholder::processor::{evaluate_placeholders, replace_placeholders};
-use crate::print_error;
-use crate::repository::print_info::print_info_line;
+use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
+use crate::cli::processor::helper::{command, find_repos, run_per_repo};
+use crate::placeholder::processor::render_placeholders;
 use colored::Colorize;
 use std::fs;
 use std::path::absolute;
-use std::process::Stdio;
+
+fn shell_eval_args(bin: &str, script: &str) -> Vec<String> {
+    match bin {
+        "powershell" | "pwsh" => vec!["-Command".to_string(), format!("Invoke-Expression @'\n{}\n'@\n", script)],
+        "elvish" => vec!["-c".to_string(), format!("eval '{}'", script.replace("'", "''"))],
+        "fish" => vec!["-c".to_string(), format!("printf '%s' '{}' | source", script)],
+        "bash" | "zsh" => vec!["-c".to_string(), script.to_string()],
+        _ => vec!["-c".to_string(), script.to_string()],
+    }
+}
 
 pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptArgs) {
     let bin = shell_bin(resolve_shell(scpt.shell));
@@ -16,38 +23,17 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
     let original = fs::read_to_string(&script_path).expect("Unable to read script file contents");
     let repos = find_repos(repo, needed_for(&original)).await;
 
-    repos.props.iter().for_each(|status| {
-        let evaluation = evaluate_placeholders(&original, status);
-        let evaluated = replace_placeholders(&original, &evaluation);
+    run_per_repo(repo, cmd, &repos, |status| {
+        let evaluated = render_placeholders(&original, status);
+        let bin_args = shell_eval_args(bin, &evaluated);
 
-        print_info_line(&repo.info_template, status, Some(repos.lens), &repo.align, &cmd.show_info);
-        if cmd.show_command == BoolChoice::Always {
-            println!(
-                "$ {} {} # Modified In-Memory",
-                &bin.green(),
-                script_path.to_string_lossy().yellow()
-            );
-        }
+        let command_line = format!(
+            "{} {} # Modified In-Memory",
+            &bin.green(),
+            script_path.to_string_lossy().yellow()
+        );
+        let command = command(bin, &bin_args, &status.repo_path);
 
-        let bin_args = match bin {
-            "powershell" | "pwsh" => {
-                ["-Command", &format!("Invoke-Expression @'\n{}\n'@\n", evaluated)]
-            }
-            "elvish" => ["-c", &format!("eval '{}'", evaluated.replace("'", "''"))],
-            "fish" => ["-c", &format!("printf '%s' '{}' | source", evaluated)],
-            "bash" | "zsh" => ["-c", &evaluated],
-            _ => {
-                print_error!("Invalid shell ({})", bin);
-                std::process::exit(1);
-            }
-        };
-
-        let mut command = command(bin, bin_args, &status.repo_path);
-
-        if cmd.quiet {
-            command.stdout(Stdio::null());
-        }
-
-        command.status().expect("Unable to execute command");
+        (command_line, command)
     });
 }

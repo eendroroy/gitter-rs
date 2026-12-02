@@ -87,3 +87,59 @@ fn exec_resolves_repository_path_placeholders() {
         stderr: {}
     );
 }
+
+#[test]
+fn exec_preserves_argument_boundaries_after_placeholder_rendering() {
+    gitter_test!(
+        args: { "exec", "-d", "3", "-i", "never", "-c", "never", "-f", "name:repo_00", "printf", "[%s]", "{_name_} {_commit:c_}" }
+        stdout: {
+            "\\[repo_00 1\\]"
+        }
+        stderr: {}
+    );
+}
+
+#[test]
+fn exec_missing_program_is_reported_without_panic() {
+    gitter_test_partial!(
+        args: {
+            "exec",
+            "-d",
+            "3",
+            "-i",
+            "never",
+            "-c",
+            "never",
+            "-f",
+            "name:repo_00",
+            "definitely-missing-gitter-cmd"
+        }
+        stdout: { }
+        stderr: { "Unable to execute command" }
+    );
+}
+
+#[test]
+fn exec_preserves_embedded_quotes_in_rendered_arguments() {
+    gitter_test!(
+        args: {
+            "exec",
+            "-d",
+            "3",
+            "-i",
+            "never",
+            "-c",
+            "never",
+            "-f",
+            "name:repo_00",
+            "printf",
+            "%s",
+            "repo={_name_} quoted:\"x y\""
+        }
+        stdout: {
+            r#"repo=repo_00 quoted:"x y""#
+        }
+        stderr: {}
+    );
+}
+

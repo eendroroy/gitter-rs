@@ -16,6 +16,6 @@ pub fn get_repo_state(repository: &Repository) -> String {
     .to_string()
 }
 
-pub fn get_shallow(repository: &Repository) -> String {
-    if repository.is_shallow() { "shallow".to_string() } else { String::new() }
+pub fn get_shallow(repository: &Repository) -> bool {
+    repository.is_shallow()
 }

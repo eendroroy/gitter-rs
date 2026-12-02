@@ -15,27 +15,32 @@ categories = ["development-tools", "command-line-utilities"]
 exclude = ["target", ".github", ".cargo/cross", "Cross.toml", "Makefile.toml", "scripts"]
 
 [dependencies]
-chrono = "0.4.45"
-clap = { version = "4.6.7", features = ["derive", "wrap_help"] }
-clap_complete = "4.6.11"
-colored = "3.1.1"
-git2 = "0.21.0"
-lazy_static = "1.5.0"
-regex = "1.13.1"
-tokio = { version = "1.53.1", features = ["rt", "macros", "sync"] }
-walkdir = "2.5.0"
-tokei = "15.0.0"
-serde = { version = "1.0.229", features = ["derive"] }
-toml = "1.1.6"
+chrono = "0"
+clap = { version = "4", features = ["derive", "wrap_help"] }
+clap_complete = "4"
+colored = "3"
+git2 = "0"
+lazy_static = "1"
+regex = "1"
+tokio = { version = "1", features = ["rt", "macros", "sync"] }
+walkdir = "2"
+tokei = "15"
+serde = { version = "1", features = ["derive"] }
+toml = "1"
 
 [dev-dependencies]
-assert_cmd = "2.2.2"
-predicates = "3.1.4"
-ctor = "1.0.13"
+assert_cmd = "2"
+predicates = "3"
+ctor = "1"
+criterion = "0"
 
 [[bin]]
 name = "gitter"
 path = "src/main.rs"
+
+[[bench]]
+name = "repository_commands"
+harness = false
 
 [profile.release]
 opt-level = "s"           # Optimize for size

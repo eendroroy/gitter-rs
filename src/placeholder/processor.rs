@@ -8,30 +8,35 @@ use std::collections::HashMap;
 
 lazy_static! {
     static ref PLACEHOLDER_RE: Regex = Regex::new(r"\{_([a-z:]+?)(?::(\d+))?_\}").unwrap();
-    static ref HOLDER_INDEX: HashMap<String, usize> = HOLDERS
+    static ref HOLDER_INDEX: HashMap<&'static str, usize> = HOLDERS
         .iter()
         .enumerate()
-        .map(|(idx, holder)| (holder.tag.clone(), idx))
+        .map(|(idx, holder)| (holder.tag.as_str(), idx))
         .collect();
 }
 
-pub fn evaluate_placeholders(base_string: &str, status: &Properties) -> HashMap<String, String> {
+fn evaluate_with<F>(base_string: &str, mut render: F) -> HashMap<String, String>
+where
+    F: FnMut(usize, &Captures) -> String,
+{
     let mut evaluation = HashMap::new();
 
     for caps in PLACEHOLDER_RE.captures_iter(base_string) {
-        let full_tag = caps.get(0).unwrap().as_str();
+        let full_tag = caps.get(0).expect("placeholder tag").as_str();
 
         if let Entry::Vacant(slot) = evaluation.entry(full_tag.to_string()) {
-            let key = caps.get(1).unwrap().as_str();
+            let key = caps.get(1).expect("placeholder key").as_str();
             if let Some(index) = HOLDER_INDEX.get(key) {
-                let holder = &HOLDERS[*index];
-                let value = (holder.value)(status, Some(&caps));
-                slot.insert(value);
+                slot.insert(render(*index, &caps));
             }
         }
     }
 
     evaluation
+}
+
+pub fn evaluate_placeholders(base_string: &str, status: &Properties) -> HashMap<String, String> {
+    evaluate_with(base_string, |index, caps| (HOLDERS[index].value)(status, Some(caps)))
 }
 
 pub fn evaluate_placeholders_styled(
@@ -39,26 +44,36 @@ pub fn evaluate_placeholders_styled(
     status: &Properties,
     lengths: Option<&PropertyLengths>,
 ) -> HashMap<String, String> {
-    let mut evaluation = HashMap::new();
+    evaluate_with(base_string, |index, caps| (HOLDERS[index].status)(status, Some(caps), lengths))
+}
 
-    for caps in PLACEHOLDER_RE.captures_iter(base_string) {
-        let full_tag = caps.get(0).unwrap().as_str();
-        if let Entry::Vacant(slot) = evaluation.entry(full_tag.to_string()) {
-            let key = caps.get(1).unwrap().as_str();
-            if let Some(index) = HOLDER_INDEX.get(key) {
-                let holder = &HOLDERS[*index];
-                let value = (holder.status)(status, Some(&caps), lengths);
-                slot.insert(value);
+/// One-pass placeholder rendering with a per-string cache to avoid duplicate holder evaluation.
+pub fn render_placeholders(base_string: &str, status: &Properties) -> String {
+    let mut cache: HashMap<String, String> = HashMap::new();
+
+    PLACEHOLDER_RE
+        .replace_all(base_string, |caps: &Captures| {
+            let full_tag = caps.get(0).expect("placeholder tag").as_str();
+            if let Some(value) = cache.get(full_tag) {
+                return value.clone();
             }
-        }
-    }
-    evaluation
+
+            let key = caps.get(1).expect("placeholder key").as_str();
+            if let Some(index) = HOLDER_INDEX.get(key) {
+                let value = (HOLDERS[*index].value)(status, Some(caps));
+                cache.insert(full_tag.to_string(), value.clone());
+                value
+            } else {
+                full_tag.to_string()
+            }
+        })
+        .into_owned()
 }
 
 pub fn replace_placeholders(base_string: &str, evaluation: &HashMap<String, String>) -> String {
     PLACEHOLDER_RE
         .replace_all(base_string, |caps: &Captures| {
-            let full_tag = caps.get(0).unwrap().as_str();
+            let full_tag = caps.get(0).expect("placeholder tag").as_str();
 
             match evaluation.get(full_tag) {
                 Some(evaluated_value) => evaluated_value.clone(),
@@ -72,5 +87,7 @@ pub fn replace_placeholders(base_string: &str, evaluation: &HashMap<String, Stri
 pub fn needed_for(text: &str) -> Needed {
     PLACEHOLDER_RE
         .captures_iter(text)
-        .fold(Needed::NONE, |acc, caps| acc | Needed::for_tag(caps.get(1).unwrap().as_str()))
+        .fold(Needed::NONE, |acc, caps| {
+            acc | Needed::for_tag(caps.get(1).expect("placeholder key").as_str())
+        })
 }

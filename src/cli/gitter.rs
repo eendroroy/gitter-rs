@@ -95,6 +95,7 @@ pub enum GitterCommand {
     Meta(MetaArgs),
 
     /// Generate shell completion
+    #[command(alias = "completions")]
     Completion(CompletionArgs),
 
     /// Show help topics, e.g. `gitter help filters`
