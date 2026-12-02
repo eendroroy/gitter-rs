@@ -18,8 +18,8 @@ pub use bool_choice::BoolChoice;
 pub use completion_args::CompletionArgs;
 pub use help_args::{HelpArgs, HelpTopic};
 pub use meta_args::{
-    MetaAddArgs, MetaArgs, MetaCommand, MetaInitArgs, MetaListArgs, MetaRemoveArgs,
-    MetaRestoreArgs, MetaSaveArgs, MetaStatusArgs,
+    MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs,
+    MetaRemoveArgs, MetaStatusArgs, MetaSyncArgs,
 };
 pub use output_args::OutputArgs;
 pub use repo_args::RepoArgs;
@@ -91,7 +91,7 @@ pub enum GitterCommand {
     #[command(visible_alias = "s")]
     Script(ScriptArgs),
 
-    /// Create, save and restore the workspace metafile
+    /// Create, dump and sync the workspace metafile
     Meta(MetaArgs),
 
     /// Generate shell completion

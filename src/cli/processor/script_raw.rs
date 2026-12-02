@@ -1,6 +1,6 @@
-use crate::repository::needed::Needed;
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::processor::helper::{command, find_repos, run_per_repo};
+use crate::repository::needed::Needed;
 use colored::Colorize;
 use std::path::absolute;
 

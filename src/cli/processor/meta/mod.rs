@@ -1,26 +1,26 @@
 mod add;
+mod dump;
 mod init;
 mod list;
 mod plan;
 mod remove;
-mod restore;
-mod save;
 mod status;
+mod sync;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, RepoArgs};
 use crate::meta::{MetaFile, store};
 use crate::style::{ERROR, WARN};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
     match &args.command {
-        MetaCommand::Init(a) => init::init(repo, a),
-        MetaCommand::Add(a) => add::add(repo, a),
-        MetaCommand::Remove(a) => remove::remove(repo, a),
-        MetaCommand::Save(a) => save::save(repo, a).await,
-        MetaCommand::Restore(a) => restore::restore(repo, a).await,
-        MetaCommand::Status(a) => status::status(repo, a).await,
-        MetaCommand::List(a) => list::list(repo, a),
+        MetaCommand::Init(a) => init::init(repo, &args.file.file, a),
+        MetaCommand::Add(a) => add::add(repo, &args.file.file, a),
+        MetaCommand::Remove(a) => remove::remove(repo, &args.file.file, a),
+        MetaCommand::Dump(a) => dump::dump(repo, &args.file.file, a).await,
+        MetaCommand::Sync(a) => sync::sync(repo, &args.file.file, a).await,
+        MetaCommand::Status(a) => status::status(repo, &args.file.file, a).await,
+        MetaCommand::List(a) => list::list(repo, &args.file.file, a),
     }
 }
 
@@ -39,4 +39,9 @@ fn load_or_fail(path: &Path) -> MetaFile {
 
 fn write_or_fail(path: &Path, data: &MetaFile) {
     store::write(path, data).unwrap_or_else(|e| fail(e))
+}
+
+fn resolve_file(repo: &RepoArgs, root: &Option<PathBuf>, local: &Option<PathBuf>) -> PathBuf {
+    let file = local.clone().or_else(|| root.clone());
+    store::resolve(&repo.directory, &file)
 }

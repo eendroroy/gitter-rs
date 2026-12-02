@@ -8,4 +8,3 @@ pub fn render_template_args(args: &[String], props: &Properties) -> Vec<String> 
 
     args.iter().map(|arg| replace_placeholders(arg, &evaluation)).collect()
 }
-

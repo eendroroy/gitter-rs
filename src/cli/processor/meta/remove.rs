@@ -1,10 +1,11 @@
 use super::plan::Action;
-use super::{fail, load_or_fail, write_or_fail};
+use super::{fail, load_or_fail, resolve_file, write_or_fail};
 use crate::cli::gitter::{MetaRemoveArgs, RepoArgs};
-use crate::meta::{normalize_path, store};
+use crate::meta::normalize_path;
+use std::path::PathBuf;
 
-pub fn remove(repo: &RepoArgs, args: &MetaRemoveArgs) {
-    let file = store::resolve(&repo.directory, &args.file.file);
+pub fn remove(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaRemoveArgs) {
+    let file = resolve_file(repo, root_file, &args.file.file);
     let mut data = load_or_fail(&file);
 
     let mut doomed = Vec::new();

@@ -207,7 +207,7 @@ fn meta_list_reports_missing_file_and_lists_recorded_repositories() {
 }
 
 #[test]
-fn meta_list_and_restore_report_empty_metafiles() {
+fn meta_list_and_sync_report_empty_metafiles() {
     let sb = Sandbox::new("empty");
     assert!(sb.gitter(&["init"]).status.success());
 
@@ -215,7 +215,7 @@ fn meta_list_and_restore_report_empty_metafiles() {
     assert!(listed.status.success());
     assert!(err(&listed).contains("No repositories recorded"));
 
-    let restored = sb.gitter(&["restore"]);
+    let restored = sb.gitter(&["sync"]);
     assert!(restored.status.success());
     assert!(out(&restored).contains("No repositories recorded"));
 }
@@ -234,7 +234,7 @@ fn meta_rejects_a_metafile_from_a_newer_version() {
 fn meta_corrupt_file_is_an_error_not_empty() {
     let sb = Sandbox::new("corrupt");
     fs::write(sb.ws.join(".gitter.meta.toml"), "garbage").unwrap();
-    for args in [&["save", "--merge"][..], &["add", "u", "-N", "x"][..], &["restore"][..]] {
+    for args in [&["dump", "--merge"][..], &["add", "u", "-N", "x"][..], &["sync"][..]] {
         let o = sb.gitter(args);
         assert!(!o.status.success());
         assert!(err(&o).contains("Invalid metafile"));
@@ -256,7 +256,7 @@ fn meta_reads_legacy_layout() {
 }
 
 #[test]
-fn meta_restore_changes_repository_status_from_missing_to_ok() {
+fn meta_sync_changes_repository_status_from_missing_to_ok() {
     let sb = Sandbox::new("restore");
     sb.gitter(&["add", &sb.remote, "-p", "libs", "-N", "lib", "-b", "dev"]);
 
@@ -264,11 +264,11 @@ fn meta_restore_changes_repository_status_from_missing_to_ok() {
     assert!(!o.status.success());
     assert!(out(&o).contains("missing"));
 
-    let o = sb.gitter(&["restore", "--dry-run"]);
+    let o = sb.gitter(&["sync", "--dry-run"]);
     assert!(o.status.success());
     assert!(!sb.ws.join("libs/lib").exists());
 
-    let o = sb.gitter(&["restore", "-j", "2"]);
+    let o = sb.gitter(&["sync", "-j", "2"]);
     assert!(o.status.success(), "{}", err(&o));
     assert!(sb.ws.join("libs/lib/.git").exists());
 
@@ -276,38 +276,38 @@ fn meta_restore_changes_repository_status_from_missing_to_ok() {
     assert!(o.status.success(), "{}", out(&o));
     assert!(out(&o).contains("ok"));
 
-    let o = sb.gitter(&["restore"]);
+    let o = sb.gitter(&["sync"]);
     assert!(o.status.success());
     assert!(out(&o).contains("already cloned"));
 }
 
 #[test]
-fn meta_restore_reports_conflicting_directory() {
+fn meta_sync_reports_conflicting_directory() {
     let sb = Sandbox::new("conflict");
     sb.gitter(&["add", &sb.remote, "-N", "lib"]);
     fs::create_dir_all(sb.ws.join("lib")).unwrap();
     fs::write(sb.ws.join("lib/file"), "x").unwrap();
 
-    let o = sb.gitter(&["restore"]);
+    let o = sb.gitter(&["sync"]);
     assert!(!o.status.success());
     assert!(out(&o).contains("not empty"));
     assert!(err(&o).contains("1 of 1 repositories failed"));
 }
 
 #[test]
-fn meta_restore_reports_git_failures() {
+fn meta_sync_reports_git_failures() {
     let sb = Sandbox::new("restore-fail");
     let missing_remote = sb.root.join("missing-remote").to_string_lossy().to_string();
     sb.gitter(&["add", &missing_remote, "-N", "lib"]);
 
-    let o = sb.gitter(&["restore"]);
+    let o = sb.gitter(&["sync"]);
     assert!(!o.status.success());
     assert!(out(&o).contains("failed:"));
     assert!(err(&o).contains("1 of 1 repositories failed"));
 }
 
 #[test]
-fn meta_restore_skips_a_repository_with_a_different_remote() {
+fn meta_sync_skips_a_repository_with_a_different_remote() {
     let sb = Sandbox::new("restore-remote");
     sb.gitter(&["add", &sb.remote, "-N", "lib"]);
     let clone = sb.git(&["clone", "-q", &sb.remote, "lib"]);
@@ -316,7 +316,7 @@ fn meta_restore_skips_a_repository_with_a_different_remote() {
         sb.git(&["-C", "lib", "remote", "set-url", "origin", "https://other.invalid/repo.git"]);
     assert!(update_remote.status.success());
 
-    let o = sb.gitter(&["restore"]);
+    let o = sb.gitter(&["sync"]);
     assert!(!o.status.success());
     assert!(out(&o).contains("different remote"));
     assert!(err(&o).contains("1 of 1 repositories failed"));
@@ -353,7 +353,7 @@ fn meta_status_reports_wrong_branch_dirty_and_wrong_remote() {
 }
 
 #[test]
-fn meta_save_merges_repositories_prunes_missing_entries_and_reports_untracked() {
+fn meta_dump_merges_repositories_prunes_missing_entries_and_reports_untracked() {
     let sb = Sandbox::new("save");
     sb.gitter(&["add", &sb.remote, "-N", "lib", "--clone"]);
     sb.gitter(&["add", &sb.remote, "-N", "gone"]);
@@ -367,17 +367,17 @@ fn meta_save_merges_repositories_prunes_missing_entries_and_reports_untracked() 
     let o = sb.gitter(&["status"]);
     assert!(out(&o).contains("untracked"));
 
-    let o = sb.gitter(&["save", "--merge", "--prune", "--dry-run"]);
+    let o = sb.gitter(&["dump", "--merge", "--prune", "--dry-run"]);
     assert!(o.status.success(), "{}", err(&o));
     assert!(sb.metafile().contains("gone"));
 
-    assert!(sb.gitter(&["save", "--merge", "--prune"]).status.success());
+    assert!(sb.gitter(&["dump", "--merge", "--prune"]).status.success());
     let file = sb.metafile();
     assert!(file.contains("path = \"extra\""));
     assert!(file.contains("path = \"lib\""));
     assert!(!file.contains("gone"));
 
-    assert!(sb.gitter(&["save"]).status.success());
+    assert!(sb.gitter(&["dump"]).status.success());
     assert!(sb.metafile().contains("path = \"extra\""));
 }
 
@@ -391,9 +391,37 @@ fn meta_commands_write_to_a_custom_metafile_path() {
 }
 
 #[test]
-fn meta_save_prune_requires_merge() {
+fn meta_uses_root_file_and_subcommand_file_overrides_it() {
+    let sb = Sandbox::new("meta-root-file");
+    let o = sb.gitter(&["--file", "root.toml", "add", &sb.remote, "-N", "one"]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(sb.ws.join("root.toml").exists());
+    assert!(!sb.ws.join(".gitter.meta.toml").exists());
+
+    let o = sb.gitter(&[
+        "--file",
+        "root.toml",
+        "add",
+        &sb.remote,
+        "-N",
+        "two",
+        "--file",
+        "override.toml",
+    ]);
+    assert!(o.status.success(), "{}", err(&o));
+    assert!(sb.ws.join("override.toml").exists());
+
+    let root = fs::read_to_string(sb.ws.join("root.toml")).unwrap();
+    let override_file = fs::read_to_string(sb.ws.join("override.toml")).unwrap();
+    assert!(root.contains("path = \"one\""));
+    assert!(!root.contains("path = \"two\""));
+    assert!(override_file.contains("path = \"two\""));
+}
+
+#[test]
+fn meta_dump_prune_requires_merge() {
     let sb = Sandbox::new("prune-requires-merge");
-    let o = sb.gitter(&["save", "--prune"]);
+    let o = sb.gitter(&["dump", "--prune"]);
     assert!(!o.status.success());
     assert!(err(&o).contains("--merge"));
 }

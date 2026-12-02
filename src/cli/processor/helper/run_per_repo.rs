@@ -29,12 +29,7 @@ where
         }
 
         if let Err(e) = command.status() {
-            print_error!(
-                "Unable to execute command in {}: {}",
-                repo_status.repo_path,
-                e
-            );
+            print_error!("Unable to execute command in {}: {}", repo_status.repo_path, e);
         }
     });
 }
-

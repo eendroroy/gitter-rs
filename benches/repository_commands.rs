@@ -1,5 +1,5 @@
 use assert_cmd::cargo::cargo_bin;
-use criterion::{criterion_group, criterion_main, Criterion};
+use criterion::{Criterion, criterion_group, criterion_main};
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
@@ -69,18 +69,7 @@ fn bench_repository_commands(c: &mut Criterion) {
     c.bench_function("exec_echo", |b| {
         b.iter(|| {
             run_gitter(&[
-                "exec",
-                "-C",
-                ".local",
-                "-d",
-                "3",
-                "-i",
-                "never",
-                "-c",
-                "never",
-                "-q",
-                "echo",
-                "ok",
+                "exec", "-C", ".local", "-d", "3", "-i", "never", "-c", "never", "-q", "echo", "ok",
             ]);
         });
     });
@@ -88,4 +77,3 @@ fn bench_repository_commands(c: &mut Criterion) {
 
 criterion_group!(benches, bench_repository_commands);
 criterion_main!(benches);
-
