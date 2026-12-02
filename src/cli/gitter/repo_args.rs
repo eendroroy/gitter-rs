@@ -5,7 +5,7 @@ use std::path::PathBuf;
 #[derive(Args, Debug, Clone)]
 pub struct RepoArgs {
     /// Working directory, if not provided current directory will be used
-    #[arg(short = 'C', long = "pwd", default_value = ".", value_hint = ValueHint::DirPath, global = true)]
+    #[arg(short = 'C', long = "pwd", alias = "cwd", default_value = ".", value_hint = ValueHint::DirPath, global = true)]
     pub directory: PathBuf,
 
     /// Max depth to traverse subdirectories

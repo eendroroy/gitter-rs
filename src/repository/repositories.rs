@@ -1,8 +1,9 @@
 use crate::cli::gitter::RepoArgs;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::needed::Needed;
-use crate::placeholder::processor::{evaluate_placeholders, replace_placeholders};
+use crate::placeholder::processor::render_placeholders;
 use crate::repository::helper::{
+    BARE, DIRTY, SHALLOW,
     get_absolute_path, get_absolute_time, get_bare, get_branch_count, get_commit_count,
     get_current_branch, get_current_commit_info, get_dirty, get_relative_path, get_relative_time,
     get_commit_summary, get_remote, get_remote_count, get_repo_name, get_repo_size, get_repo_state,
@@ -37,16 +38,14 @@ pub struct Properties {
     pub relative_time: String,
     pub relative_time_combined: String,
     pub absolute_time: String,
-    pub dirty: String,
     pub is_dirty: bool,
-    pub bare: String,
     pub is_bare: bool,
     pub top_lang: String,
     pub upstream: String,
     pub ahead: String,
     pub behind: String,
     pub repo_state: String,
-    pub shallow: String,
+    pub is_shallow: bool,
     pub user_name: String,
     pub user_email: String,
     pub commit_summary: String,
@@ -57,12 +56,27 @@ pub struct Properties {
 }
 
 impl Properties {
+    #[inline]
+    pub fn dirty_marker(&self) -> &'static str {
+        if self.is_dirty { DIRTY } else { "" }
+    }
+
+    #[inline]
+    pub fn bare_marker(&self) -> &'static str {
+        if self.is_bare { BARE } else { "" }
+    }
+
+    #[inline]
+    pub fn shallow_marker(&self) -> &'static str {
+        if self.is_shallow { SHALLOW } else { "" }
+    }
+
     /// Opens the repository and computes the always-cheap fields plus those in `needed`.
     pub fn new(path: &Path, base_path: &Path, needed: Needed) -> Option<Self> {
         let mut repository = git2::Repository::open(path).ok()?;
 
         let (relative_path, nesting) = get_relative_path(path, base_path);
-        let (bare, is_bare) = get_bare(&repository);
+        let is_bare = get_bare(&repository);
 
         let mut props = Self {
             repo_path: path.display().to_string(),
@@ -70,7 +84,6 @@ impl Properties {
             relative_path,
             nesting,
             name: get_repo_name(path),
-            bare,
             is_bare,
             ..Default::default()
         };
@@ -99,7 +112,7 @@ impl Properties {
             self.commit_count = get_commit_count(repository);
         }
         if needed.has(Needed::DIRTY) {
-            (self.dirty, self.is_dirty) = get_dirty(repository);
+            self.is_dirty = get_dirty(repository);
         }
         if needed.has(Needed::SIZE) {
             self.repo_size = get_repo_size(repository);
@@ -112,7 +125,7 @@ impl Properties {
         }
         if needed.has(Needed::STATE) {
             self.repo_state = get_repo_state(repository);
-            self.shallow = get_shallow(repository);
+            self.is_shallow = get_shallow(repository);
         }
         if needed.has(Needed::USER) {
             (self.user_name, self.user_email) = get_user(repository);
@@ -247,9 +260,7 @@ impl Repositories {
     }
 
     pub fn sort(&mut self, repo: &RepoArgs) {
-        self.props.sort_by_cached_key(|p| {
-            replace_placeholders(&repo.sort, &evaluate_placeholders(&repo.sort, p))
-        });
+        self.props.sort_by_cached_key(|p| render_placeholders(&repo.sort, p));
 
         if repo.reverse {
             self.props.reverse();
@@ -257,7 +268,14 @@ impl Repositories {
     }
 
     pub fn compute_lengths(&mut self) {
-        let digit_len = |n: usize| if n == 0 { 1 } else { (n as f64).log10().floor() as usize + 1 };
+        let digit_len = |mut n: usize| {
+            let mut digits = 1;
+            while n >= 10 {
+                n /= 10;
+                digits += 1;
+            }
+            digits
+        };
 
         self.props.iter().for_each(|s| {
             self.lens.absolute_path = max(self.lens.absolute_path, s.absolute_path.len());
@@ -278,14 +296,14 @@ impl Repositories {
             self.lens.relative_time_combined =
                 max(self.lens.relative_time_combined, s.relative_time_combined.len());
             self.lens.absolute_time = max(self.lens.absolute_time, s.absolute_time.len());
-            self.lens.dirty = max(self.lens.dirty, s.dirty.len());
-            self.lens.bare = max(self.lens.bare, s.bare.len());
+            self.lens.dirty = max(self.lens.dirty, s.dirty_marker().len());
+            self.lens.bare = max(self.lens.bare, s.bare_marker().len());
             self.lens.top_lang = max(self.lens.top_lang, s.top_lang.len());
             self.lens.upstream = max(self.lens.upstream, s.upstream.len());
             self.lens.ahead = max(self.lens.ahead, s.ahead.len());
             self.lens.behind = max(self.lens.behind, s.behind.len());
             self.lens.repo_state = max(self.lens.repo_state, s.repo_state.len());
-            self.lens.shallow = max(self.lens.shallow, s.shallow.len());
+            self.lens.shallow = max(self.lens.shallow, s.shallow_marker().len());
             self.lens.user_name = max(self.lens.user_name, s.user_name.len());
             self.lens.user_email = max(self.lens.user_email, s.user_email.len());
             self.lens.commit_summary = max(self.lens.commit_summary, s.commit_summary.len());

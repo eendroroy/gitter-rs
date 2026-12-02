@@ -8,6 +8,15 @@ fn completion_generates_output_for_the_default_shell() {
 }
 
 #[test]
+fn completions_alias_generates_output_for_the_default_shell() {
+    gitter_test_present!(
+        args: { "completions" }
+        stdout: true
+        stderr: false
+    );
+}
+
+#[test]
 fn completion_displays_command_help() {
     gitter_test_partial!(
         args: { "completion", "--help" }

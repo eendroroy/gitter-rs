@@ -70,5 +70,5 @@ fn inspect(meta: &Metadata, base: &Path) -> State {
             return State::WrongBranch(current);
         }
     }
-    if get_dirty(&repository).1 { State::Dirty } else { State::Ok }
+    if get_dirty(&repository) { State::Dirty } else { State::Ok }
 }

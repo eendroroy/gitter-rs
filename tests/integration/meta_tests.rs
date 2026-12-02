@@ -389,3 +389,11 @@ fn meta_commands_write_to_a_custom_metafile_path() {
     assert!(sb.ws.join("other.toml").exists());
     assert!(!sb.ws.join(".gitter.meta.toml").exists());
 }
+
+#[test]
+fn meta_save_prune_requires_merge() {
+    let sb = Sandbox::new("prune-requires-merge");
+    let o = sb.gitter(&["save", "--prune"]);
+    assert!(!o.status.success());
+    assert!(err(&o).contains("--merge"));
+}

@@ -39,3 +39,4 @@ pub use get_user_and_summary::{get_commit_summary, get_user};
 pub const DETACHED: &str = "detached";
 pub const BARE: &str = "bare";
 pub const DIRTY: &str = "dirty";
+pub const SHALLOW: &str = "shallow";

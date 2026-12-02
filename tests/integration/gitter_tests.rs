@@ -46,3 +46,26 @@ fn bare_common_options_without_command_is_an_error() {
         stderr: { "a command or git arguments are required" }
     );
 }
+
+#[test]
+fn cwd_alias_matches_pwd_option() {
+    use assert_cmd::prelude::*;
+    use std::process::Command;
+
+    let run = |args: &[&str]| {
+        let out = Command::cargo_bin("gitter")
+            .unwrap()
+            .envs(crate::GIT_TEST_ENV)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{:?}: {}", args, String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+
+    let with_pwd = run(&["--pwd", ".local", "-f", "name:repo_00", "-i", "never", "list"]);
+    let with_cwd = run(&["--cwd", ".local", "-f", "name:repo_00", "-i", "never", "list"]);
+
+    assert_eq!(with_pwd, with_cwd);
+}
+
