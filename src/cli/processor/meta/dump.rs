@@ -62,4 +62,3 @@ pub async fn dump(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaDumpA
         write_or_fail(&file, &data);
     }
 }
-
