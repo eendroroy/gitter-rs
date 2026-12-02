@@ -1,9 +1,10 @@
-use super::{fail, write_or_fail};
+use super::{fail, resolve_file, write_or_fail};
 use crate::cli::gitter::{MetaInitArgs, RepoArgs};
-use crate::meta::{MetaFile, store};
+use crate::meta::MetaFile;
+use std::path::PathBuf;
 
-pub fn init(repo: &RepoArgs, args: &MetaInitArgs) {
-    let path = store::resolve(&repo.directory, &args.file.file);
+pub fn init(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaInitArgs) {
+    let path = resolve_file(repo, root_file, &args.file.file);
     if path.exists() && !args.force {
         fail(format!("{} already exists (use --force to overwrite)", path.display()));
     }

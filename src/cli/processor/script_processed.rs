@@ -1,6 +1,6 @@
-use crate::placeholder::processor::needed_for;
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::processor::helper::{command, find_repos, run_per_repo};
+use crate::placeholder::processor::needed_for;
 use crate::placeholder::processor::render_placeholders;
 use colored::Colorize;
 use std::fs;
@@ -8,7 +8,9 @@ use std::path::absolute;
 
 fn shell_eval_args(bin: &str, script: &str) -> Vec<String> {
     match bin {
-        "powershell" | "pwsh" => vec!["-Command".to_string(), format!("Invoke-Expression @'\n{}\n'@\n", script)],
+        "powershell" | "pwsh" => {
+            vec!["-Command".to_string(), format!("Invoke-Expression @'\n{}\n'@\n", script)]
+        }
         "elvish" => vec!["-c".to_string(), format!("eval '{}'", script.replace("'", "''"))],
         "fish" => vec!["-c".to_string(), format!("printf '%s' '{}' | source", script)],
         "bash" | "zsh" => vec!["-c".to_string(), script.to_string()],

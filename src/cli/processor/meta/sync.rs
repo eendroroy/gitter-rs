@@ -1,10 +1,11 @@
 use super::plan::{Action, run_git};
-use super::{fail, load_or_fail};
-use crate::cli::gitter::{MetaRestoreArgs, RepoArgs};
-use crate::meta::{Metadata, same_url, store};
+use super::{fail, load_or_fail, resolve_file};
+use crate::cli::gitter::{MetaSyncArgs, RepoArgs};
+use crate::meta::{Metadata, same_url};
 use crate::repository::helper::get_remote;
 use colored::Colorize;
 use std::path::Path;
+use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
@@ -14,8 +15,8 @@ struct Outcome {
     ok: bool,
 }
 
-pub async fn restore(repo: &RepoArgs, args: &MetaRestoreArgs) {
-    let file = store::resolve(&repo.directory, &args.file.file);
+pub async fn sync(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaSyncArgs) {
+    let file = resolve_file(repo, root_file, &args.file.file);
     let data = load_or_fail(&file);
     if data.repos.is_empty() {
         println!("No repositories recorded in the metafile.");
@@ -31,17 +32,17 @@ pub async fn restore(repo: &RepoArgs, args: &MetaRestoreArgs) {
         tasks.spawn(async move {
             let _permit = semaphore.acquire_owned().await.expect("semaphore closed");
             tokio::task::spawn_blocking(move || {
-                let outcome = restore_one(&meta, &base, no_checkout, dry_run);
+                let outcome = sync_one(&meta, &base, no_checkout, dry_run);
                 (meta, outcome)
             })
             .await
-            .expect("restore task panicked")
+            .expect("sync task panicked")
         });
     }
 
     let (mut total, mut failed) = (0, 0);
     while let Some(result) = tasks.join_next().await {
-        let (meta, outcome) = result.expect("restore task panicked");
+        let (meta, outcome) = result.expect("sync task panicked");
         println!("== {}", meta);
         outcome.lines.iter().for_each(|line| println!("{}", line));
         total += 1;
@@ -55,7 +56,7 @@ pub async fn restore(repo: &RepoArgs, args: &MetaRestoreArgs) {
     }
 }
 
-fn restore_one(meta: &Metadata, base: &Path, no_checkout: bool, dry_run: bool) -> Outcome {
+fn sync_one(meta: &Metadata, base: &Path, no_checkout: bool, dry_run: bool) -> Outcome {
     let dir = base.join(&meta.path);
     let mut actions = Vec::new();
     let mut ok = true;
@@ -99,3 +100,4 @@ fn restore_one(meta: &Metadata, base: &Path, no_checkout: bool, dry_run: bool) -
     }
     Outcome { lines, ok }
 }
+

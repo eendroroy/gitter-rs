@@ -3,6 +3,10 @@ use std::path::PathBuf;
 
 #[derive(Args, Debug)]
 pub struct MetaArgs {
+    /// Metafile to use for all meta subcommands unless overridden by a subcommand `--file`
+    #[command(flatten)]
+    pub file: MetaFileArg,
+
     #[command(subcommand)]
     pub command: MetaCommand,
 }
@@ -17,9 +21,11 @@ pub enum MetaCommand {
     #[command(visible_alias = "rm")]
     Remove(MetaRemoveArgs),
     /// Record the repositories found in the workspace
-    Save(MetaSaveArgs),
+    #[command(alias = "save")]
+    Dump(MetaDumpArgs),
     /// Clone the repositories recorded in the metafile
-    Restore(MetaRestoreArgs),
+    #[command(alias = "restore")]
+    Sync(MetaSyncArgs),
     /// Compare the metafile with the repositories on disk
     Status(MetaStatusArgs),
     /// List the repositories recorded in the metafile
@@ -93,7 +99,7 @@ pub struct MetaRemoveArgs {
 }
 
 #[derive(Args, Debug)]
-pub struct MetaSaveArgs {
+pub struct MetaDumpArgs {
     #[command(flatten)]
     pub file: MetaFileArg,
 
@@ -111,7 +117,7 @@ pub struct MetaSaveArgs {
 }
 
 #[derive(Args, Debug)]
-pub struct MetaRestoreArgs {
+pub struct MetaSyncArgs {
     #[command(flatten)]
     pub file: MetaFileArg,
 

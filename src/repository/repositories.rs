@@ -1,15 +1,14 @@
 use crate::cli::gitter::RepoArgs;
-use crate::repository::filter_repositories::Filter;
-use crate::repository::needed::Needed;
 use crate::placeholder::processor::render_placeholders;
+use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
-    BARE, DIRTY, SHALLOW,
-    get_absolute_path, get_absolute_time, get_bare, get_branch_count, get_commit_count,
-    get_current_branch, get_current_commit_info, get_dirty, get_relative_path, get_relative_time,
-    get_commit_summary, get_remote, get_remote_count, get_repo_name, get_repo_size, get_repo_state,
-    get_shallow, get_stash_count, get_tag_count, get_top_language, get_tracking, get_user,
-    get_worktree_count,
+    BARE, DIRTY, SHALLOW, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
+    get_commit_count, get_commit_summary, get_current_branch, get_current_commit_info, get_dirty,
+    get_relative_path, get_relative_time, get_remote, get_remote_count, get_repo_name,
+    get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count, get_top_language,
+    get_tracking, get_user, get_worktree_count,
 };
+use crate::repository::needed::Needed;
 use std::cmp::max;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

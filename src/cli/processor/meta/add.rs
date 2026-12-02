@@ -1,10 +1,11 @@
 use super::plan::{Action, run_git};
-use super::{fail, warn, write_or_fail};
+use super::{fail, resolve_file, warn, write_or_fail};
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::meta::{Metadata, normalize_path, same_url, store};
+use std::path::PathBuf;
 
-pub fn add(repo: &RepoArgs, args: &MetaAddArgs) {
-    let file = store::resolve(&repo.directory, &args.file.file);
+pub fn add(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaAddArgs) {
+    let file = resolve_file(repo, root_file, &args.file.file);
     let mut data = store::load_or_default(&file).unwrap_or_else(|e| fail(e));
 
     let url_name = args.url.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("");

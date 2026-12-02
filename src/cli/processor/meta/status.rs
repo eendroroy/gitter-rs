@@ -1,13 +1,14 @@
-use crate::repository::needed::Needed;
-use super::{fail, load_or_fail};
+use super::{fail, load_or_fail, resolve_file};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
-use crate::meta::{Metadata, same_url, store};
+use crate::meta::{Metadata, same_url};
 use crate::repository::helper::{get_current_branch, get_dirty, get_remote};
+use crate::repository::needed::Needed;
 use colored::Colorize;
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
+use std::path::PathBuf;
 
 enum State {
     Ok,
@@ -17,9 +18,9 @@ enum State {
     WrongBranch(String),
 }
 
-pub async fn status(repo: &RepoArgs, args: &MetaStatusArgs) {
+pub async fn status(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaStatusArgs) {
     let directory = &repo.directory;
-    let file = store::resolve(directory, &args.file.file);
+    let file = resolve_file(repo, root_file, &args.file.file);
     let data = load_or_fail(&file);
     let base = fs::canonicalize(directory).unwrap_or_else(|e| fail(e));
 

@@ -14,5 +14,7 @@ pub fn get_user(repository: &Repository) -> (String, String) {
 }
 
 pub fn get_commit_summary(commit: Option<&Commit>) -> String {
-    commit.and_then(|c| c.summary().ok().flatten().map(str::to_string)).unwrap_or_default()
+    commit
+        .and_then(|c| c.summary().ok().flatten().map(str::to_string))
+        .unwrap_or_default()
 }

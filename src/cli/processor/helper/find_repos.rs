@@ -21,13 +21,7 @@ pub async fn find_repos(repo: &RepoArgs, extra: Needed) -> Repositories {
         }
     };
 
-    let mut repos = Repositories::new(
-        repositories,
-        &base_path,
-        filter.as_ref(),
-        display,
-    )
-    .await;
+    let mut repos = Repositories::new(repositories, &base_path, filter.as_ref(), display).await;
 
     repos.sort(repo);
     repos.compute_lengths();

@@ -68,4 +68,3 @@ fn cwd_alias_matches_pwd_option() {
 
     assert_eq!(with_pwd, with_cwd);
 }
-

@@ -107,23 +107,23 @@ Use `-P` or `--placeholder` to evaluate placeholders in the script contents befo
 
 ### Manage the workspace metafile
 
-`meta` commands maintain `.gitter.meta.toml` in the workspace. Use `--file <FILE>` on a subcommand to select a different metafile. `-C`/`--pwd` selects the workspace.
+`meta` commands maintain `.gitter.meta.toml` in the workspace. Use `--file <FILE>` either on `meta` itself or on a subcommand to select a different metafile. A subcommand `--file` overrides the root `meta --file`. `-C`/`--pwd` selects the workspace.
 
 ```sh
-gitter meta init [--force] [--dry-run] [--file FILE]
-gitter meta add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--clone] [--dry-run] [--file FILE]
-gitter meta remove <REPO>... [--dry-run] [--file FILE]
-gitter meta save [--merge] [--prune] [--dry-run] [--file FILE]
-gitter meta restore [--no-checkout] [-j|--jobs N] [--dry-run] [--file FILE]
-gitter meta status [--file FILE]
-gitter meta list [--file FILE]
+gitter meta [--file FILE] init [--force] [--dry-run] [--file FILE]
+gitter meta [--file FILE] add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--clone] [--dry-run] [--file FILE]
+gitter meta [--file FILE] remove <REPO>... [--dry-run] [--file FILE]
+gitter meta [--file FILE] dump [--merge] [--prune] [--dry-run] [--file FILE]
+gitter meta [--file FILE] sync [--no-checkout] [-j|--jobs N] [--dry-run] [--file FILE]
+gitter meta [--file FILE] status [--file FILE]
+gitter meta [--file FILE] list [--file FILE]
 ```
 
 - `init` creates an empty metafile. `--force` overwrites an existing file; `--dry-run` prints the target without writing.
 - `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided.
 - `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. Alias: `rm`.
-- `save` records repositories found in the workspace. `--merge` keeps and updates existing records; `--prune` (requires `--merge`) removes entries whose directories no longer exist.
-- `restore` clones recorded repositories. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`); `--no-checkout` skips checking out recorded branches.
+- `dump` records repositories found in the workspace. `--merge` keeps and updates existing records; `--prune` (requires `--merge`) removes entries whose directories no longer exist.
+- `sync` clones recorded repositories. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`); `--no-checkout` skips checking out recorded branches.
 - `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories.
 - `list` prints recorded repositories. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
@@ -135,8 +135,8 @@ gitter meta init
 gitter meta add https://example.com/team/api.git --branch main --clone
 gitter meta add https://example.com/team/web.git --path apps --name web
 gitter meta remove apps/web
-gitter meta save --merge --prune
-gitter meta restore --jobs 8 --dry-run
+gitter meta dump --merge --prune
+gitter meta sync --jobs 8 --dry-run
 gitter meta status
 gitter meta list --file workspace-repos.toml
 ```

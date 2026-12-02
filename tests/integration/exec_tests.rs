@@ -142,4 +142,3 @@ fn exec_preserves_embedded_quotes_in_rendered_arguments() {
         stderr: {}
     );
 }
-

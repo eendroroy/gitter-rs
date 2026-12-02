@@ -1,15 +1,16 @@
-use crate::repository::needed::Needed;
 use super::plan::Action;
-use super::{fail, load_or_fail, warn, write_or_fail};
-use crate::cli::gitter::{MetaSaveArgs, RepoArgs};
+use super::{fail, load_or_fail, resolve_file, warn, write_or_fail};
+use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
-use crate::meta::{MetaFile, Metadata, store};
+use crate::meta::{MetaFile, Metadata};
 use crate::repository::helper::DETACHED;
+use crate::repository::needed::Needed;
 use std::fs;
+use std::path::PathBuf;
 
-pub async fn save(repo: &RepoArgs, args: &MetaSaveArgs) {
+pub async fn dump(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaDumpArgs) {
     let directory = &repo.directory;
-    let file = store::resolve(directory, &args.file.file);
+    let file = resolve_file(repo, root_file, &args.file.file);
     let base = fs::canonicalize(directory).unwrap_or_else(|e| fail(e));
 
     let mut data = if args.merge && file.exists() {
@@ -61,3 +62,4 @@ pub async fn save(repo: &RepoArgs, args: &MetaSaveArgs) {
         write_or_fail(&file, &data);
     }
 }
+

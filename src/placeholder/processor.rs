@@ -3,8 +3,8 @@ use crate::repository::needed::Needed;
 use crate::repository::repositories::{Properties, PropertyLengths};
 use lazy_static::lazy_static;
 use regex::{Captures, Regex};
-use std::collections::hash_map::Entry;
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 lazy_static! {
     static ref PLACEHOLDER_RE: Regex = Regex::new(r"\{_([a-z:]+?)(?::(\d+))?_\}").unwrap();
@@ -85,9 +85,7 @@ pub fn replace_placeholders(base_string: &str, evaluation: &HashMap<String, Stri
 
 /// Properties that must be computed to render every placeholder found in `text`.
 pub fn needed_for(text: &str) -> Needed {
-    PLACEHOLDER_RE
-        .captures_iter(text)
-        .fold(Needed::NONE, |acc, caps| {
-            acc | Needed::for_tag(caps.get(1).expect("placeholder key").as_str())
-        })
+    PLACEHOLDER_RE.captures_iter(text).fold(Needed::NONE, |acc, caps| {
+        acc | Needed::for_tag(caps.get(1).expect("placeholder key").as_str())
+    })
 }
