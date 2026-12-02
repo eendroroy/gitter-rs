@@ -100,4 +100,3 @@ fn sync_one(meta: &Metadata, base: &Path, no_checkout: bool, dry_run: bool) -> O
     }
     Outcome { lines, ok }
 }
-

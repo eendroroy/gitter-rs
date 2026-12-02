@@ -46,14 +46,14 @@ pub fn find_repo_dirs<P: AsRef<Path>>(target_dir: P, depth: usize) -> Vec<PathBu
             }
         }
 
-        if entry.file_type().is_dir() && !active_ignore_rules_stack.is_empty() {
-            if active_ignore_rules_stack
+        if entry.file_type().is_dir()
+            && !active_ignore_rules_stack.is_empty()
+            && active_ignore_rules_stack
                 .iter()
                 .any(|(_, rules)| is_ignored(current_entry_path, rules))
-            {
-                it.skip_current_dir();
-                continue;
-            }
+        {
+            it.skip_current_dir();
+            continue;
         }
 
         if entry.file_type().is_dir() {

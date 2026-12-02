@@ -18,8 +18,8 @@ pub use bool_choice::BoolChoice;
 pub use completion_args::CompletionArgs;
 pub use help_args::{HelpArgs, HelpTopic};
 pub use meta_args::{
-    MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs,
-    MetaRemoveArgs, MetaStatusArgs, MetaSyncArgs,
+    MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs, MetaRemoveArgs,
+    MetaStatusArgs, MetaSyncArgs,
 };
 pub use output_args::OutputArgs;
 pub use repo_args::RepoArgs;
