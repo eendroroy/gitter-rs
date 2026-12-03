@@ -39,6 +39,17 @@ fn parse_duration_string(s: &str) -> Option<Duration> {
     }
 }
 
+/// Removes the quotes around a value, keeping any `+` wildcards outside them.
+fn unquote(value: &str) -> String {
+    let (head, rest) = value.split_at(usize::from(value.starts_with('+')));
+    let (body, tail) = rest.split_at(rest.len() - usize::from(rest.ends_with('+')));
+
+    ['"', '\'']
+        .iter()
+        .find_map(|&q| body.strip_prefix(q)?.strip_suffix(q))
+        .map_or_else(|| value.to_string(), |inner| format!("{head}{inner}{tail}"))
+}
+
 #[derive(Debug, PartialEq)]
 enum FilterType {
     Path,
@@ -48,6 +59,12 @@ enum FilterType {
     Bare,
     Language,
     Active,
+    Ahead,
+    Behind,
+    Stash,
+    State,
+    Remote,
+    Author,
 }
 
 #[derive(Debug, PartialEq)]
@@ -59,6 +76,10 @@ enum FilterCondition {
     ActiveLessThan(Duration),
     ActiveGreaterThan(Duration),
     ActiveExact(Duration),
+    CountMoreThan(usize),
+    CountLessThan(usize),
+    CountExact(usize),
+    Any,
 }
 
 #[derive(Debug, PartialEq)]
@@ -80,7 +101,8 @@ impl ParsedFilter {
 
         let (prefix, value_str) = clause.split_once(':')?;
         let prefix = prefix.trim();
-        let value_str = value_str.trim();
+        let value_str = unquote(value_str.trim());
+        let value_str = value_str.as_str();
 
         let filter_type = match prefix {
             "path" => FilterType::Path,
@@ -90,6 +112,12 @@ impl ParsedFilter {
             "dirty" => FilterType::Dirty,
             "bare" => FilterType::Bare,
             "language" => FilterType::Language,
+            "ahead" => FilterType::Ahead,
+            "behind" => FilterType::Behind,
+            "stash" => FilterType::Stash,
+            "state" => FilterType::State,
+            "remote" => FilterType::Remote,
+            "author" => FilterType::Author,
             _ => return None,
         };
 
@@ -110,6 +138,19 @@ impl ParsedFilter {
                 None => FilterCondition::ActiveExact(duration),
                 _ => return None,
             }
+        } else if matches!(filter_type, FilterType::Ahead | FilterType::Behind | FilterType::Stash)
+        {
+            if value_str.is_empty() {
+                FilterCondition::CountMoreThan(0)
+            } else if let Some(n) = value_str.strip_prefix('>') {
+                FilterCondition::CountMoreThan(n.parse().ok()?)
+            } else if let Some(n) = value_str.strip_prefix('<') {
+                FilterCondition::CountLessThan(n.parse().ok()?)
+            } else {
+                FilterCondition::CountExact(value_str.parse().ok()?)
+            }
+        } else if filter_type == FilterType::State && value_str.is_empty() {
+            FilterCondition::Any
         } else if value_str.starts_with('+') && value_str.ends_with('+') && value_str.len() > 2 {
             FilterCondition::Contains(value_str[1..value_str.len() - 1].to_string())
         } else if value_str.starts_with('+') && value_str.len() > 1 {
@@ -131,6 +172,16 @@ impl ParsedFilter {
             FilterType::Dirty => repo_prop.is_dirty,
             FilterType::Bare => repo_prop.is_bare,
             FilterType::Language => self.evaluate_condition(&repo_prop.top_lang),
+            // Without an upstream there is no count, so nothing matches.
+            FilterType::Ahead => self.evaluate_count(repo_prop.ahead.parse().ok()),
+            FilterType::Behind => self.evaluate_count(repo_prop.behind.parse().ok()),
+            FilterType::Stash => self.evaluate_count(Some(repo_prop.stash_count)),
+            FilterType::State => self.evaluate_condition(&repo_prop.repo_state),
+            FilterType::Remote => self.evaluate_condition(&repo_prop.remote_fetch),
+            FilterType::Author => {
+                self.evaluate_condition(&repo_prop.author_name)
+                    || self.evaluate_condition(&repo_prop.author_email)
+            }
             FilterType::Active => {
                 let commit_time =
                     match ParsedFilter::parse_with_system_offset(&repo_prop.absolute_time) {
@@ -168,8 +219,18 @@ impl ParsedFilter {
             FilterCondition::StartsWith(s) => target_string.starts_with(s),
             FilterCondition::EndsWith(s) => target_string.ends_with(s),
             FilterCondition::Contains(s) => target_string.contains(s),
+            FilterCondition::Any => !target_string.is_empty(),
             _ => false,
         }
+    }
+
+    fn evaluate_count(&self, count: Option<usize>) -> bool {
+        count.is_some_and(|count| match self.condition {
+            FilterCondition::CountMoreThan(n) => count > n,
+            FilterCondition::CountLessThan(n) => count < n,
+            FilterCondition::CountExact(n) => count == n,
+            _ => false,
+        })
     }
 
     fn parse_with_system_offset(s: &str) -> Option<DateTime<Utc>> {
@@ -195,7 +256,11 @@ impl Expression {
                 FilterType::Branch => Needed::BRANCH,
                 FilterType::Dirty => Needed::DIRTY,
                 FilterType::Language => Needed::LANGUAGE,
-                FilterType::Active => Needed::COMMIT,
+                FilterType::Active | FilterType::Author => Needed::COMMIT,
+                FilterType::Ahead | FilterType::Behind => Needed::TRACKING,
+                FilterType::Stash => Needed::COUNTS,
+                FilterType::State => Needed::STATE,
+                FilterType::Remote => Needed::REMOTE,
                 FilterType::Path | FilterType::Name | FilterType::Bare => Needed::NONE,
             },
             Expression::Not(expr) => expr.needed(),
@@ -274,6 +339,7 @@ impl<'a> Tokenizer<'a> {
             }
             _ => {
                 let start = self.cursor;
+                let mut previous = '\0';
                 while self.cursor < self.input.len() {
                     let current = self.current_char();
                     if current.is_whitespace()
@@ -286,6 +352,14 @@ impl<'a> Tokenizer<'a> {
                         break;
                     }
                     self.advance();
+                    // A quote opens a value only after `:` or `+`, so `O'Brien` stays literal.
+                    if matches!(current, '"' | '\'') && matches!(previous, ':' | '+') {
+                        let Some(end) = self.input[self.cursor..].find(current) else {
+                            return Err(format!("Unterminated quote in: {}", &self.input[start..]));
+                        };
+                        self.cursor += end + 1;
+                    }
+                    previous = current;
                 }
                 let clause = self.input[start..self.cursor].to_string();
                 Ok(Token::FilterClause(clause))
@@ -411,8 +485,9 @@ pub fn parse_filter(filter_str: &str) -> Option<Filter> {
     let mut parser = match FilterParser::new(filter_str) {
         Ok(p) => p,
         Err(e) => {
-            print_error!("Error initializing parser: {}", e);
-            return None;
+            // Falling back to "no filter" would run commands in every repository.
+            print_error!("Error parsing filter expression: {}", e);
+            std::process::exit(1);
         }
     };
 

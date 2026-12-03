@@ -20,8 +20,12 @@ where
 
         let (command_line, mut command) = build(repo_status);
 
-        if output.show_command == BoolChoice::Always {
+        if output.dry_run || output.show_command == BoolChoice::Always {
             println!("$ {}", command_line);
+        }
+
+        if output.dry_run {
+            return;
         }
 
         if output.quiet {

@@ -1,0 +1,46 @@
+use crate::repository::repositories::Properties;
+use serde_json::{Value, json};
+
+/// Stable JSON shape of a repository; absent values are `null`.
+pub fn to_json(p: &Properties) -> Value {
+    let text = |s: &str| (!s.is_empty()).then(|| s.to_string());
+    let count = |s: &str| s.parse::<usize>().ok();
+
+    json!({
+        "name": p.name,
+        "path": format!("{}{}", p.relative_path, p.name),
+        "absolute_path": p.repo_path,
+        "nesting": p.nesting,
+        "bare": p.is_bare,
+        "shallow": p.is_shallow,
+        "dirty": p.is_dirty,
+        "state": text(&p.repo_state),
+        "branch": p.on_branch.then(|| text(&p.branch)).flatten(),
+        "detached": p.is_detached,
+        "branch_count": p.branch_count,
+        "upstream": text(&p.upstream),
+        "ahead": count(&p.ahead),
+        "behind": count(&p.behind),
+        "commit": {
+            "hash": text(&p.commit_hash),
+            "summary": text(&p.commit_summary),
+            "author_name": text(&p.author_name),
+            "author_email": text(&p.author_email),
+            "time": text(&p.absolute_time),
+        },
+        "commit_count": p.commit_count,
+        "remote": {
+            "name": text(&p.remote_name),
+            "fetch_url": text(&p.remote_fetch),
+            "push_url": text(&p.remote_push),
+        },
+        "remote_count": p.remote_count,
+        "tag_count": p.tag_count,
+        "worktree_count": p.worktree_count,
+        "stash_count": p.stash_count,
+        "user_name": text(&p.user_name),
+        "user_email": text(&p.user_email),
+        "size": text(&p.repo_size),
+        "language": text(&p.top_lang),
+    })
+}

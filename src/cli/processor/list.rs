@@ -1,10 +1,18 @@
-use crate::cli::gitter::{BoolChoice, RepoArgs};
+use crate::cli::gitter::{BoolChoice, ListArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
+use crate::repository::json::to_json;
 use crate::repository::needed::Needed;
 use crate::repository::print_info::print_info_line;
 
-pub async fn list(repo: &RepoArgs) {
-    let repos = find_repos(repo, Needed::NONE).await;
+pub async fn list(repo: &RepoArgs, args: &ListArgs) {
+    let needed = if args.json { Needed::ALL } else { Needed::NONE };
+    let repos = find_repos(repo, needed).await;
+
+    if args.json {
+        let all: Vec<_> = repos.props.iter().map(to_json).collect();
+        println!("{:#}", serde_json::Value::from(all));
+        return;
+    }
 
     repos.props.iter().for_each(|status| {
         print_info_line(

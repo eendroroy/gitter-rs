@@ -1,5 +1,4 @@
 use crate::STYLE;
-use crate::repository::helper::DETACHED;
 use crate::repository::repositories::{Properties, PropertyLengths};
 use crate::style::ComponentStyle;
 use lazy_static::lazy_static;
@@ -158,11 +157,8 @@ define_holders! {
 
         |s, _c| s.branch.clone(),
         |s, _c, l| {
-            if s.branch == DETACHED {
-                apply_style(&s.branch, l.map(|i| i.branch), Some(&STYLE.detached))
-            } else {
-                apply_style(&s.branch, l.map(|i| i.branch), Some(&STYLE.branch))
-            }
+            let style = if s.on_branch { &STYLE.branch } else { &STYLE.detached };
+            apply_style(&s.branch, l.map(|i| i.branch), Some(style))
         }
     }
 

@@ -3,7 +3,6 @@ use super::{fail, load_or_fail, resolve_file, warn, write_or_fail};
 use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
 use crate::meta::{MetaFile, Metadata};
-use crate::repository::helper::DETACHED;
 use crate::repository::needed::Needed;
 use std::fs;
 use std::path::PathBuf;
@@ -44,8 +43,7 @@ pub async fn dump(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaDumpA
             continue;
         }
 
-        let branch =
-            (status.branch != DETACHED && !status.branch.is_empty()).then(|| status.branch.clone());
+        let branch = status.on_branch.then(|| status.branch.clone());
         let meta = Metadata::new(&path, &status.remote_fetch, branch);
 
         match data.repos.iter_mut().find(|m| m.path == meta.path) {

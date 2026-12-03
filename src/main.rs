@@ -22,17 +22,36 @@ pub static META_FILE: &str = ".gitter.meta.toml";
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     let cli = Gitter::parse();
-    let (repo, output) = (&cli.repo, &cli.output);
+    let (repo, mut output) = (&cli.repo, cli.output.clone());
     let command = match (cli.command, cli.git_args) {
         (Some(command), _) => command,
-        (None, args) if !args.is_empty() => GitterCommand::Git(GitArgs { args }),
+        (None, args) if !args.is_empty() => GitterCommand::Git(GitArgs { dry_run: false, args }),
         (None, _) => Gitter::command()
             .error(ErrorKind::MissingSubcommand, "a command or git arguments are required")
             .exit(),
     };
 
+    let run_dry_run = match &command {
+        GitterCommand::Git(args) => Some(args.dry_run),
+        GitterCommand::Exec(args) => Some(args.dry_run),
+        GitterCommand::Bash(args) => Some(args.dry_run),
+        GitterCommand::Script(args) => Some(args.dry_run),
+        _ => None,
+    };
+    // Never ignore the flag silently: the command would run for real.
+    if cli.dry_run && run_dry_run.is_none() {
+        Gitter::command()
+            .error(
+                ErrorKind::ArgumentConflict,
+                "--dry-run before the command applies to git, exec, bash and script only",
+            )
+            .exit();
+    }
+    output.dry_run = cli.dry_run || run_dry_run.unwrap_or(false);
+    let output = &output;
+
     match command {
-        GitterCommand::List => list(repo).await,
+        GitterCommand::List(args) => list(repo, &args).await,
         GitterCommand::Git(args) => git(repo, output, &args).await,
         GitterCommand::Exec(args) => exec(repo, output, &args).await,
         GitterCommand::Bash(args) => bash(repo, output, &args).await,

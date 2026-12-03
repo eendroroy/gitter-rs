@@ -23,7 +23,7 @@ pub use get_bare::get_bare;
 pub use get_branch_count::get_branch_count;
 pub use get_commit_count::get_commit_count;
 pub use get_counts::{get_remote_count, get_stash_count, get_tag_count, get_worktree_count};
-pub use get_current_branch::get_current_branch;
+pub use get_current_branch::{get_branch_name, get_current_branch};
 pub use get_current_commit_info::get_current_commit_info;
 pub use get_dirty::get_dirty;
 pub use get_relative_path::get_relative_path;

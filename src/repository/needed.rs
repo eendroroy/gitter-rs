@@ -18,6 +18,8 @@ impl Needed {
     pub const USER: Needed = Needed(1 << 11);
     pub const SUMMARY: Needed = Needed(1 << 12);
 
+    pub const ALL: Needed = Needed((1 << 13) - 1);
+
     pub fn has(self, other: Needed) -> bool {
         self.0 & other.0 != 0
     }

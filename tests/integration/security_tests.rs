@@ -13,7 +13,7 @@ fn workspace(name: &str) -> PathBuf {
 fn git(dir: &Path, args: &[&str]) {
     let status = Command::new("git")
         .envs(crate::GIT_TEST_ENV)
-        .arg("-C")
+        .args(["-c", "commit.gpgsign=false", "-C"])
         .arg(dir)
         .args(args)
         .output()

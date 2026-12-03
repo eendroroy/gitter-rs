@@ -28,12 +28,21 @@ macro_rules! help_template {
   - {literal}bare{literal:#}     Filters by bare status. (Takes no value. ie. - {literal}bare:{literal:#})
   - {literal}language{literal:#} Filters by top language used.
   - {literal}active{literal:#}   Filters by the age of the last commit.(See: {usage}Active Filter Value Patterns{usage:#})
+  - {literal}ahead{literal:#}    Filters by commits ahead of upstream. (See: {usage}Count Value Patterns{usage:#})
+  - {literal}behind{literal:#}   Filters by commits behind upstream.
+  - {literal}stash{literal:#}    Filters by number of stash entries.
+  - {literal}state{literal:#}    Filters by in-progress operation, e.g. {literal}state:rebase{literal:#}; {literal}state:{literal:#} matches any.
+  - {literal}remote{literal:#}   Filters by remote fetch url.
+  - {literal}author{literal:#}   Filters by name or email of the latest commit author.
 
 {header}Value Patterns:{header:#}
   - {literal}value{literal:#}    Exact match.
   - {literal}value+{literal:#}   Starts with {literal}value{literal:#} (prefix match).
   - {literal}+value{literal:#}   Ends with {literal}value{literal:#} (suffix match).
   - {literal}+value+{literal:#}  Contains {literal}value{literal:#} (substring match).
+
+  Quote values containing spaces or {literal}( ) & | !{literal:#}, keeping {literal}+{literal:#} outside the quotes.
+  Ex: {literal}-f 'author:\"Ada Lovelace\" || author:+\"van R\"+'{literal:#}
 
 {usage}Active Filter Value Patterns:{usage:#}
   These patterns are used with the {literal}active{literal:#} prefix to filter by commit age.
@@ -43,6 +52,10 @@ macro_rules! help_template {
   - {literal}<duration{literal:#}  Last commit was less than the specified duration ago. Ex: {literal}active:<7d{literal:#} (last commit within the last 7 days).
   - {literal}>duration{literal:#}  Last commit was more than the specified duration ago. Ex: {literal}active:>1mo{literal:#} (last commit older than 1 month).
   - {literal}duration{literal:#}   Last commit was the specified duration ago, within one minute. Ex: {literal}active:14d{literal:#} (last commit 14 days ago, within one minute).
+
+{usage}Count Value Patterns:{usage:#}
+  For {literal}ahead{literal:#}, {literal}behind{literal:#} and {literal}stash{literal:#}: {literal}N{literal:#}, {literal}>N{literal:#}, {literal}<N{literal:#}, or empty for more than zero.
+  Repositories without an upstream never match {literal}ahead{literal:#} or {literal}behind{literal:#}.
 
 {header}Examples:{header:#}
   - {literal}name:my-repo{literal:#}                 Matches repositories with the exact name {literal}my-repo{literal:#}.

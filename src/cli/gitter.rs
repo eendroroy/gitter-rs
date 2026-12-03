@@ -1,6 +1,7 @@
 mod bool_choice;
 mod completion_args;
 mod help_args;
+mod list_args;
 mod meta_args;
 mod output_args;
 mod repo_args;
@@ -17,6 +18,7 @@ use clap::{Parser, Subcommand};
 pub use bool_choice::BoolChoice;
 pub use completion_args::CompletionArgs;
 pub use help_args::{HelpArgs, HelpTopic};
+pub use list_args::ListArgs;
 pub use meta_args::{
     MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs, MetaRemoveArgs,
     MetaStatusArgs, MetaSyncArgs,
@@ -55,6 +57,10 @@ pub struct Gitter {
     #[command(flatten, next_help_heading = "Common Options")]
     pub output: OutputArgs,
 
+    /// Show what would run in each repository without running it
+    #[arg(short = 'n', long, help_heading = "Common Options")]
+    pub dry_run: bool,
+
     #[command(subcommand)]
     pub command: Option<GitterCommand>,
 
@@ -73,7 +79,7 @@ pub struct Gitter {
 pub enum GitterCommand {
     /// List repositories
     #[command(visible_aliases = ["ls", "l"])]
-    List,
+    List(ListArgs),
 
     /// Run a git command in each repository
     #[command(visible_alias = "g")]

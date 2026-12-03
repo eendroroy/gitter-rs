@@ -26,6 +26,7 @@ tokio = { version = "1", features = ["rt", "macros", "sync"] }
 walkdir = "2"
 tokei = "15"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 toml = "1"
 
 [dev-dependencies]

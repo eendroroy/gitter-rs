@@ -3,6 +3,10 @@ use clap::{Args, ValueHint};
 /// Arguments passed to `git` in every repository
 #[derive(Args, Debug)]
 pub struct GitArgs {
+    /// Show what would run in each repository without running it
+    #[arg(short = 'n', long)]
+    pub dry_run: bool,
+
     /// Arguments passed to git (placeholders allowed). Use `--` to pass flags that clash with gitter's
     #[arg(
         value_name = "GIT_ARGS",
@@ -17,6 +21,10 @@ pub struct GitArgs {
 /// An arbitrary program run in every repository
 #[derive(Args, Debug)]
 pub struct ExecArgs {
+    /// Show what would run in each repository without running it
+    #[arg(short = 'n', long)]
+    pub dry_run: bool,
+
     /// Program to run
     #[arg(value_hint = ValueHint::CommandName)]
     pub program: String,
@@ -34,6 +42,10 @@ pub struct ExecArgs {
 /// A bash snippet evaluated in every repository
 #[derive(Args, Debug)]
 pub struct BashArgs {
+    /// Show what would run in each repository without running it
+    #[arg(short = 'n', long)]
+    pub dry_run: bool,
+
     /// Bash code to evaluate (placeholders allowed). Use `--` to pass flags that clash with gitter's
     #[arg(
         value_name = "COMMAND",

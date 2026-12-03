@@ -138,6 +138,10 @@ pub struct MetaSyncArgs {
 pub struct MetaStatusArgs {
     #[command(flatten)]
     pub file: MetaFileArg,
+
+    /// Print the comparison as JSON
+    #[arg(long)]
+    pub json: bool,
 }
 
 #[derive(Args, Debug)]

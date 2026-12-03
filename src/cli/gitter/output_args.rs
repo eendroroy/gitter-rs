@@ -15,4 +15,8 @@ pub struct OutputArgs {
     /// Hide the command's stdout
     #[arg(short, long, global = true)]
     pub quiet: bool,
+
+    /// Set from the `--dry-run` flag of the command being run
+    #[arg(skip)]
+    pub dry_run: bool,
 }

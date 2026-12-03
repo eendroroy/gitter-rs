@@ -25,6 +25,9 @@ These options can be used with repository commands and may appear before or afte
 | `-c`, `--show-command <WHEN>` | Show or hide the executed command: `always` or `never`. |
 | `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. |
 | `-q`, `--quiet` | Hide the child command's standard output. |
+| `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. |
+
+Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it.
 
 `-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.
 
@@ -47,6 +50,12 @@ gitter list --sort '{_name_}' --reverse
 gitter list --info-template '{_path:r_}{_name_} ({_branch:n_})'
 gitter list --align never
 ```
+
+```sh
+gitter list --json
+```
+
+`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). It computes size, language and commit counts too, so it can be slower than a plain list.
 
 ### Run Git commands
 
@@ -115,7 +124,7 @@ gitter meta [--file FILE] add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|-
 gitter meta [--file FILE] remove <REPO>... [--dry-run] [--file FILE]
 gitter meta [--file FILE] dump [--merge] [--prune] [--dry-run] [--file FILE]
 gitter meta [--file FILE] sync [--no-checkout] [-j|--jobs N] [--dry-run] [--file FILE]
-gitter meta [--file FILE] status [--file FILE]
+gitter meta [--file FILE] status [--json] [--file FILE]
 gitter meta [--file FILE] list [--file FILE]
 ```
 
@@ -124,7 +133,7 @@ gitter meta [--file FILE] list [--file FILE]
 - `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. Alias: `rm`.
 - `dump` records repositories found in the workspace. `--merge` keeps and updates existing records; `--prune` (requires `--merge`) removes entries whose directories no longer exist.
 - `sync` clones recorded repositories. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`); `--no-checkout` skips checking out recorded branches.
-- `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories.
+- `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. `--json` prints the same results as an array.
 - `list` prints recorded repositories. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
 
@@ -176,7 +185,7 @@ gitter list -f 'path:services+ && (branch:main || branch:release+)'
 gitter list -f '!(name:test+ || name:temp+)'
 ```
 
-Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, and `active`. For text values:
+Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `stash`, `state`, `remote`, and `author`. For text values:
 
 | Pattern | Match |
 | --- | --- |
@@ -184,6 +193,13 @@ Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `ba
 | `value+` | Starts with `value` |
 | `+value` | Ends with `value` |
 | `+value+` | Contains `value` |
+
+Quote a value that contains spaces or any of `( ) & | !`, and keep `+` wildcards outside the quotes:
+
+```sh
+gitter list -f 'author:"Ada Lovelace"'
+gitter list -f 'author:+"van R"+'
+```
 
 `dirty:` and `bare:` test whether a repository has uncommitted changes or is bare; the text after the colon is ignored. `active:` compares the age of the last commit. Valid duration units are `y`, `mo`, `d`, `h`, `mi`, and `s`; multiple units can be combined:
 
@@ -194,6 +210,14 @@ gitter list -f 'active:2d'
 ```
 
 `<duration` means newer than the duration; `>duration` means older. An unprefixed duration matches commits approximately that age (within one minute).
+
+`ahead:`, `behind:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL and `author:` the latest commit author's name or email, using the text patterns above.
+
+```sh
+gitter list -f 'ahead: || stash:'
+gitter list -f 'behind:>5 && !state:'
+gitter list -f 'remote:+github.com+'
+```
 
 ## Placeholders
 

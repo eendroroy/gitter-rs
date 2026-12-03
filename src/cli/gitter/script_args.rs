@@ -4,6 +4,10 @@ use std::path::PathBuf;
 
 #[derive(Args, Debug)]
 pub struct ScriptArgs {
+    /// Show what would run in each repository without running it
+    #[arg(short = 'n', long)]
+    pub dry_run: bool,
+
     /// Path to the script
     #[arg(value_hint = ValueHint::FilePath)]
     pub path: PathBuf,

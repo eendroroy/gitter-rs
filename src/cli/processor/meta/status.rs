@@ -2,9 +2,10 @@ use super::{fail, load_or_fail, resolve_file};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
 use crate::meta::{Metadata, same_url};
-use crate::repository::helper::{get_current_branch, get_dirty, get_remote};
+use crate::repository::helper::{get_branch_name, get_current_branch, get_dirty, get_remote};
 use crate::repository::needed::Needed;
 use colored::Colorize;
+use serde_json::json;
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
@@ -25,18 +26,35 @@ pub async fn status(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaSta
     let base = fs::canonicalize(directory).unwrap_or_else(|e| fail(e));
 
     let mut problems = 0;
+    let mut report = Vec::new();
     for meta in &data.repos {
         let state = inspect(meta, &base);
-        let label = match &state {
-            State::Ok => "ok".green(),
-            State::Dirty => "dirty".yellow(),
-            State::Missing => "missing".red(),
-            State::WrongRemote(r) => format!("wrong-remote ({})", r).red(),
-            State::WrongBranch(b) => format!("wrong-branch ({})", b).red(),
-        };
         if !matches!(state, State::Ok | State::Dirty) {
             problems += 1;
         }
+        let (word, actual) = match &state {
+            State::Ok => ("ok", None),
+            State::Dirty => ("dirty", None),
+            State::Missing => ("missing", None),
+            State::WrongRemote(r) => ("wrong-remote", Some(r)),
+            State::WrongBranch(b) => ("wrong-branch", Some(b)),
+        };
+        if args.json {
+            report.push(json!({
+                "path": meta.path,
+                "url": meta.url,
+                "branch": meta.branch,
+                "status": word,
+                "actual": actual,
+            }));
+            continue;
+        }
+        let text = actual.map_or_else(|| word.to_string(), |a| format!("{} ({})", word, a));
+        let label = match state {
+            State::Ok => text.green(),
+            State::Dirty => text.yellow(),
+            _ => text.red(),
+        };
         println!("{:<10} {}", label.bold(), meta);
     }
 
@@ -48,8 +66,16 @@ pub async fn status(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaSta
         };
         let path = relative.to_string_lossy();
         if !path.is_empty() && !known.contains(path.as_ref()) {
-            println!("{:<10} {}", "untracked".cyan().bold(), path);
+            if args.json {
+                report.push(json!({ "path": path, "status": "untracked" }));
+            } else {
+                println!("{:<10} {}", "untracked".cyan().bold(), path);
+            }
         }
+    }
+
+    if args.json {
+        println!("{:#}", serde_json::Value::from(report));
     }
 
     if problems > 0 {
@@ -65,11 +91,10 @@ fn inspect(meta: &Metadata, base: &Path) -> State {
     if !same_url(&remote, &meta.url) {
         return State::WrongRemote(remote);
     }
-    if let Some(branch) = &meta.branch {
-        let current = get_current_branch(&repository);
-        if &current != branch {
-            return State::WrongBranch(current);
-        }
+    if let Some(branch) = &meta.branch
+        && get_branch_name(&repository).as_ref() != Some(branch)
+    {
+        return State::WrongBranch(get_current_branch(&repository));
     }
     if get_dirty(&repository) { State::Dirty } else { State::Ok }
 }

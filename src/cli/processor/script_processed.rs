@@ -1,10 +1,9 @@
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{command, find_repos, run_per_repo};
+use crate::cli::processor::helper::{command, find_repos, read_script, run_per_repo};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::render_shell;
+use crate::print_error;
 use colored::Colorize;
-use std::fs;
-use std::path::absolute;
 
 fn shell_eval_args(bin: &str, script: &str) -> Vec<String> {
     match bin {
@@ -21,8 +20,11 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
     let shell = resolve_shell(scpt.shell);
     let bin = shell_bin(shell);
 
-    let script_path = absolute(&scpt.path).expect("Unable to find script");
-    let original = fs::read_to_string(&script_path).expect("Unable to read script file contents");
+    let (script_path, bytes) = read_script(&scpt.path);
+    let Ok(original) = String::from_utf8(bytes) else {
+        print_error!("Script {} is not valid UTF-8", scpt.path.display());
+        std::process::exit(1);
+    };
     let repos = find_repos(repo, needed_for(&original)).await;
 
     run_per_repo(repo, cmd, &repos, |status| {
