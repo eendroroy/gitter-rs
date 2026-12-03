@@ -12,7 +12,7 @@ macro_rules! print_error {
 
 #[macro_export]
 macro_rules! print_warn {
-    () => {c
+    () => {
         use $crate::style::WARN;
         eprintln!("{}", *WARN);
     };

@@ -1,6 +1,7 @@
 use crate::STYLE;
 use serde::{Deserialize, Serialize};
 use std::fmt::Display;
+use std::path::{Component, Path};
 
 pub const META_VERSION: u32 = 1;
 
@@ -46,6 +47,21 @@ impl Metadata {
             url: url.to_string(),
             branch,
         }
+    }
+
+    /// Rejects entries that would leave the workspace or be read by git as options.
+    pub fn validate(&self) -> Result<(), String> {
+        let inside = Path::new(&self.path).components().all(|c| matches!(c, Component::Normal(_)));
+        if self.path.is_empty() || !inside {
+            return Err(format!("path {:?} must stay inside the workspace", self.path));
+        }
+        if self.url.starts_with('-') {
+            return Err(format!("url {:?} must not start with '-'", self.url));
+        }
+        if self.branch.as_deref().is_some_and(|b| b.starts_with('-')) {
+            return Err(format!("branch of {:?} must not start with '-'", self.path));
+        }
+        Ok(())
     }
 
     pub fn name(&self) -> &str {

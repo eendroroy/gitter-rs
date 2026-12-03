@@ -47,7 +47,7 @@ impl Display for Action {
 /// Runs a git-backed action inside `base`, capturing its output. Other actions are no-ops.
 pub fn run_git(action: &Action, base: &Path) -> Result<(), String> {
     let output = match action {
-        Action::Clone { url, dir } => command("git", ["clone", url, dir], base).output(),
+        Action::Clone { url, dir } => command("git", ["clone", "--", url, dir], base).output(),
         Action::Checkout { dir, branch } => {
             command("git", ["-C", dir, "checkout", branch], base).output()
         }

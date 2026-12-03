@@ -197,6 +197,8 @@ gitter list -f 'active:2d'
 
 ## Placeholders
 
+In `bash` snippets and `script --placeholder`, values are passed to the shell as `GITTER_PH_<n>` environment variables rather than pasted into the code, so repository content such as commit messages is not executed. Avoid feeding them back into `eval` or a nested shell.
+
 Placeholders use the `{_tag_}` form and can appear in info templates, sort templates, command arguments, Bash snippets, and—when `--placeholder` is enabled—script contents. See `gitter help placeholders` for their detailed descriptions.
 
 | Placeholder | Value |

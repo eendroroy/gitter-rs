@@ -328,4 +328,5 @@ mod integration {
     pub mod meta_tests;
     pub mod placeholders_tests;
     pub mod script_tests;
+    pub mod security_tests;
 }

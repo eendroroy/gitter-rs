@@ -18,10 +18,8 @@ pub fn add(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaAddArgs) {
     }
 
     let path = normalize_path(&format!("{}/{}", args.path.to_string_lossy(), name));
-    if path.split('/').any(|part| part == "..") {
-        fail("The repository path must stay inside the workspace");
-    }
     let meta = Metadata::new(&path, &args.url, args.branch.clone());
+    meta.validate().unwrap_or_else(|e| fail(e));
 
     if data.repos.iter().any(|r| r.path == meta.path) {
         fail(format!("{} already exists in the metafile", meta.path));

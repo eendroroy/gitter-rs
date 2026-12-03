@@ -20,6 +20,10 @@ pub fn load(path: &Path) -> Result<MetaFile, String> {
             META_VERSION
         ));
     }
+    for repo in &data.repos {
+        repo.validate()
+            .map_err(|e| format!("Invalid metafile {}: {}", path.display(), e))?;
+    }
     Ok(data)
 }
 
