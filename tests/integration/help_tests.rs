@@ -102,7 +102,7 @@ fn help_describes_filter_syntax() {
             "\x1b[1m\x1b[34mmo\x1b[0m (months)",
             "\x1b[1m\x1b[34md\x1b[0m (days)",
             "\x1b[1m\x1b[34mh\x1b[0m (hours)",
-            "\x1b[1m\x1b[34mm\x1b[0m (minutes)",
+            "\x1b[1m\x1b[34mmi\x1b[0m (minutes)",
             "\x1b[1m\x1b[34ms\x1b[0m (seconds).",
             "<duration",
             ">duration",

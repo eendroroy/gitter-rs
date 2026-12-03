@@ -37,12 +37,12 @@ macro_rules! help_template {
 
 {usage}Active Filter Value Patterns:{usage:#}
   These patterns are used with the {literal}active{literal:#} prefix to filter by commit age.
-  Duration units: {literal}y{literal:#} (years), {literal}mo{literal:#} (months), {literal}d{literal:#} (days), {literal}h{literal:#} (hours), {literal}m{literal:#} (minutes), {literal}s{literal:#} (seconds).
+  Duration units: {literal}y{literal:#} (years), {literal}mo{literal:#} (months), {literal}d{literal:#} (days), {literal}h{literal:#} (hours), {literal}mi{literal:#} (minutes), {literal}s{literal:#} (seconds).
   Units can be combined (e.g., {literal}1y3mo2d{literal:#}).
 
   - {literal}<duration{literal:#}  Last commit was less than the specified duration ago. Ex: {literal}active:<7d{literal:#} (last commit within the last 7 days).
-  - {literal}>duration{literal:#}  Last commit was more than the specified duration ago. Ex: {literal}active:>1M{literal:#} (last commit older than 1 month).
-  - {literal}duration{literal:#}   Last commit was approximately the specified duration ago. Ex: {literal}active:2w{literal:#} (last commit around 2 weeks ago).
+  - {literal}>duration{literal:#}  Last commit was more than the specified duration ago. Ex: {literal}active:>1mo{literal:#} (last commit older than 1 month).
+  - {literal}duration{literal:#}   Last commit was the specified duration ago, within one minute. Ex: {literal}active:14d{literal:#} (last commit 14 days ago, within one minute).
 
 {header}Examples:{header:#}
   - {literal}name:my-repo{literal:#}                 Matches repositories with the exact name {literal}my-repo{literal:#}.
@@ -50,7 +50,7 @@ macro_rules! help_template {
   - {literal}branch:+main{literal:#}                 Matches repositories whose current branch ends with {literal}main{literal:#}.
   - {literal}name:+feature+{literal:#}               Matches repositories whose name contains {literal}feature{literal:#}.
   - {literal}active:<7d{literal:#}                   Matches repositories with a last commit within the last 7 days.
-  - {literal}active:>1y3M{literal:#}                 Matches repositories with a last commit older than 1 year and 3 months.
+  - {literal}active:>1y3mo{literal:#}                Matches repositories with a last commit older than 1 year and 3 months.
   - {literal}name:repo1 || name:repo2{literal:#}     Matches repositories named {literal}repo1{literal:#} OR {literal}repo2{literal:#}.
   - {literal}name:project+ && branch:main{literal:#} Matches repositories whose name starts with {literal}project{literal:#} AND are on the {literal}main{literal:#} branch.
   - {literal}!branch:main{literal:#}                 Matches repositories that are NOT on the {literal}main{literal:#} branch.
