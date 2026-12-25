@@ -330,4 +330,5 @@ mod integration {
     pub mod placeholders_tests;
     pub mod script_tests;
     pub mod security_tests;
+    pub mod shell_tests;
 }

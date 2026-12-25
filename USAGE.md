@@ -55,7 +55,7 @@ gitter list --align never
 gitter list --json
 ```
 
-`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). It computes size, language and commit counts too, so it can be slower than a plain list.
+`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. It computes size, language and commit counts too, so it can be slower than a plain list.
 
 ### Run Git commands
 
@@ -83,7 +83,7 @@ gitter -- -c color.ui=never log -1
 
 ### Run an arbitrary program
 
-`exec` runs a program in each repository. The alias is `e`. Placeholders may be used in the program arguments.
+`exec` runs a program in each repository. The alias is `e`. Placeholders may be used in the program arguments. Everything after the program name goes to the program, including flags that `gitter` also has: `gitter exec head -n 5 README.md`.
 
 ```sh
 gitter exec cargo test
@@ -211,7 +211,7 @@ gitter list -f 'active:2d'
 
 `<duration` means newer than the duration; `>duration` means older. An unprefixed duration matches commits approximately that age (within one minute).
 
-`ahead:`, `behind:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL and `author:` the latest commit author's name or email, using the text patterns above.
+`ahead:`, `behind:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL of any remote and `author:` the latest commit author's name or email, using the text patterns above.
 
 ```sh
 gitter list -f 'ahead: || stash:'
@@ -221,7 +221,9 @@ gitter list -f 'remote:+github.com+'
 
 ## Placeholders
 
-In `bash` snippets and `script --placeholder`, values are passed to the shell as `GITTER_PH_<n>` environment variables rather than pasted into the code, so repository content such as commit messages is not executed. Avoid feeding them back into `eval` or a nested shell.
+In `bash` snippets and `script --placeholder`, values are passed to the shell as `GITTER_PH_<n>` environment variables rather than pasted into the code, so repository content such as commit messages is not executed. Only plain numbers, such as a commit count, are pasted, so they can be used in arithmetic. Avoid feeding text values back into `eval`, a nested shell or an arithmetic expression.
+
+A placeholder can be written bare, inside either kind of quotes, or in a heredoc. In PowerShell, a command whose path contains one needs the call operator and quotes: `& "./{_name_}/run.sh"`.
 
 Placeholders use the `{_tag_}` form and can appear in info templates, sort templates, command arguments, Bash snippets, and—when `--placeholder` is enabled—script contents. See `gitter help placeholders` for their detailed descriptions.
 

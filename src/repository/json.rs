@@ -8,7 +8,7 @@ pub fn to_json(p: &Properties) -> Value {
 
     json!({
         "name": p.name,
-        "path": format!("{}{}", p.relative_path, p.name),
+        "path": if p.is_workspace { ".".into() } else { format!("{}{}", p.relative_path, p.name) },
         "absolute_path": p.repo_path,
         "nesting": p.nesting,
         "bare": p.is_bare,
@@ -34,6 +34,11 @@ pub fn to_json(p: &Properties) -> Value {
             "fetch_url": text(&p.remote_fetch),
             "push_url": text(&p.remote_push),
         },
+        "remotes": p.remotes.iter().map(|r| json!({
+            "name": text(&r.name),
+            "fetch_url": text(&r.fetch_url),
+            "push_url": text(&r.push_url),
+        })).collect::<Vec<_>>(),
         "remote_count": p.remote_count,
         "tag_count": p.tag_count,
         "worktree_count": p.worktree_count,

@@ -1,10 +1,10 @@
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{command, find_repos, read_script, run_per_repo};
+use crate::cli::processor::helper::{command, find_repos, find_script, run_per_repo};
 use crate::repository::needed::Needed;
 use colored::Colorize;
 
 pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArgs) {
-    let (script, _) = read_script(&scripting.path);
+    let script = find_script(&scripting.path);
     let repos = find_repos(repo, Needed::NONE).await;
 
     let bin = shell_bin(resolve_shell(scripting.shell));

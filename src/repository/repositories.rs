@@ -2,10 +2,10 @@ use crate::cli::gitter::RepoArgs;
 use crate::placeholder::processor::render_placeholders;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
-    BARE, DIRTY, SHALLOW, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
+    BARE, DIRTY, Remote, SHALLOW, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
     get_branch_name, get_commit_count, get_commit_summary, get_current_branch,
-    get_current_commit_info, get_dirty, get_relative_path, get_relative_time, get_remote,
-    get_remote_count, get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count,
+    get_current_commit_info, get_dirty, get_relative_path, get_relative_time, get_remote_count,
+    get_remotes, get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count,
     get_tag_count, get_top_language, get_tracking, get_user, get_worktree_count,
 };
 use crate::repository::needed::Needed;
@@ -22,11 +22,13 @@ pub struct Properties {
     pub repo_path: String, // to use as repo working directory, not a placeholder
     pub absolute_path: String,
     pub relative_path: String,
+    pub is_workspace: bool, // the working directory itself, which also has an empty relative path
     pub nesting: usize,
     pub repo_size: String,
     pub remote_name: String,
     pub remote_fetch: String,
     pub remote_push: String,
+    pub remotes: Vec<Remote>, // all of them; the three fields above describe the first
     pub name: String,
     pub branch: String,
     // `branch` alone cannot tell these apart: a real branch may be named "detached".
@@ -84,6 +86,7 @@ impl Properties {
             repo_path: path.display().to_string(),
             absolute_path: get_absolute_path(path),
             relative_path,
+            is_workspace: path == base_path,
             nesting,
             name: get_repo_name(path),
             is_bare,
@@ -102,7 +105,10 @@ impl Properties {
 
     fn fill(&mut self, repository: &mut git2::Repository, needed: Needed) {
         if needed.has(Needed::REMOTE) {
-            (self.remote_name, self.remote_fetch, self.remote_push) = get_remote(repository);
+            self.remotes = get_remotes(repository);
+            let first = self.remotes.first().cloned().unwrap_or_default();
+            (self.remote_name, self.remote_fetch, self.remote_push) =
+                (first.name, first.fetch_url, first.push_url);
         }
         if needed.has(Needed::BRANCH) {
             self.on_branch = get_branch_name(repository).is_some();

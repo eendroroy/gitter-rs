@@ -37,7 +37,7 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
             script_path.to_string_lossy().yellow()
         );
         let mut command = command(bin, &bin_args, &status.repo_path);
-        command.envs(rendered.env);
+        rendered.export(&mut command);
 
         (command_line, command)
     });

@@ -32,7 +32,7 @@ macro_rules! help_template {
   - {literal}behind{literal:#}   Filters by commits behind upstream.
   - {literal}stash{literal:#}    Filters by number of stash entries.
   - {literal}state{literal:#}    Filters by in-progress operation, e.g. {literal}state:rebase{literal:#}; {literal}state:{literal:#} matches any.
-  - {literal}remote{literal:#}   Filters by remote fetch url.
+  - {literal}remote{literal:#}   Filters by the fetch url of any remote.
   - {literal}author{literal:#}   Filters by name or email of the latest commit author.
 
 {header}Value Patterns:{header:#}

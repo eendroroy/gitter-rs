@@ -39,15 +39,56 @@ fn parse_duration_string(s: &str) -> Option<Duration> {
     }
 }
 
-/// Removes the quotes around a value, keeping any `+` wildcards outside them.
-fn unquote(value: &str) -> String {
-    let (head, rest) = value.split_at(usize::from(value.starts_with('+')));
-    let (body, tail) = rest.split_at(rest.len() - usize::from(rest.ends_with('+')));
+/// Whether `current` opens a quoted part of a clause. It does so only after `:` or `+`, so
+/// `O'Brien` stays literal.
+fn opens_quote(previous: char, current: char) -> bool {
+    matches!(current, '"' | '\'') && matches!(previous, ':' | '+')
+}
 
-    ['"', '\'']
-        .iter()
-        .find_map(|&q| body.strip_prefix(q)?.strip_suffix(q))
-        .map_or_else(|| value.to_string(), |inner| format!("{head}{inner}{tail}"))
+/// The value of a filter clause without its quotes.
+struct FilterValue {
+    text: String,
+    /// The value starts or ends with an unquoted `+`, the wildcard. It is still part of `text`.
+    leading: bool,
+    trailing: bool,
+}
+
+impl FilterValue {
+    /// Reads the text after the first `:` of a clause, where every quote is known to be closed.
+    fn parse(value: &str) -> Self {
+        let mut text = String::new();
+        let mut trailing = false;
+        let mut previous = ':';
+        let mut chars = value.chars();
+        while let Some(c) = chars.next() {
+            if opens_quote(previous, c) {
+                text.extend(chars.by_ref().take_while(|&quoted| quoted != c));
+                trailing = false;
+            } else {
+                text.push(c);
+                trailing = c == '+';
+            }
+            previous = c;
+        }
+        FilterValue {
+            text,
+            leading: value.starts_with('+'),
+            trailing,
+        }
+    }
+
+    fn condition(&self) -> FilterCondition {
+        let text = self.text.as_str();
+        if self.leading && self.trailing && text.len() > 2 {
+            FilterCondition::Contains(text[1..text.len() - 1].to_string())
+        } else if self.leading && text.len() > 1 {
+            FilterCondition::EndsWith(text[1..].to_string())
+        } else if self.trailing && text.len() > 1 {
+            FilterCondition::StartsWith(text[..text.len() - 1].to_string())
+        } else {
+            FilterCondition::Exact(text.to_string())
+        }
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -101,8 +142,8 @@ impl ParsedFilter {
 
         let (prefix, value_str) = clause.split_once(':')?;
         let prefix = prefix.trim();
-        let value_str = unquote(value_str.trim());
-        let value_str = value_str.as_str();
+        let value = FilterValue::parse(value_str);
+        let value_str = value.text.as_str();
 
         let filter_type = match prefix {
             "path" => FilterType::Path,
@@ -151,14 +192,8 @@ impl ParsedFilter {
             }
         } else if filter_type == FilterType::State && value_str.is_empty() {
             FilterCondition::Any
-        } else if value_str.starts_with('+') && value_str.ends_with('+') && value_str.len() > 2 {
-            FilterCondition::Contains(value_str[1..value_str.len() - 1].to_string())
-        } else if value_str.starts_with('+') && value_str.len() > 1 {
-            FilterCondition::EndsWith(value_str[1..].to_string())
-        } else if value_str.ends_with('+') && value_str.len() > 1 {
-            FilterCondition::StartsWith(value_str[0..value_str.len() - 1].to_string())
         } else {
-            FilterCondition::Exact(value_str.to_string())
+            value.condition()
         };
 
         Some(ParsedFilter { filter_type, condition, negate })
@@ -177,7 +212,10 @@ impl ParsedFilter {
             FilterType::Behind => self.evaluate_count(repo_prop.behind.parse().ok()),
             FilterType::Stash => self.evaluate_count(Some(repo_prop.stash_count)),
             FilterType::State => self.evaluate_condition(&repo_prop.repo_state),
-            FilterType::Remote => self.evaluate_condition(&repo_prop.remote_fetch),
+            FilterType::Remote if repo_prop.remotes.is_empty() => self.evaluate_condition(""),
+            FilterType::Remote => {
+                repo_prop.remotes.iter().any(|r| self.evaluate_condition(&r.fetch_url))
+            }
             FilterType::Author => {
                 self.evaluate_condition(&repo_prop.author_name)
                     || self.evaluate_condition(&repo_prop.author_email)
@@ -352,8 +390,7 @@ impl<'a> Tokenizer<'a> {
                         break;
                     }
                     self.advance();
-                    // A quote opens a value only after `:` or `+`, so `O'Brien` stays literal.
-                    if matches!(current, '"' | '\'') && matches!(previous, ':' | '+') {
+                    if opens_quote(previous, current) {
                         let Some(end) = self.input[self.cursor..].find(current) else {
                             return Err(format!("Unterminated quote in: {}", &self.input[start..]));
                         };

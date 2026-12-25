@@ -197,3 +197,111 @@ fn a_branch_named_detached_is_not_a_detached_head() {
     assert!(!o.status.success());
     fs::remove_dir_all(root).unwrap();
 }
+
+fn stdout(o: &Output) -> String {
+    String::from_utf8_lossy(&o.stdout).into_owned()
+}
+
+#[test]
+fn exec_passes_flags_after_the_program_to_it() {
+    let root = workspace("exec");
+    for (args, expected) in [
+        (&["exec", "echo", "-n", "hi"][..], "hihi"),
+        (&["exec", "echo", "--dry-run", "-c", "x"], "--dry-run -c x\n--dry-run -c x\n"),
+        (&["exec", "echo", "{_branch:n_}", "-q"], "main -q\nmain -q\n"),
+        // A `--` next to the program is gitter's, unless another one came first.
+        (&["exec", "echo", "--", "-n", "hi"], "hihi"),
+        (&["exec", "--", "echo", "-n", "hi"], "hihi"),
+        (&["exec", "--", "printf", "--", "%s", "hi"], "hihi"),
+        (&["exec", "--", "echo", "--", "hi"], "-- hi\n-- hi\n"),
+        (&["exec", "echo", "a", "--", "b"], "a -- b\na -- b\n"),
+    ] {
+        let o = gitter(&root, &[&["-i", "never", "-c", "never"][..], args].concat());
+        assert_eq!(stdout(&o), expected, "{args:?}");
+    }
+    let o = gitter(&root, &["-i", "never", "exec", "-n", "echo", "-n", "hi"]);
+    assert_eq!(stdout(&o), "$ echo -n hi\n$ echo -n hi\n");
+    assert!(!gitter(&root, &["exec", "--unknown", "echo"]).status.success());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn filter_quotes_can_cover_part_of_a_value() {
+    let root = workspace("parts");
+    for repo in ["my dir/sub", "work+", "work+more"] {
+        fs::create_dir_all(root.join(repo)).unwrap();
+        git(&root.join(repo), &["init", "-q"]);
+    }
+    for (filter, expected) in [
+        ("path:\"my dir\"/", &["sub"][..]),
+        ("!path:\"my dir\"/", &["plain", "work", "work+", "work+more"]),
+        ("path:+\"y d\"+", &["sub"]),
+        // A quoted `+` is text, an unquoted one a wildcard.
+        ("name:\"work+\"", &["work+"]),
+        ("name:\"work+\"+", &["work+", "work+more"]),
+        ("name:+\"+\"", &["work+"]),
+        ("name:+\"k+\"+", &["work+", "work+more"]),
+        ("name:work+", &["work", "work+", "work+more"]),
+    ] {
+        assert_eq!(names(&root, filter), expected, "{filter}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn every_remote_is_considered() {
+    let root = workspace("remotes");
+    let work = root.join("work");
+    git(&work, &["remote", "add", "backup", "https://backup.example/work.git"]);
+    for filter in ["remote:+backup.example+", "remote:+example.com/team+"] {
+        assert_eq!(names(&root, filter), ["work"], "{filter}");
+    }
+    assert_eq!(names(&root, "!remote:+example.com/team+"), ["plain"]);
+    assert_eq!(names(&root, "remote:"), ["plain"]);
+
+    // git accepts this section but cannot look the remote up.
+    git(&work, &["config", "remote.a..b.url", "https://bad.example/x.git"]);
+    let o = gitter(&root, &["-s", "{_name_}", "ls", "--json"]);
+    let list: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(list[1]["remote"]["name"], "backup");
+    let urls: Vec<_> = list[1]["remotes"].as_array().unwrap().iter().collect();
+    assert_eq!(urls.len(), 2);
+    assert_eq!(urls[1]["fetch_url"], "https://example.com/team/work.git");
+    assert_eq!(list[0]["remotes"].as_array().unwrap().len(), 0);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn json_path_leads_from_the_workspace_to_the_repository() {
+    let root = workspace("path");
+    for (dir, expected) in [(root.clone(), "work"), (root.join("work"), ".")] {
+        let o = gitter(&dir, &["-f", "name:work", "ls", "--json"]);
+        let list: Value = serde_json::from_slice(&o.stdout).unwrap();
+        assert_eq!(list[0]["path"], expected);
+        assert_eq!(list[0]["name"], "work");
+        assert!(dir.join(expected).join(".git").exists());
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn script_can_be_read_from_a_pipe() {
+    let root = workspace("pipe");
+    for flags in ["", "-P"] {
+        let o = Command::new("bash")
+            .arg("-c")
+            .arg("\"$0\" -C \"$1\" -i never -c never -f name:work script -S bash $2 <(echo 'echo ran')")
+            .arg(Command::cargo_bin("gitter").unwrap().get_program())
+            .arg(&root)
+            .arg(flags)
+            .output()
+            .unwrap();
+        assert_eq!(stdout(&o), "ran\n", "{flags}");
+    }
+    // A directory is still reported before any repository is visited.
+    let o = gitter(&root, &["script", "-S", "bash", root.to_str().unwrap()]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("Unable to read script"));
+    fs::remove_dir_all(root).unwrap();
+}

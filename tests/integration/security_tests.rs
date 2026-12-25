@@ -56,12 +56,9 @@ fn bash_placeholders_are_never_evaluated() {
     ] {
         let o = gitter(&root.join("ws"), &["-i", "never", "-c", "never", "bash", "--", code]);
         let stdout = String::from_utf8_lossy(&o.stdout);
-        assert!(stdout.contains("$(touch PWNED)"), "{code}: {stdout}");
+        assert_eq!(stdout.trim_end(), SUMMARY, "{code}");
         assert!(!repo.join("PWNED").exists(), "{code} executed repository content");
     }
-    let o =
-        gitter(&root.join("ws"), &["-i", "never", "-c", "never", "bash", "echo \"{_commit:s_}\""]);
-    assert_eq!(String::from_utf8_lossy(&o.stdout).trim_end(), SUMMARY);
     fs::remove_dir_all(root).unwrap();
 }
 

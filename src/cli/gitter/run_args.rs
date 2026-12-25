@@ -25,18 +25,16 @@ pub struct ExecArgs {
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 
-    /// Program to run
-    #[arg(value_hint = ValueHint::CommandName)]
-    pub program: String,
-
-    /// Arguments for the program (placeholders allowed). Use `--` to pass flags that clash with gitter's
+    // One list, because clap would still take flags between two positionals: `exec head -n 5`.
+    /// Program to run and its arguments (placeholders allowed in the arguments). Flags after the
+    /// program are passed to it
     #[arg(
-        value_name = "ARGS",
+        value_name = "PROGRAM",
+        required = true,
         trailing_var_arg = true,
-        allow_hyphen_values = true,
         value_hint = ValueHint::CommandWithArguments
     )]
-    pub args: Vec<String>,
+    pub command: Vec<String>,
 }
 
 /// A bash snippet evaluated in every repository
