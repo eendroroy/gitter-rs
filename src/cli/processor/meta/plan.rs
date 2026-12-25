@@ -61,13 +61,19 @@ fn check_target(base: &Path, dir: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Whether `run_git` would refuse the action, for a dry run to tell.
+pub fn check(action: &Action, base: &Path) -> Result<(), String> {
+    match action {
+        Action::Clone { dir, .. } => check_target(base, dir),
+        _ => Ok(()),
+    }
+}
+
 /// Runs a git-backed action inside `base`, capturing its output. Other actions are no-ops.
 pub fn run_git(action: &Action, base: &Path) -> Result<(), String> {
+    check(action, base)?;
     let output = match action {
-        Action::Clone { url, dir } => {
-            check_target(base, dir)?;
-            command("git", ["clone", "--", url, dir], base).output()
-        }
+        Action::Clone { url, dir } => command("git", ["clone", "--", url, dir], base).output(),
         Action::Checkout { dir, branch } => {
             command("git", ["-C", dir, "checkout", branch], base).output()
         }

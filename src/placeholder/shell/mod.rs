@@ -53,6 +53,15 @@ pub fn render_shell_args(
     shell: Shell,
     props: &Properties,
 ) -> (Vec<String>, ShellEnv) {
+    // PowerShell joins its code arguments, so a string can go on from one to the next: scan them as
+    // one text. No argument can contain the NUL that marks where to split it again.
+    let (texts, parts) = match shell {
+        Shell::PowerShell => {
+            let all: Vec<&str> = code.iter().map(|&index| args[index].as_str()).collect();
+            (vec![all.join("\0")], code.len())
+        }
+        _ => (code.iter().map(|&index| args[index].clone()).collect(), 1),
+    };
     let mut cur = Cursor {
         code: "",
         pos: 0,
@@ -62,20 +71,21 @@ pub fn render_shell_args(
         names: HashMap::new(),
         env: Vec::new(),
     };
-    let mut rendered = Vec::with_capacity(args.len());
-    for (index, arg) in args.iter().enumerate() {
-        if !code.contains(&index) {
-            rendered.push(replace_placeholders(arg, &cur.values));
-            continue;
-        }
-        (cur.code, cur.pos, cur.end) = (arg, 0, arg.len());
+    let mut rendered: Vec<String> =
+        args.iter().map(|arg| replace_placeholders(arg, &cur.values)).collect();
+    let mut positions = code.iter();
+    for text in &texts {
+        (cur.code, cur.pos, cur.end) = (text, 0, text.len());
         match shell {
             Shell::PowerShell => powershell::render(&mut cur),
             Shell::Elvish => elvish::render(&mut cur),
             Shell::Fish => fish::render(&mut cur),
             _ => posix::render(&mut cur),
         }
-        rendered.push(std::mem::take(&mut cur.out));
+        for (part, &index) in cur.out.splitn(parts, '\0').zip(positions.by_ref()) {
+            rendered[index] = part.to_string();
+        }
+        cur.out.clear();
     }
     (rendered, ShellEnv(cur.env))
 }

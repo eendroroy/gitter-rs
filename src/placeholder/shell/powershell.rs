@@ -94,7 +94,7 @@ fn scan(cur: &mut Cursor, base: Context) {
                 let len = cur.rest().find("#>").map_or(cur.rest().len(), |end| end + 2);
                 cur.copy(len);
             }
-            (_, '#') if cur.at_token_start(";|&(){},=") => {
+            (_, '#') if cur.at_token_start(";|&(){},=\0") => {
                 cur.copy(1);
                 stack.push(Context::Comment);
             }

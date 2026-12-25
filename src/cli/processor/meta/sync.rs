@@ -1,4 +1,4 @@
-use super::plan::{Action, run_git};
+use super::plan::{Action, check, run_git};
 use super::{fail, load_or_fail, resolve_file};
 use crate::cli::gitter::{MetaSyncArgs, RepoArgs};
 use crate::meta::{Metadata, same_url};
@@ -99,7 +99,8 @@ fn sync_one(meta: &Metadata, base: &Path, no_checkout: bool, dry_run: bool) -> O
     let mut lines = Vec::new();
     for action in &actions {
         lines.push(action.to_string());
-        if !dry_run && let Err(e) = run_git(action, base) {
+        let result = if dry_run { check(action, base) } else { run_git(action, base) };
+        if let Err(e) = result {
             lines.push(format!("{} {}", "failed:".red().bold(), e));
             ok = false;
             break;

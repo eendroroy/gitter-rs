@@ -175,7 +175,18 @@ fn meta_never_clones_through_a_symlink() {
     assert_eq!(stdout.matches("is a symbolic link").count(), 4, "{stdout}");
     assert!(ws.join("a/inner/fine/.git").exists(), "{stdout}");
 
-    let o = gitter(&ws, &["meta", "add", &plain, "--path", "a/out", "--name", "added", "--clone"]);
+    // Now that `a` is there, a dry run can tell the same.
+    let o = gitter(&ws, &["meta", "sync", "--dry-run"]);
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    assert!(!o.status.success());
+    assert_eq!(stdout.matches("is a symbolic link").count(), 4, "{stdout}");
+
+    let add = ["meta", "add", &plain, "--path", "a/out", "--name", "added", "--clone"];
+    let metafile = fs::read(ws.join(".gitter.meta.toml")).unwrap();
+    let o = gitter(&ws, &[&add[..], &["--dry-run"]].concat());
+    assert!(String::from_utf8_lossy(&o.stderr).contains("is a symbolic link"));
+    assert_eq!(fs::read(ws.join(".gitter.meta.toml")).unwrap(), metafile);
+    let o = gitter(&ws, &add);
     assert!(String::from_utf8_lossy(&o.stderr).contains("is a symbolic link"));
 
     for escaped in ["escaped", "added", "empty/.git", "missing", "ws/a/inner/x"] {
@@ -262,6 +273,21 @@ fn exec_never_evaluates_placeholders_in_shell_code() {
     if installed("fish") {
         let (stdout, context) = run(&["fish", "--command=echo {_commit:s_}"]);
         assert_eq!(stdout.trim_end(), SUMMARY, "{context}");
+    }
+    // PowerShell joins the arguments, so quotes and comments can span them.
+    if installed("pwsh") {
+        for (code, expected) in [
+            (
+                &["Write-Output", "'it''s", "{_commit:s_} x'", "{_name_}"][..],
+                "it's SUMMARY x\nrepo",
+            ),
+            (&["Write-Output", "\"a", "{_commit:s_}", "b\""], "a SUMMARY b"),
+            (&["Write-Output 'a' #", "don't", "\nWrite-Output {_name_}"], "a\nrepo"),
+            (&["Write-Output {_name_}", "#don't {_name_}"], "repo"),
+        ] {
+            let (stdout, context) = run(&[&["pwsh", "-NoProfile", "-c"][..], code].concat());
+            assert_eq!(stdout.trim_end(), expected.replace("SUMMARY", SUMMARY), "{context}");
+        }
     }
     // Arguments of a script are data, whatever they look like.
     if installed("bash") {

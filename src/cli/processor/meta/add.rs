@@ -1,4 +1,4 @@
-use super::plan::{Action, run_git};
+use super::plan::{Action, check, run_git};
 use super::{fail, resolve_file, warn, write_or_fail};
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::meta::{Metadata, normalize_path, same_url, store};
@@ -43,6 +43,10 @@ pub fn add(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaAddArgs) {
     }
     actions.iter().for_each(|a| println!("{}", a));
     if args.dry_run {
+        actions
+            .iter()
+            .try_for_each(|a| check(a, &repo.directory))
+            .unwrap_or_else(|e| fail(e));
         return;
     }
 
