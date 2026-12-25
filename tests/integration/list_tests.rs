@@ -1,7 +1,7 @@
 #[test]
 fn list_displays_repository_details() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "path:.local+" }
         stdout: {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_02 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
@@ -20,7 +20,7 @@ fn list_displays_repository_details() {
 #[test]
 fn list_aligns_repository_details() {
     gitter_test!(
-        args: { "list", "-d", "3", "-f", "! name:gitter-rs" }
+        args: { "list", "-d", "3", "-f", "path:.local+" }
         stdout: {
             r"^\.local/       repo_00           on master            \[[0-9a-f]*\] by indrajit \s*\d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/       repo_02           on master            \[[0-9a-f]*\] by indrajit \s*\d+ (s |mi|h |d |mo|y )\s*$",
@@ -40,7 +40,7 @@ fn list_aligns_repository_details() {
 #[test]
 fn list_filters_repositories_by_branch() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "branch:master && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "branch:master && path:.local+" }
         stdout: {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_02 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
@@ -54,7 +54,7 @@ fn list_filters_repositories_by_branch() {
 #[test]
 fn list_sorts_repositories_by_template() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-s", "{_branch:n_}{_name_}", "-f", "! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-s", "{_branch:n_}{_name_}", "-f", "path:.local+" }
         stdout: {
             r"^\.local/repo_06 on detached \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_07 on detached \[.*\] by.*\s*$",

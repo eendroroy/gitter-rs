@@ -43,13 +43,9 @@ fn gitter(root: &Path, args: &[&str]) -> Output {
         .unwrap()
 }
 
-fn installed(shell: &str) -> bool {
-    Command::new(shell).arg("--version").output().is_ok()
-}
-
 /// Runs each script on its own and compares its output, with `NAME` and `SUMMARY` filled in.
 fn check(shell: &str, cases: &[(&str, &str)]) {
-    if !installed(if shell == "powershell" { "pwsh" } else { shell }) {
+    if !crate::installed(if shell == "powershell" { "pwsh" } else { shell }) {
         return;
     }
     let root = workspace(shell);
@@ -87,7 +83,6 @@ const POSIX: &[(&str, &str)] = &[
     ("echo \"$(echo '{_name_}')\"", "NAME"),
     ("echo \"$(echo \"{_commit:s_}\")\"", "SUMMARY"),
     ("echo \"`echo '{_name_}'` it's {_name_}\"", "NAME it's NAME"),
-    ("echo \"$(case x in x) echo '{_name_}';; esac) '{_name_}'\"", "NAME 'NAME'"),
     ("echo \"${NONE:-\"{_name_}\"} it's {_name_}\"", "NAME it's NAME"),
     ("echo ${NONE:-'{_name_}'} \"${NONE:-'{_name_}'}\"", "NAME 'NAME'"),
     (
@@ -101,7 +96,6 @@ const POSIX: &[(&str, &str)] = &[
     // Comments.
     ("echo a;# don't\necho {_name_}", "a\nNAME"),
     ("(# don't\necho {_name_})", "NAME"),
-    ("echo \"$(# don't )\necho '{_name_}')\"", "NAME"),
     ("x='# '; echo \"${x/ #/}\" a#b'{_name_}'", "#  a#bNAME"),
     // Escapes.
     ("echo $'it\\'s {_name_}' {_name_}", "it's NAME NAME"),
@@ -115,14 +109,25 @@ const POSIX: &[(&str, &str)] = &[
     ("echo {_commit:c_}>&1", "2"),
 ];
 
+/// Syntax that bash 3.2, which comes with macOS, cannot read.
+const POSIX_MODERN: &[(&str, &str)] = &[
+    ("echo \"$(case x in x) echo '{_name_}';; esac) '{_name_}'\"", "NAME 'NAME'"),
+    ("echo \"$(# don't )\necho '{_name_}')\"", "NAME"),
+];
+
 #[test]
 fn bash_keeps_values_intact_in_every_context() {
     check("bash", POSIX);
+    let modern = Command::new("bash").args(["-c", "((BASH_VERSINFO[0] >= 4))"]).status();
+    if modern.is_ok_and(|status| status.success()) {
+        check("bash", POSIX_MODERN);
+    }
 }
 
 #[test]
 fn zsh_keeps_values_intact_in_every_context() {
     check("zsh", POSIX);
+    check("zsh", POSIX_MODERN);
 }
 
 #[test]

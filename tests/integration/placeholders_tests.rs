@@ -9,7 +9,7 @@ fn script_prints_all_repository_placeholders() {
         }
         stdout: {
             r"^\.local/repo_bare_06 bare on detached\s+\[[0-9a-f]{8}\] by indrajit \d+ (s|mi|h|d|mo|y)\s*$",
-            r"^\$ zsh .*/scripts/print_placeholders.sh # Modified In-Memory",
+            r"^\$ bash .*/scripts/print_placeholders.sh # Modified In-Memory",
             r"\{ _remote:n_ \}   -- origin",
             r"\{ _remote:f_ \}   -- .*/\.local/repo_06",
             r"\{ _remote:p_ \}   -- .*/\.local/repo_06",
@@ -41,8 +41,8 @@ fn script_prints_all_repository_placeholders() {
             r"\{ _tag:c_ \}      -- 0",
             r"\{ _worktree:c_ \} -- 0",
             r"\{ _stash:c_ \}    -- 0",
-            r"\{ _user:n_ \}     -- .+",
-            r"\{ _user:e_ \}     -- .+",
+            r"\{ _user:n_ \}     -- indrajit$",
+            r"\{ _user:e_ \}     -- indrajit@example\.com$",
             r"\{ _commit:s_ \}   -- .+",
         }
         stderr: { }

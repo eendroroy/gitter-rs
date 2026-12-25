@@ -71,7 +71,7 @@ fn processed_scripts_never_evaluate_placeholders() {
     let path = script.to_str().unwrap();
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
         let bin = if shell == "powershell" { "pwsh" } else { shell };
-        if Command::new(bin).arg("--version").output().is_err() {
+        if !crate::installed(bin) {
             continue;
         }
         let o = gitter(
@@ -224,7 +224,7 @@ fn exec_never_evaluates_placeholders_in_shell_code() {
         let stderr = String::from_utf8_lossy(&o.stderr);
         (String::from_utf8_lossy(&o.stdout).replace("\r\n", "\n"), format!("{args:?}: {stderr}"))
     };
-    let installed = |shell: &str| Command::new(shell).arg("-c").arg("exit").output().is_ok();
+    let installed = crate::installed;
 
     let code = "echo {_commit:s_}";
     for shell in ["sh", "/bin/sh", "bash", "dash", "ksh", "zsh"] {

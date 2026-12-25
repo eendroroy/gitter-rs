@@ -20,6 +20,7 @@ impl Workspace {
         let path = self.0.join(relative);
         fs::create_dir_all(&path).unwrap();
         let output = Command::new("git")
+            .envs(crate::GIT_TEST_ENV)
             .args(["init", "-q", "-b", "main"])
             .current_dir(&path)
             .output()
@@ -27,6 +28,7 @@ impl Workspace {
         assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
 
         let output = Command::new("git")
+            .envs(crate::GIT_TEST_ENV)
             .args([
                 "-c",
                 "user.name=test",
@@ -48,6 +50,7 @@ impl Workspace {
         let path = self.0.join(relative);
         fs::create_dir_all(&path).unwrap();
         let init = Command::new("git")
+            .envs(crate::GIT_TEST_ENV)
             .args(["init", "-q", "-b", "main"])
             .current_dir(&path)
             .output()
@@ -67,6 +70,7 @@ impl Workspace {
 
         for args in [&["add", "large.bin"][..], &["commit", "-q", "-m", "old large fixture"][..]] {
             let mut command = Command::new("git");
+            command.envs(crate::GIT_TEST_ENV);
             if args[0] == "commit" {
                 command
                     .args(["-c", "user.name=test", "-c", "user.email=test@example.test"])

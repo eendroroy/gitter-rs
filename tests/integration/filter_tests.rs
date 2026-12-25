@@ -1,17 +1,17 @@
 #[test]
 fn filter_rejects_invalid_active_durations() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "active:<48 && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "active:<48 && path:.local+" }
         stdout: { }
         stderr: { "ERR:  Error parsing filter expression: Invalid filter clause: active:<48" }
     );
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "active:<48x && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "active:<48x && path:.local+" }
         stdout: { }
         stderr: { "ERR:  Error parsing filter expression: Invalid filter clause: active:<48x" }
     );
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "active:-48h && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "active:-48h && path:.local+" }
         stdout: { }
         stderr: { "ERR:  Error parsing filter expression: Invalid filter clause: active:-48h" }
     );
@@ -20,7 +20,7 @@ fn filter_rejects_invalid_active_durations() {
 #[test]
 fn filter_selects_repositories_by_branch() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "branch:master && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "branch:master && path:.local+" }
         stdout: {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_02 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
@@ -116,7 +116,7 @@ fn filter_rejects_malformed_boolean_expressions() {
 #[test]
 fn filter_selects_commits_younger_than_one_year() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "active:<1y && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "active:<1y && path:.local+" }
         stdout: {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_02 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
@@ -135,7 +135,7 @@ fn filter_selects_commits_younger_than_one_year() {
 #[test]
 fn filter_selects_commits_younger_than_one_month() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "active:<1mo && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "active:<1mo && path:.local+" }
         stdout: {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_02 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
@@ -154,7 +154,7 @@ fn filter_selects_commits_younger_than_one_month() {
 #[test]
 fn filter_selects_commits_younger_than_two_days() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "active:<2d && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "active:<2d && path:.local+" }
         stdout: {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_bare_00 bare on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
@@ -166,7 +166,7 @@ fn filter_selects_commits_younger_than_two_days() {
 #[test]
 fn filter_selects_commits_younger_than_forty_eight_hours() {
     gitter_test!(
-        args: { "list", "-d", "3", "-a", "never", "-f", "active:<48h && ! name:gitter-rs" }
+        args: { "list", "-d", "3", "-a", "never", "-f", "active:<48h && path:.local+" }
         stdout: {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",
             r"^\.local/repo_bare_00 bare on master \[[0-9a-f]*\] by indrajit \d+ (s |mi|h |d |mo|y )\s*$",

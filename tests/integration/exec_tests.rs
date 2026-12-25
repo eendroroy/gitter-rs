@@ -1,7 +1,7 @@
 #[test]
 fn exec_runs_echo_with_repository_placeholders() {
     gitter_test!(
-        args:  {"exec", "-d", "3", "-i", "never", "-c", "never", "-f", "! name:gitter-rs", "echo", "{_name_} {_commit:c_}"}
+        args:  {"exec", "-d", "3", "-i", "never", "-c", "never", "-f", "path:.local+", "echo", "{_name_} {_commit:c_}"}
         stdout: {
             "repo_00 1",
             "repo_02 1",
@@ -21,7 +21,7 @@ fn exec_runs_echo_with_repository_placeholders() {
 #[test]
 fn exec_displays_commands_and_their_output() {
     gitter_test!(
-        args:  {"exec", "-d", "3", "-i", "never", "-f", "! name:gitter-rs", "echo", "{_name_} {_commit:c_}"}
+        args:  {"exec", "-d", "3", "-i", "never", "-f", "path:.local+", "echo", "{_name_} {_commit:c_}"}
         stdout: {
             r"\$ echo repo_00 1",
             "repo_00 1",
@@ -51,7 +51,7 @@ fn exec_displays_commands_and_their_output() {
 #[test]
 fn exec_quiet_mode_suppresses_child_output() {
     gitter_test!(
-        args:  {"exec", "-d", "3", "-i", "never", "-q", "-f", "! name:gitter-rs", "echo", "{_name_} {_commit:c_}"}
+        args:  {"exec", "-d", "3", "-i", "never", "-q", "-f", "path:.local+", "echo", "{_name_} {_commit:c_}"}
         stdout: {
             r"\$ echo repo_00 1",
             r"\$ echo repo_02 1",
@@ -71,7 +71,7 @@ fn exec_quiet_mode_suppresses_child_output() {
 #[test]
 fn exec_resolves_repository_path_placeholders() {
     gitter_test!(
-        args: { "exec", "-d", "3", "-i", "never", "-c", "never", "-f", "! name:gitter-rs", "basename", "{_path:a_}{_name_}" }
+        args: { "exec", "-d", "3", "-i", "never", "-c", "never", "-f", "path:.local+", "basename", "{_path:a_}{_name_}" }
         stdout: {
             "repo_00",
             "repo_02",

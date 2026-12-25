@@ -1,7 +1,7 @@
 #[test]
 fn git_reports_current_head_in_each_repository() {
     gitter_test!(
-        args:  {"git", "-i", "never", "-c", "never", "-f", "! name:gitter-rs", "rev-parse", "--abbrev-ref", "HEAD"}
+        args:  {"git", "-i", "never", "-c", "never", "-f", "path:.local+", "rev-parse", "--abbrev-ref", "HEAD"}
         stdout: {
             "master",
             "master",
@@ -24,7 +24,7 @@ fn git_reports_current_head_in_each_repository() {
 #[test]
 fn git_reports_worktree_status_for_regular_and_bare_repositories() {
     gitter_test!(
-        args:  {"git", "-i", "never", "-f", "! name:gitter-rs", "rev-parse", "--is-inside-work-tree"}
+        args:  {"git", "-i", "never", "-f", "path:.local+", "rev-parse", "--is-inside-work-tree"}
         stdout: {
             r"\$ git rev-parse --is-inside-work-tree", "true",
             r"\$ git rev-parse --is-inside-work-tree", "true",
@@ -43,7 +43,7 @@ fn git_reports_worktree_status_for_regular_and_bare_repositories() {
 #[test]
 fn quiet_git_mode_prints_commands_without_results() {
     gitter_test!(
-        args:  {"git", "-i", "never", "-q", "-f", "! name:gitter-rs", "rev-parse", "--is-inside-work-tree"}
+        args:  {"git", "-i", "never", "-q", "-f", "path:.local+", "rev-parse", "--is-inside-work-tree"}
         stdout: {
             r"\$ git rev-parse --is-inside-work-tree",
             r"\$ git rev-parse --is-inside-work-tree",
@@ -62,12 +62,8 @@ fn quiet_git_mode_prints_commands_without_results() {
 #[test]
 fn implicit_git_command_runs_in_workspace_repositories() {
     gitter_test!(
-        args:  {"rev-parse", "--is-inside-work-tree"}
+        args:  {"-f", "path:.local+", "rev-parse", "--is-inside-work-tree"}
         stdout: {
-            r"^\s*gitter-rs.*$",
-            r"^\$ git rev-parse --is-inside-work-tree\s*$",
-            r"^true\s*$",
-
             r"^\.local/repo_00\s+on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             r"^\$ git rev-parse --is-inside-work-tree\s*$",
             r"^true\s*$",

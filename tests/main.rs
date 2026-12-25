@@ -2,15 +2,22 @@ use chrono::{Duration, Utc};
 use ctor::ctor;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 use std::sync::Once;
 
 /// Make git behave the same regardless of the developer's global config
 /// (e.g. `safe.bareRepository=explicit` breaks commands inside bare repos).
-pub const GIT_TEST_ENV: [(&str, &str); 3] = [
-    ("GIT_CONFIG_COUNT", "1"),
+/// The tests expect this user as the author of the commits in `.local`.
+pub const GIT_TEST_ENV: [(&str, &str); 9] = [
+    ("GIT_CONFIG_COUNT", "4"),
     ("GIT_CONFIG_KEY_0", "safe.bareRepository"),
     ("GIT_CONFIG_VALUE_0", "all"),
+    ("GIT_CONFIG_KEY_1", "user.name"),
+    ("GIT_CONFIG_VALUE_1", "indrajit"),
+    ("GIT_CONFIG_KEY_2", "user.email"),
+    ("GIT_CONFIG_VALUE_2", "indrajit@example.com"),
+    ("GIT_CONFIG_KEY_3", "commit.gpgsign"),
+    ("GIT_CONFIG_VALUE_3", "false"),
 ];
 
 #[macro_export]
@@ -26,7 +33,7 @@ macro_rules! gitter_test {
             use regex::Regex;
 
             let mut command = Command::cargo_bin("gitter").unwrap();
-            command.envs($crate::GIT_TEST_ENV);
+            command.envs($crate::GIT_TEST_ENV).env("SHELL", "/bin/bash");
             command.args(&[$($arg),*]);
 
 
@@ -112,7 +119,7 @@ macro_rules! gitter_test_present {
         use predicates::prelude::*;
 
         let mut cmd = Command::cargo_bin("gitter").unwrap();
-        cmd.envs($crate::GIT_TEST_ENV);
+        cmd.envs($crate::GIT_TEST_ENV).env("SHELL", "/bin/bash");
         let mut assert = cmd.args(&[$($arg),*]).assert();
 
         if $out_val {
@@ -143,7 +150,7 @@ macro_rules! gitter_test_partial {
         use predicates::prelude::predicate::str::contains;
 
         let mut cmd = Command::cargo_bin("gitter").unwrap();
-        cmd.envs($crate::GIT_TEST_ENV);
+        cmd.envs($crate::GIT_TEST_ENV).env("SHELL", "/bin/bash");
         let assert = cmd.args(&[$($arg),*]).assert();
 
         $( let assert = assert.stdout(contains($out_sub)); )*
@@ -162,6 +169,34 @@ fn global_test_setup() {
         println!("----- Creating git repositories for tests -----");
         run_provision();
     });
+}
+
+/// Whether the shell can be started. Tests skip the ones that this machine does not have.
+pub fn installed(shell: &str) -> bool {
+    let found = Command::new(shell).arg("--version").output().is_ok();
+    if !found {
+        println!("skipped: {shell} is not installed");
+    }
+    found
+}
+
+fn git() -> Command {
+    let mut command = Command::new("git");
+    command.envs(GIT_TEST_ENV);
+    command
+}
+
+trait Run {
+    /// Runs the command and stops the tests with `error` when it fails.
+    fn run(&mut self, error: &str) -> Output;
+}
+
+impl Run for Command {
+    fn run(&mut self, error: &str) -> Output {
+        let output = self.output().expect(error);
+        assert!(output.status.success(), "{error}: {}", String::from_utf8_lossy(&output.stderr));
+        output
+    }
 }
 
 fn run_provision() {
@@ -186,10 +221,9 @@ fn run_provision() {
         };
 
         let git_init = |repo_dir: &Path| {
-            Command::new("git")
+            git()
                 .args(["-C", repo_dir.to_str().unwrap(), "init", "-b", "master"])
-                .output()
-                .expect("Failed to run git init");
+                .run("Failed to run git init");
         };
 
         let make_first_commit = |repo_dir: &Path| {
@@ -198,17 +232,13 @@ fn run_provision() {
             fs::write(&file_path, file_contents)
                 .expect(&format!("Failed to write file {}", &file_path.display()));
 
-            Command::new("git")
-                .args(["-C", repo_dir.to_str().unwrap(), "add", "."])
-                .output()
-                .expect("Failed git add");
+            git().args(["-C", repo_dir.to_str().unwrap(), "add", "."]).run("Failed git add");
 
-            Command::new("git")
+            git()
                 .args(["-C", repo_dir.to_str().unwrap(), "commit", "-m", "first commit"])
                 .env("GIT_AUTHOR_DATE", &time_stamp)
                 .env("GIT_COMMITTER_DATE", &time_stamp)
-                .output()
-                .expect("Failed git commit");
+                .run("Failed git commit");
         };
 
         let clone_bare_repo = |source: &Path, target: &Path| {
@@ -216,10 +246,12 @@ fn run_provision() {
                 println!("{} already exists. Deleting....", target.display());
                 fs::remove_dir_all(target).expect("Failed to delete existing bare_dir");
             }
-            Command::new("git")
-                .args(["clone", "--bare", source.to_str().unwrap(), target.to_str().unwrap()])
-                .output()
-                .expect("Failed to clone bare repo");
+            git()
+                .args(["clone", "--bare"])
+                // gitter reads the user from the files that git configures, not from the environment.
+                .args(["-c", "user.name=indrajit", "-c", "user.email=indrajit@example.com"])
+                .args([source, target])
+                .run("Failed to clone bare repo");
         };
 
         match i {
@@ -238,7 +270,7 @@ fn run_provision() {
                 create_dir(&repo_dir);
                 git_init(&repo_dir);
                 make_first_commit(&repo_dir);
-                Command::new("git")
+                git()
                     .args([
                         "-C",
                         repo_dir.to_str().unwrap(),
@@ -246,8 +278,7 @@ fn run_provision() {
                         "-b",
                         &format!("feature/feature-{}", i),
                     ])
-                    .output()
-                    .expect("Failed to checkout feature branch");
+                    .run("Failed to checkout feature branch");
             }
             6 => {
                 create_dir(&repo_dir);
@@ -258,29 +289,25 @@ fn run_provision() {
                 let file2_contents = format!("{}/file-2\n", repo_dir.display());
                 fs::write(&file2_path, file2_contents).expect("Failed to write file-2");
 
-                Command::new("git")
+                git()
                     .args(["-C", repo_dir.to_str().unwrap(), "add", "."])
-                    .output()
-                    .expect("Failed git add for file-2");
+                    .run("Failed git add for file-2");
 
-                Command::new("git")
+                git()
                     .args(["-C", repo_dir.to_str().unwrap(), "commit", "-m", "second commit"])
                     .env("GIT_AUTHOR_DATE", &time_stamp)
                     .env("GIT_COMMITTER_DATE", &time_stamp)
-                    .output()
-                    .expect("Failed git commit for second commit");
+                    .run("Failed git commit for second commit");
 
-                let rev_output = Command::new("git")
+                let rev_output = git()
                     .args(["-C", repo_dir.to_str().unwrap(), "rev-list", "--max-parents=0", "HEAD"])
-                    .output()
-                    .expect("Failed to run git rev-list");
+                    .run("Failed to run git rev-list");
 
                 let root_commit = String::from_utf8_lossy(&rev_output.stdout).trim().to_string();
 
-                Command::new("git")
+                git()
                     .args(["-C", repo_dir.to_str().unwrap(), "checkout", &root_commit])
-                    .output()
-                    .expect("Failed to checkout root commit");
+                    .run("Failed to checkout root commit");
 
                 clone_bare_repo(&repo_dir, &bare_dir); // Cleaned up the duplicate clone execution
             }

@@ -328,3 +328,26 @@ fn checking_for_changes_does_not_write_to_the_repository() {
     assert!(fs::read(work.join(".git/index")).unwrap() == index, "the index was rewritten");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn script_runs_in_the_default_shell_unless_one_is_given() {
+    let root = workspace("shell");
+    let script = root.join("s.sh");
+    fs::write(&script, "").unwrap();
+    // A dry run does not need the shell to be installed.
+    let shell = |default: Option<&str>, args: &[&str]| {
+        let mut command = Command::cargo_bin("gitter").unwrap();
+        command.env_remove("SHELL").envs(default.map(|shell| ("SHELL", shell)));
+        command
+            .arg("-C")
+            .arg(&root)
+            .args(["-i", "never", "-f", "name:work", "script", "-n"]);
+        let o = command.args(args).arg(&script).output().unwrap();
+        stdout(&o).split(' ').nth(1).unwrap_or_default().to_string()
+    };
+    assert_eq!(shell(Some("/bin/zsh"), &[]), "zsh");
+    assert_eq!(shell(Some("/opt/bin/fish"), &["-P"]), "fish");
+    assert_eq!(shell(Some("/bin/zsh"), &["--shell", "elvish"]), "elvish");
+    assert_eq!(shell(None, &[]), "bash");
+    fs::remove_dir_all(root).unwrap();
+}
