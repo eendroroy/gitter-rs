@@ -15,7 +15,7 @@ pub fn get_remotes(repository: &Repository) -> Vec<Remote> {
     names
         .iter()
         .filter_map(|name| {
-            let name = name.ok().flatten()?;
+            let name = name.ok()?;
             let remote = repository.find_remote(name).ok()?;
             let fetch_url = remote.url().unwrap_or("");
             let push_url = remote.pushurl().ok().flatten().unwrap_or(fetch_url);

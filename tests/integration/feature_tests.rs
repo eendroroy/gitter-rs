@@ -305,3 +305,26 @@ fn script_can_be_read_from_a_pipe() {
     assert!(String::from_utf8_lossy(&o.stderr).contains("Unable to read script"));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn checking_for_changes_does_not_write_to_the_repository() {
+    let root = workspace("readonly");
+    let work = root.join("work");
+    fs::write(work.join("file"), "text").unwrap();
+    git(&work, &["add", "file"]);
+    git(&work, &["commit", "-q", "-m", "file"]);
+
+    // Same content but a new time, which git may record in the index when it looks at the file.
+    let file = fs::File::options().write(true).open(work.join("file")).unwrap();
+    file.set_modified(
+        std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(1_000_000),
+    )
+    .unwrap();
+    let index = fs::read(work.join(".git/index")).unwrap();
+
+    let o = gitter(&root, &["-f", "name:work", "ls", "--json"]);
+    let list: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(list[0]["dirty"], false);
+    assert!(fs::read(work.join(".git/index")).unwrap() == index, "the index was rewritten");
+    fs::remove_dir_all(root).unwrap();
+}

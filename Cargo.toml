@@ -7,7 +7,6 @@ rust-version = "1.96.0"
 description = "A fast, concurrent CLI utility for running commands across multiple Git repositories."
 documentation = "https://docs.rs/gitter-rs"
 readme = "README.md"
-homepage = "https://github.com/eendroroy/gitter-rs"
 repository = "https://github.com/eendroroy/gitter-rs"
 license = "AGPL-3.0"
 keywords = ["git"]
@@ -19,7 +18,7 @@ chrono = "0"
 clap = { version = "4", features = ["derive", "wrap_help"] }
 clap_complete = "4"
 colored = "3"
-git2 = "0"
+git2 = "0.22"
 lazy_static = "1"
 regex = "1"
 tokio = { version = "1", features = ["rt", "macros", "sync"] }

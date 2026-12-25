@@ -12,7 +12,7 @@ pub fn get_tracking(repository: &Repository) -> (String, String, String) {
     let Ok(upstream) = branch.upstream() else {
         return Default::default();
     };
-    let name = upstream.name().ok().flatten().unwrap_or("").to_string();
+    let name = upstream.name().unwrap_or("").to_string();
     let counts = branch
         .get()
         .target()
