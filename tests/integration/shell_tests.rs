@@ -185,7 +185,11 @@ Write-Output @"
 "@
 Write-Output @'
 $x "don't" {_commit:s_}
-'@"#,
+'@
+Write-Output @'
+no ‘placeholder’ {here}
+'@
+Write-Output {_name_}"#,
                 "SUMMARY
 it's $x `n \"SUMMARY\"
 it's \"NAME\" NAME
@@ -195,7 +199,9 @@ $x `n \"NAME\"
 a
 NAME
 \"don't\" SUMMARY NAME
-$x \"don't\" SUMMARY",
+$x \"don't\" SUMMARY
+no ‘placeholder’ {here}
+NAME",
             ),
             (
                 r#"function Show { $args -join '|' }

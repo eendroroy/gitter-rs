@@ -17,37 +17,44 @@ struct Outcome {
 
 pub async fn sync(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaSyncArgs) {
     let file = resolve_file(repo, root_file, &args.file.file);
-    let data = load_or_fail(&file);
+    let mut data = load_or_fail(&file);
     if data.repos.is_empty() {
         println!("No repositories recorded in the metafile.");
         return;
     }
 
     let semaphore = Arc::new(Semaphore::new(args.jobs as usize));
-    let mut tasks = JoinSet::new();
-    for meta in data.repos {
-        let base = repo.directory.clone();
-        let (no_checkout, dry_run) = (args.no_checkout, args.dry_run);
-        let semaphore = semaphore.clone();
-        tasks.spawn(async move {
-            let _permit = semaphore.acquire_owned().await.expect("semaphore closed");
-            tokio::task::spawn_blocking(move || {
-                let outcome = sync_one(&meta, &base, no_checkout, dry_run);
-                (meta, outcome)
-            })
-            .await
-            .expect("sync task panicked")
-        });
-    }
-
     let (mut total, mut failed) = (0, 0);
-    while let Some(result) = tasks.join_next().await {
-        let (meta, outcome) = result.expect("sync task panicked");
-        println!("== {}", meta);
-        outcome.lines.iter().for_each(|line| println!("{}", line));
-        total += 1;
-        if !outcome.ok {
-            failed += 1;
+
+    // One level of directories at a time. A repository inside another one must wait for it: only
+    // then can the check for symlinks before the clone see those that the outer one contains.
+    let depth = |meta: &Metadata| meta.path.split('/').count();
+    data.repos.sort_by_key(depth);
+    for level in data.repos.chunk_by(|a, b| depth(a) == depth(b)) {
+        let mut tasks = JoinSet::new();
+        for meta in level.iter().cloned() {
+            let base = repo.directory.clone();
+            let (no_checkout, dry_run) = (args.no_checkout, args.dry_run);
+            let semaphore = semaphore.clone();
+            tasks.spawn(async move {
+                let _permit = semaphore.acquire_owned().await.expect("semaphore closed");
+                tokio::task::spawn_blocking(move || {
+                    let outcome = sync_one(&meta, &base, no_checkout, dry_run);
+                    (meta, outcome)
+                })
+                .await
+                .expect("sync task panicked")
+            });
+        }
+
+        while let Some(result) = tasks.join_next().await {
+            let (meta, outcome) = result.expect("sync task panicked");
+            println!("== {}", meta);
+            outcome.lines.iter().for_each(|line| println!("{}", line));
+            total += 1;
+            if !outcome.ok {
+                failed += 1;
+            }
         }
     }
 

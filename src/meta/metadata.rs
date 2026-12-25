@@ -55,6 +55,9 @@ impl Metadata {
         if self.path.is_empty() || !inside {
             return Err(format!("path {:?} must stay inside the workspace", self.path));
         }
+        if self.path.split('/').any(is_dot_git) {
+            return Err(format!("path {:?} must not contain a .git directory", self.path));
+        }
         if self.url.starts_with('-') {
             return Err(format!("url {:?} must not start with '-'", self.url));
         }
@@ -109,6 +112,20 @@ impl Default for MetaFile {
             repos: vec![],
         }
     }
+}
+
+/// Whether a file system may take `name` for `.git`: Windows ignores trailing dots and spaces and
+/// anything after a `:`, and has the short name `git~1`; HFS+ ignores some invisible characters.
+fn is_dot_git(name: &str) -> bool {
+    let visible: String = name
+        .chars()
+        .take_while(|&c| c != ':')
+        .filter(|c| {
+            !matches!(c, '\u{200c}'..='\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{206a}'..='\u{206f}' | '\u{feff}')
+        })
+        .collect();
+    let name = visible.trim_end_matches(['.', ' ']);
+    name.eq_ignore_ascii_case(".git") || name.eq_ignore_ascii_case("git~1")
 }
 
 pub fn normalize_path(path: &str) -> String {

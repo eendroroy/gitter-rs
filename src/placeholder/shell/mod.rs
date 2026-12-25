@@ -10,25 +10,24 @@ mod fish;
 mod posix;
 mod powershell;
 
-use crate::placeholder::processor::evaluate_placeholders;
+use crate::placeholder::processor::{evaluate_placeholders, replace_placeholders};
 use crate::repository::repositories::Properties;
 use clap_complete::Shell;
 use std::collections::HashMap;
 use std::process::Command;
 
-pub struct ShellRender {
-    pub code: String,
-    env: Vec<(String, String)>,
-}
+pub use powershell::quote as quote_powershell;
 
-impl ShellRender {
-    /// Gives `command` the variables that `code` refers to.
+/// The environment variables that rendered code refers to.
+pub struct ShellEnv(Vec<(String, String)>);
+
+impl ShellEnv {
     pub fn export(self, command: &mut Command) {
-        if cfg!(windows) && !self.env.is_empty() {
+        if cfg!(windows) && !self.0.is_empty() {
             let current = std::env::var("WSLENV").unwrap_or_default();
-            command.env("WSLENV", wslenv(&current, &self.env));
+            command.env("WSLENV", wslenv(&current, &self.0));
         }
-        command.envs(self.env);
+        command.envs(self.0);
     }
 }
 
@@ -41,23 +40,44 @@ fn wslenv(current: &str, env: &[(String, String)]) -> String {
 }
 
 /// Replaces every known placeholder in `code`, following the quoting around it.
-pub fn render_shell(code: &str, shell: Shell, props: &Properties) -> ShellRender {
+pub fn render_shell(code: &str, shell: Shell, props: &Properties) -> (String, ShellEnv) {
+    let (mut args, env) = render_shell_args(&[code.to_string()], &[0], shell, props);
+    (args.remove(0), env)
+}
+
+/// Replaces every known placeholder in the arguments of a shell. Those at the positions `code` are
+/// rendered as shell code; the others are data, which can hold the plain value.
+pub fn render_shell_args(
+    args: &[String],
+    code: &[usize],
+    shell: Shell,
+    props: &Properties,
+) -> (Vec<String>, ShellEnv) {
     let mut cur = Cursor {
-        code,
+        code: "",
         pos: 0,
-        end: code.len(),
-        out: String::with_capacity(code.len()),
-        values: evaluate_placeholders(code, props),
+        end: 0,
+        out: String::new(),
+        values: evaluate_placeholders(&args.join(" "), props),
         names: HashMap::new(),
         env: Vec::new(),
     };
-    match shell {
-        Shell::PowerShell => powershell::render(&mut cur),
-        Shell::Elvish => elvish::render(&mut cur),
-        Shell::Fish => fish::render(&mut cur),
-        _ => posix::render(&mut cur),
+    let mut rendered = Vec::with_capacity(args.len());
+    for (index, arg) in args.iter().enumerate() {
+        if !code.contains(&index) {
+            rendered.push(replace_placeholders(arg, &cur.values));
+            continue;
+        }
+        (cur.code, cur.pos, cur.end) = (arg, 0, arg.len());
+        match shell {
+            Shell::PowerShell => powershell::render(&mut cur),
+            Shell::Elvish => elvish::render(&mut cur),
+            Shell::Fish => fish::render(&mut cur),
+            _ => posix::render(&mut cur),
+        }
+        rendered.push(std::mem::take(&mut cur.out));
     }
-    ShellRender { code: cur.out, env: cur.env }
+    (rendered, ShellEnv(cur.env))
 }
 
 /// Walks shell code, copying it to `out` with the placeholders replaced.

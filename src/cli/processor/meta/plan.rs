@@ -1,5 +1,6 @@
 use crate::STYLE;
 use crate::cli::processor::helper::command;
+use crate::directory::find_repo_dirs::is_git_dir;
 use crate::meta::Metadata;
 use colored::Colorize;
 use std::fmt::{Display, Formatter};
@@ -44,10 +45,29 @@ impl Display for Action {
     }
 }
 
+/// Refuses a clone that would pass through a symlink, which can lead out of the workspace, or end
+/// up in the git directory of another repository, where it could install hooks.
+fn check_target(base: &Path, dir: &str) -> Result<(), String> {
+    let mut path = base.to_path_buf();
+    for part in Path::new(dir) {
+        path.push(part);
+        if path.is_symlink() {
+            return Err(format!("{} is a symbolic link", path.display()));
+        }
+        if is_git_dir(&path) {
+            return Err(format!("{} is a git directory", path.display()));
+        }
+    }
+    Ok(())
+}
+
 /// Runs a git-backed action inside `base`, capturing its output. Other actions are no-ops.
 pub fn run_git(action: &Action, base: &Path) -> Result<(), String> {
     let output = match action {
-        Action::Clone { url, dir } => command("git", ["clone", "--", url, dir], base).output(),
+        Action::Clone { url, dir } => {
+            check_target(base, dir)?;
+            command("git", ["clone", "--", url, dir], base).output()
+        }
         Action::Checkout { dir, branch } => {
             command("git", ["-C", dir, "checkout", branch], base).output()
         }

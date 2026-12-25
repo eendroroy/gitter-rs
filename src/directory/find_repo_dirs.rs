@@ -5,6 +5,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
+/// Whether `path` is the `.git` directory of a repository, or a bare repository.
+pub fn is_git_dir(path: &Path) -> bool {
+    path.join("HEAD").is_file() && path.join("config").is_file() && path.join("objects").is_dir()
+}
+
 pub fn find_repo_dirs<P: AsRef<Path>>(target_dir: P, depth: usize) -> Vec<PathBuf> {
     let target_path = match fs::canonicalize(&target_dir) {
         Ok(path) => path,
@@ -56,22 +61,16 @@ pub fn find_repo_dirs<P: AsRef<Path>>(target_dir: P, depth: usize) -> Vec<PathBu
             continue;
         }
 
-        if entry.file_type().is_dir() {
-            let is_git_dir = current_entry_path.join("HEAD").is_file()
-                && current_entry_path.join("config").is_file()
-                && current_entry_path.join("objects").is_dir();
+        if entry.file_type().is_dir() && is_git_dir(current_entry_path) {
+            let repo_path = if entry.file_name() == ".git" {
+                current_entry_path.parent().unwrap_or(current_entry_path)
+            } else {
+                current_entry_path
+            };
 
-            if is_git_dir {
-                let repo_path = if entry.file_name() == ".git" {
-                    current_entry_path.parent().unwrap_or(current_entry_path)
-                } else {
-                    current_entry_path
-                };
-
-                repositories.push(repo_path.to_path_buf());
-                it.skip_current_dir();
-                continue;
-            }
+            repositories.push(repo_path.to_path_buf());
+            it.skip_current_dir();
+            continue;
         }
     }
 

@@ -15,9 +15,9 @@ pub async fn bash(repo: &RepoArgs, cmd: &OutputArgs, opts: &BashArgs) {
     run_per_repo(repo, cmd, &repos, |status| {
         let rendered = render_placeholders(&args, status);
         let command_line = format!("{} -c {}", bin.green(), rendered.yellow());
-        let safe = render_shell(&args, Shell::Bash, status);
-        let mut command = command(bin, ["-c", safe.code.as_str()], &status.repo_path);
-        safe.export(&mut command);
+        let (code, env) = render_shell(&args, Shell::Bash, status);
+        let mut command = command(bin, ["-c", code.as_str()], &status.repo_path);
+        env.export(&mut command);
 
         (command_line, command)
     });

@@ -24,6 +24,18 @@ fn is_double(c: char) -> bool {
     matches!(c, '"' | '\u{201C}'..='\u{201E}')
 }
 
+/// `text` as a single-quoted string.
+pub fn quote(text: &str) -> String {
+    let mut quoted = String::from("'");
+    for c in text.chars() {
+        quoted.push(c);
+        if is_single(c) {
+            quoted.push(c);
+        }
+    }
+    quoted + "'"
+}
+
 pub fn render(cur: &mut Cursor) {
     scan(cur, Context::Script);
 }
