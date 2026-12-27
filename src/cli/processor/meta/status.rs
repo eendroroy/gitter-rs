@@ -3,9 +3,7 @@ use super::{NO_REPOS, fail, load_or_fail, wrong_remote};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
 use crate::meta::{Metadata, same_url};
-use crate::repository::helper::{
-    DETACHED, get_branch_name, get_current_branch, get_dirty, get_remote,
-};
+use crate::repository::helper::{get_branch_name, get_current_branch, get_dirty, get_remote};
 use crate::repository::needed::Needed;
 use serde_json::json;
 use std::collections::HashSet;
@@ -25,13 +23,7 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     let marks = [Mark::WrongBranch];
     let mut report = Report::new(repo, Columns::of(repo, &repos), &marks, false);
     for meta in &repos {
-        let (mark, actual) = inspect(meta, &base);
-        let note = match (mark, actual.as_deref()) {
-            (Mark::WrongRemote, Some(remote)) => wrong_remote(remote, &meta.url),
-            (Mark::WrongBranch, Some(DETACHED)) => "HEAD is detached".to_string(),
-            (Mark::WrongBranch, Some(branch)) => format!("on {branch}"),
-            _ => String::new(),
-        };
+        let (mark, _, note) = inspect(meta, &base);
         report.repo(mark, meta, &note);
     }
     untracked.iter().for_each(|path| report.path(Mark::Untracked, path, ""));
@@ -46,7 +38,7 @@ fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
     let mut problems = false;
     let mut all = Vec::new();
     for meta in repos {
-        let (mark, actual) = inspect(meta, base);
+        let (mark, actual, _) = inspect(meta, base);
         problems |= mark.is_problem();
         all.push(json!({
             "path": meta.path,
@@ -77,19 +69,27 @@ async fn find_untracked(repo: &RepoArgs, repos: &[Metadata], base: &Path) -> Vec
         .collect()
 }
 
-/// The state of a recorded repository, with the actual remote or branch if it is a wrong one.
-fn inspect(meta: &Metadata, base: &Path) -> (Mark, Option<String>) {
+/// The state of a recorded repository, with the actual remote or branch if it is a wrong one, and
+/// a note that explains it.
+fn inspect(meta: &Metadata, base: &Path) -> (Mark, Option<String>, String) {
     let Ok(repository) = git2::Repository::open(base.join(&meta.path)) else {
-        return (Mark::Missing, None);
+        return (Mark::Missing, None, String::new());
     };
     let (_, remote, _) = get_remote(&repository);
     if !same_url(&remote, &meta.url) {
-        return (Mark::WrongRemote, Some(remote));
+        let note = wrong_remote(&remote, &meta.url);
+        return (Mark::WrongRemote, Some(remote), note);
     }
-    if let Some(branch) = &meta.branch
-        && get_branch_name(&repository).as_ref() != Some(branch)
-    {
-        return (Mark::WrongBranch, Some(get_current_branch(&repository)));
+    let current = get_branch_name(&repository);
+    if meta.branch.is_some() && current != meta.branch {
+        // The display text cannot tell these apart: a real branch may be named "detached".
+        let note = match current {
+            Some(branch) => format!("on {branch}"),
+            None if repository.head_detached().unwrap_or(false) => "HEAD is detached".to_string(),
+            None => "no commits yet".to_string(),
+        };
+        return (Mark::WrongBranch, Some(get_current_branch(&repository)), note);
     }
-    (if get_dirty(&repository) { Mark::Dirty } else { Mark::Ok }, None)
+    let mark = if get_dirty(&repository) { Mark::Dirty } else { Mark::Ok };
+    (mark, None, String::new())
 }

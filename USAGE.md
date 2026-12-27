@@ -125,7 +125,8 @@ Use `-P` or `--placeholder` to evaluate placeholders in the script contents befo
 `meta` commands maintain `.gitter.meta.toml` in the workspace. `--file <FILE>` selects a different metafile, before or after the subcommand. `-C`/`--pwd` selects the workspace. Without a subcommand, `gitter meta` shows the status.
 
 ```sh
-gitter meta [status] [--json]
+gitter meta
+gitter meta status [--json]
 gitter meta init [--force] [--dry-run]
 gitter meta add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--clone] [--dry-run]
 gitter meta remove <REPO>... [--dry-run]

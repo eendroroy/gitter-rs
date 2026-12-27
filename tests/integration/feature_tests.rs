@@ -198,6 +198,28 @@ fn a_branch_named_detached_is_not_a_detached_head() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn meta_status_says_detached_only_for_a_detached_head() {
+    let root = workspace("notdetached");
+    let work = root.join("work");
+    git(&work, &["checkout", "-q", "-b", "recorded"]);
+    assert!(gitter(&root, &["-f", "name:work", "meta", "dump"]).status.success());
+    let status = || {
+        let o = gitter(&root, &["-f", "name:work", "meta"]);
+        assert!(!o.status.success());
+        String::from_utf8_lossy(&o.stdout).into_owned()
+    };
+
+    git(&work, &["checkout", "-q", "-b", "detached"]);
+    let rows = status();
+    assert!(rows.contains("on detached") && !rows.contains("HEAD is"), "{rows}");
+
+    git(&work, &["checkout", "-q", "--orphan", "unborn"]);
+    let rows = status();
+    assert!(rows.contains("no commits yet") && !rows.contains("HEAD is"), "{rows}");
+    fs::remove_dir_all(root).unwrap();
+}
+
 fn stdout(o: &Output) -> String {
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
