@@ -160,7 +160,7 @@ fn a_value_taken_for_a_command_is_explained() {
     let help = "\n\nFor more information, try '--help'.\n";
     let missing =
         |option: &str| format!("error: a value is required for '{option}' but none was supplied");
-    let template = "--info-template <INFO_TEMPLATE>";
+    let template = "--info-template <TEMPLATE>";
     for (args, option, value, written) in [
         // `b` is short for `bash`, which would take the rest.
         (&["-t", "b", "ls"][..], template, "b", "--info-template=b"),
@@ -168,7 +168,6 @@ fn a_value_taken_for_a_command_is_explained() {
         (&["-t", "a", "-t", "b", "ls"], template, "b", "--info-template=b"),
         // Without the explanation, these are errors of `list` and `script`.
         (&["-t", "list", "status"], template, "list", "--info-template=list"),
-        (&["-rs", "list", "ls"], "--sort <SORT>", "list", "--sort=list"),
         (&["-C", "script"], "--pwd <DIRECTORY>", "script", "--pwd=script"),
     ] {
         let (status, out, err) = run(&root, args);
@@ -186,8 +185,9 @@ fn a_value_taken_for_a_command_is_explained() {
     // No tip where the value cannot be meant.
     for (args, error) in [
         (&["-t"][..], missing(template)),
-        (&["-d", "ls"], missing("--max-depth <MAX_DEPTH>")),
+        (&["-d", "ls"], missing("--max-depth <N>")),
         (&["-a", "ls"], missing("--align <WHEN>")),
+        (&["-rs", "list", "ls"], missing("--sort <ORDER>") + "\n  [possible values: path, name,"),
         (&["-a", "no", "-t", "b", "ls"], "error: invalid value 'no' for '--align <WHEN>'".into()),
         (
             &["-t", "x", "-t", "y", "ls"],
@@ -199,5 +199,89 @@ fn a_value_taken_for_a_command_is_explained() {
         assert_eq!((status, out.as_str()), (2, ""), "{args:?}");
         assert!(err.starts_with(&error) && !err.contains("is a command"), "{args:?}: {err}");
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn mistyped_commands_do_not_run_in_every_repository() {
+    let root = workspace("mistyped");
+    for (args, command) in [
+        (&["lst"][..], "list"),
+        (&["lits", "--json"], "list"),
+        (&["scritp", "task.sh"], "script"),
+        (&["gti", "status"], "git"),
+        (&["mta", "sync"], "meta"),
+        (&["-n", "-j2", "exce", "true"], "exec"),
+        (&["completoin"], "completion"),
+    ] {
+        let word = args.iter().find(|arg| !arg.starts_with('-')).unwrap();
+        let expected = format!(
+            "error: `{word}` is not a command of gitter or git\n  tip: did you mean `gitter {command}`? \
+             `gitter git {word}` passes it to git anyway\n"
+        );
+        assert_eq!(run(&root, args), (2, String::new(), expected), "{args:?}");
+    }
+    for (args, problem, advice) in [
+        (
+            &["--dryrun", "status"][..],
+            "unknown option --dryrun",
+            "a similar option exists: `--dry-run`",
+        ),
+        (&["--jbos=3", "pull"], "unknown option --jbos", "a similar option exists: `--jobs`"),
+        (
+            &["--json"],
+            "--json does not go before the command",
+            "write it after the command: `gitter list --json`",
+        ),
+        (
+            &["--shell", "bash", "script", "x"],
+            "--shell does not go before the command",
+            "write it after the command: `gitter script --shell`",
+        ),
+        (
+            &["-n", "--no-checkout", "meta", "sync"],
+            "--no-checkout does not go before the command",
+            "write it after the command: `gitter meta sync --no-checkout`",
+        ),
+    ] {
+        let expected = format!("error: {problem}\n  tip: {advice}\n");
+        assert_eq!(run(&root, args), (2, String::new(), expected), "{args:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn git_commands_are_not_taken_for_mistakes() {
+    let root = workspace("not-mistyped");
+    let shown = |args: &[&str]| {
+        let (status, out, err) = run(&root, &[&["-i", "never", "-n"], args].concat());
+        assert_eq!(status, 0, "{args:?}: {err}");
+        out
+    };
+    for args in [
+        &["status"][..],
+        &["gc"],
+        &["stauts"],
+        &["--no-pager", "log"],
+        &["--git-dir=.git", "status"],
+        &["-p", "log"],
+    ] {
+        assert_eq!(shown(args), format!("$ git {}\n", args.join(" ")), "{args:?}");
+    }
+    // On purpose.
+    assert_eq!(shown(&["git", "lst"]), "$ git lst\n");
+    assert_eq!(shown(&["--", "lst"]), "$ git lst\n");
+    assert_eq!(shown(&["git", "--json"]), "$ git --json\n");
+
+    // An alias of git.
+    let output = Command::cargo_bin("gitter")
+        .unwrap()
+        .current_dir(&root)
+        .args(["-i", "never", "-n", "lst"])
+        .envs([("GIT_CONFIG_COUNT", "1"), ("GIT_CONFIG_KEY_0", "alias.lst")])
+        .env("GIT_CONFIG_VALUE_0", "status")
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "$ git lst\n");
     fs::remove_dir_all(root).unwrap();
 }

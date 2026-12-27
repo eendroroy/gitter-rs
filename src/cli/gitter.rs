@@ -1,16 +1,19 @@
 mod attached_values;
 mod bool_choice;
 mod color_choice;
+mod command;
 mod completion_args;
 mod help_args;
 mod how_args;
 mod list_args;
 mod meta_args;
+mod mistyped;
 mod output_args;
 mod repo_args;
 mod run_args;
 mod script_args;
 mod shell;
+mod sort_parser;
 
 use clap::builder::Styles;
 use clap::builder::styling::AnsiColor::{Blue, Cyan, Green, Red, Yellow};
@@ -21,6 +24,7 @@ use clap::{Parser, Subcommand};
 pub use attached_values::parse_args;
 pub use bool_choice::BoolChoice;
 pub use color_choice::ColorChoice;
+pub use command::command;
 pub use completion_args::CompletionArgs;
 pub use help_args::{HelpArgs, HelpTopic};
 pub use how_args::HowArgs;
@@ -29,6 +33,7 @@ pub use meta_args::{
     MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs, MetaRemoveArgs,
     MetaStatusArgs, MetaSyncArgs,
 };
+pub use mistyped::reject_mistyped;
 pub use output_args::OutputArgs;
 pub use repo_args::RepoArgs;
 pub use run_args::{BashArgs, ExecArgs, GitArgs};
@@ -91,7 +96,7 @@ pub enum GitterCommand {
     Git(GitArgs),
 
     /// Run an arbitrary program in each repository
-    #[command(visible_alias = "e")]
+    #[command(visible_alias = "e", override_usage = "gitter exec [OPTIONS] <PROGRAM> [ARGS]...")]
     Exec(ExecArgs),
 
     /// Evaluate a bash snippet in each repository (`bash -c`); use `script` for complex cases
@@ -109,6 +114,6 @@ pub enum GitterCommand {
     #[command(alias = "completions")]
     Completion(CompletionArgs),
 
-    /// Show help topics, e.g. `gitter help filters`
+    /// Explain a command or a topic, e.g. `gitter help filters`
     Help(HelpArgs),
 }

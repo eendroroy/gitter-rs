@@ -22,7 +22,7 @@ fn completion_displays_command_help() {
         args: { "completion", "--help" }
         stdout: {
             "Generate shell completion",
-            "Usage: gitter completion [OPTIONS] [SHELL]",
+            "Usage: gitter completion [SHELL]",
             "Arguments:",
             "[SHELL]",
             "Shell to generate completion for",
@@ -77,4 +77,53 @@ fn completion_powershell() {
         stdout: { "Register-ArgumentCompleter -Native -CommandName 'gitter'" }
         stderr: { }
     );
+}
+
+#[test]
+fn completion_offers_sort_names() {
+    use assert_cmd::prelude::*;
+    let names = "path name branch author language remote time size commits ahead behind stash";
+    for shell in ["bash", "zsh", "fish"] {
+        let output = std::process::Command::cargo_bin("gitter")
+            .unwrap()
+            .args(["completion", shell])
+            .output()
+            .unwrap();
+        let script = String::from_utf8(output.stdout).unwrap();
+        let offered = match shell {
+            "fish" => names.split(' ').all(|name| script.contains(&format!("{name}\\t''"))),
+            _ => script.contains(names),
+        };
+        assert!(offered, "{shell}");
+        if shell == "fish" {
+            let topics = "-f -a \"placeholders gitterignore filters completions list ";
+            assert!(script.contains(topics), "{script}");
+        }
+    }
+}
+
+#[test]
+fn completion_works_in_bash() {
+    use assert_cmd::prelude::*;
+    if !crate::installed("bash") {
+        return;
+    }
+    let program = std::process::Command::cargo_bin("gitter").unwrap();
+    let complete = |words: &str| {
+        let code = format!(
+            "eval \"$('{}' completion bash)\"; COMP_WORDS=({words} ''); COMP_CWORD=$((${{#COMP_WORDS[@]}} - 1)); \
+             _gitter gitter '' \"${{COMP_WORDS[COMP_CWORD - 1]}}\" 2>/dev/null; echo \"${{COMPREPLY[*]}}\"",
+            program.get_program().to_str().unwrap().replace('\\', "/")
+        );
+        let output = std::process::Command::new("bash").args(["-c", &code]).output().unwrap();
+        String::from_utf8(output.stdout).unwrap().trim().to_string()
+    };
+    let names = "path name branch author language remote time size commits ahead behind stash";
+    assert_eq!(complete("gitter ls -s"), names);
+    assert_eq!(complete("gitter --sort"), names);
+    assert_eq!(complete("gitter ls -a"), "always never");
+    // No file names where they cannot be meant.
+    assert_eq!(complete("gitter ls -f"), "");
+    assert_eq!(complete("gitter ls -t"), "");
+    assert!(complete("gitter help").ends_with("list git exec bash script meta completion help"));
 }

@@ -1,6 +1,6 @@
-use super::Gitter;
+use super::{Gitter, command};
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
-use clap::{Arg, Command, CommandFactory, Parser};
+use clap::{Arg, Command, FromArgMatches};
 use std::any::TypeId;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -8,7 +8,10 @@ use std::path::PathBuf;
 /// Parses the command line, or exits with a message.
 pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     let args: Vec<OsString> = args.into_iter().collect();
-    let parse = |args: &[OsString]| Gitter::try_parse_from(expand_attached_values(args.to_vec()));
+    let parse = |args: &[OsString]| {
+        let mut matches = command().try_get_matches_from(expand_attached_values(args.to_vec()))?;
+        Gitter::from_arg_matches_mut(&mut matches)
+    };
     parse(&args).unwrap_or_else(|error| {
         if error.use_stderr()
             && let Some((index, option)) = command_as_value(&args)
@@ -27,8 +30,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
 /// Before the command, clap takes a value that is the name of a command for that command, and the
 /// option is left without one: `gitter -C script ls`. Returns the option and where its value is.
 fn command_as_value(args: &[OsString]) -> Option<(usize, Arg)> {
-    let mut command = Gitter::command();
-    command.build();
+    let command = command();
     let mut index = 1;
     loop {
         match read(&command, args.get(index)?.to_str()?) {
@@ -50,11 +52,12 @@ fn is_missing_value(error: &Error) -> bool {
         && matches!(error.get(ContextKind::InvalidValue), Some(ContextValue::String(value)) if value.is_empty())
 }
 
-/// Says how to write the value, unless it is for a number or a choice, which no command is.
+/// Says how to write the value, unless it is for a number or has names of its own.
 fn add_tip(error: &mut Error, option: &Arg, value: &str) {
     let kind = option.get_value_parser().type_id();
     let free = kind == TypeId::of::<String>() || kind == TypeId::of::<PathBuf>();
-    if let Some(long) = option.get_long().filter(|_| free) {
+    let any = free && option.get_possible_values().is_empty();
+    if let Some(long) = option.get_long().filter(|_| any) {
         let tip =
             format!("`{value}` is a command; to use it as the value, write `--{long}={value}`");
         error.insert(ContextKind::Suggested, ContextValue::StyledStrs(vec![tip.into()]));
@@ -67,8 +70,7 @@ fn add_tip(error: &mut Error, option: &Arg, value: &str) {
 /// it contains an unknown letter, which most values do. `gitter -d1 pull` would run `git -d1 pull`.
 /// Everything from the first word of a git command, program or snippet on is left as it is.
 fn expand_attached_values(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
-    let mut command = Gitter::command();
-    command.build(); // gives the subcommands the common options
+    let mut command = command();
 
     let mut args = args.into_iter();
     let mut expanded: Vec<OsString> = args.next().into_iter().collect();

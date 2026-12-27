@@ -22,6 +22,9 @@ These changes are finished but not in a released version yet. You can run comman
 - `--plain` prints only what the commands print, for example to pass it on to another program. It is short for `-i never -c never`.
 - `--fail-fast` stops after the first project where a command fails, and says how many were skipped.
 - `--sort` takes short names such as `time`, `size` or `commits`: `gitter ls --sort time --reverse` shows the latest work first.
+- If you mistype a command or an option, as in `gitter lst`, `gitter` suggests the right one. Before, it ran `git lst` in every project. If your Git has a command or alias with that name, it still runs.
+- `gitter help` explains commands too: `gitter help list`.
+- In your shell, the Tab key completes the names for `--sort`, and in Fish also the topics of `gitter help`.
 - `--color` turns the colors of `gitter`'s own text on (`always`) or off (`never`).
 
 ### Changed
@@ -45,6 +48,7 @@ These changes are finished but not in a released version yet. You can run comman
 - **Breaking:** An empty line separates the projects when you run a command in all of them. To get only what the commands print, use `--plain`, or `-i never -c never` as before.
 - **Breaking:** The command shown after `$` has quotes where they are needed, so you can copy it: `$ git commit -m 'two words'`.
 - `--dry-run` can also stand before or right after `meta`, as in `gitter --dry-run meta sync`. Before, that was an error.
+- The help of a command shows only the options that make a difference to it, and is easier to understand.
 - `--dry-run` says how many projects the command would run in.
 - **Breaking:** Lines about projects no longer end in spaces, and neither do ages such as `2 h`. This only matters if a script relies on them.
 

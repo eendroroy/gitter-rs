@@ -8,10 +8,11 @@ mod meta;
 mod repository;
 mod style;
 
-use crate::cli::gitter::{GitArgs, Gitter, GitterCommand, HowArgs, parse_args};
+use crate::cli::gitter::{
+    GitArgs, GitterCommand, HowArgs, command as command_line, parse_args, reject_mistyped,
+};
 use crate::cli::processor::{bash, completion, exec, git, help, list, meta, script};
 use crate::style::Palette;
-use clap::CommandFactory;
 use clap::error::ErrorKind;
 use std::sync::LazyLock;
 
@@ -44,9 +45,10 @@ async fn main() {
     let mut command = match (cli.command, cli.git_args) {
         (Some(command), _) => command,
         (None, args) if !args.is_empty() => {
+            reject_mistyped(&args);
             GitterCommand::Git(GitArgs { how: HowArgs::default(), args })
         }
-        (None, _) => Gitter::command()
+        (None, _) => command_line()
             .error(ErrorKind::MissingSubcommand, "a command or git arguments are required")
             .exit(),
     };
@@ -80,7 +82,7 @@ async fn main() {
     };
     if let Some((option, commands)) = misplaced {
         let message = format!("{option} before the command applies to {commands} only");
-        Gitter::command().error(ErrorKind::ArgumentConflict, message).exit();
+        command_line().error(ErrorKind::ArgumentConflict, message).exit();
     }
     let how = how.unwrap_or_default();
     output.dry_run = cli.how.dry_run || how.dry_run;

@@ -1,39 +1,50 @@
 use crate::cli::gitter::BoolChoice;
+use crate::cli::gitter::sort_parser::SortParser;
 use clap::{Args, ValueHint};
 use std::path::PathBuf;
 
 #[derive(Args, Debug, Clone)]
 pub struct RepoArgs {
-    /// Working directory, if not provided current directory will be used
+    /// Directory in which to look for repositories
     #[arg(short = 'C', long = "pwd", alias = "cwd", default_value = ".", value_hint = ValueHint::DirPath, global = true)]
     pub directory: PathBuf,
 
-    /// Max depth to traverse subdirectories
-    #[arg(short = 'd', long = "max-depth", default_value = "2", global = true)]
+    /// How deep to look: 1 finds repositories directly in the directory, 2 also those one level
+    /// further down, and so on
+    #[arg(short = 'd', long = "max-depth", value_name = "N", default_value = "2", value_hint = ValueHint::Other, global = true)]
     pub max_depth: usize,
 
-    /// Repo info-line template.
-    /// Use placeholders as components.
-    /// Use '\\s' or '\s' as forced space.
+    /// The line about each repository, with placeholders (see `gitter help placeholders`). `\s` is
+    /// a space that is always kept
     #[arg(
         short = 't',
         long,
         global = true,
+        value_name = "TEMPLATE",
+        value_hint = ValueHint::Other,
         default_value = "{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}"
     )]
     pub info_template: String,
 
-    /// Filter expression (see `gitter help filters`)
-    #[arg(short, long, global = true)]
+    /// Only the repositories that match the expression (see `gitter help filters`)
+    #[arg(short, long, value_name = "EXPRESSION", value_hint = ValueHint::Other, global = true)]
     pub filter: Option<String>,
 
-    /// Align components of each status line
+    /// Align the columns
     #[arg(short, long, value_name = "WHEN", default_value = "always", global = true)]
     pub align: BoolChoice,
 
     /// Sort by path, name, branch, author, language, remote, time, size, commits, ahead, behind or
     /// stash, or by a template of placeholders. Numbers, sizes and times are sorted by value
-    #[arg(short, long, default_value = "{_nesting_}{_path:r_}{_name_}", global = true)]
+    #[arg(
+        short,
+        long,
+        value_name = "ORDER",
+        default_value = "path",
+        value_parser = SortParser,
+        hide_possible_values = true,
+        global = true
+    )]
     pub sort: String,
 
     /// Reverse the sort order

@@ -7,7 +7,7 @@ pub struct MetaArgs {
     #[arg(long, global = true, value_name = "FILE", value_hint = ValueHint::FilePath)]
     pub file: Option<PathBuf>,
 
-    /// Display what a subcommand would change without performing it
+    /// Show what a command would change, without changing it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 
@@ -58,14 +58,14 @@ pub struct MetaInitArgs {
     #[arg(long)]
     pub force: bool,
 
-    /// Display actions without performing them
+    /// Show what would change, without changing it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 }
 
 #[derive(Args, Debug)]
 pub struct MetaAddArgs {
-    /// Repository remote url
+    /// Remote URL of the repository
     #[arg(value_hint = ValueHint::Url)]
     pub url: String,
 
@@ -73,19 +73,19 @@ pub struct MetaAddArgs {
     #[arg(short, long, default_value = ".", value_hint = ValueHint::DirPath)]
     pub path: PathBuf,
 
-    /// Repository directory name (defaults to the name in the url)
-    #[arg(short = 'N', long)]
+    /// Repository directory name (defaults to the name in the URL)
+    #[arg(short = 'N', long, value_hint = ValueHint::Other)]
     pub name: Option<String>,
 
     /// Branch to check out
-    #[arg(short, long)]
+    #[arg(short, long, value_hint = ValueHint::Other)]
     pub branch: Option<String>,
 
     /// Clone the repository right away
     #[arg(long)]
     pub clone: bool,
 
-    /// Display actions without performing them
+    /// Show what would change, without changing it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 }
@@ -93,10 +93,10 @@ pub struct MetaAddArgs {
 #[derive(Args, Debug)]
 pub struct MetaRemoveArgs {
     /// Repository paths or names to remove
-    #[arg(required = true, value_name = "REPO")]
+    #[arg(required = true, value_name = "REPO", value_hint = ValueHint::Other)]
     pub repos: Vec<String>,
 
-    /// Display actions without performing them
+    /// Show what would change, without changing it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 }
@@ -115,7 +115,7 @@ pub struct MetaDumpArgs {
     #[arg(long, hide = true, conflicts_with = "replace")]
     pub merge: bool,
 
-    /// Display actions without performing them
+    /// Show what would change, without changing it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 }
@@ -126,11 +126,11 @@ pub struct MetaSyncArgs {
     #[arg(long)]
     pub no_checkout: bool,
 
-    /// Number of repositories to clone in parallel
-    #[arg(short, long, default_value = "4", value_parser = clap::value_parser!(u16).range(1..))]
+    /// Number of repositories to clone at once
+    #[arg(short, long, value_name = "N", value_hint = ValueHint::Other, default_value = "4", value_parser = clap::value_parser!(u16).range(1..))]
     pub jobs: u16,
 
-    /// Display actions without performing them
+    /// Show what would change, without changing it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 }

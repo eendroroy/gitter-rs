@@ -74,6 +74,7 @@ Use the help menu
 
 ```bash
 gitter help          # help menu
+gitter help list     # one command
 gitter help filters  # topics: placeholders, gitterignore, filters, completions
 ```
 

@@ -4,15 +4,15 @@ use clap::Args;
 /// Controls what is printed around each command's output
 #[derive(Args, Debug, Clone)]
 pub struct OutputArgs {
-    /// Show or hide the command being executed [default: always]
+    /// Show or hide the command that is run [default: always]
     #[arg(short = 'c', long, value_name = "WHEN", global = true)]
     pub show_command: Option<BoolChoice>,
 
-    /// Show or hide the repository info line [default: always]
+    /// Show or hide the line about each repository [default: always]
     #[arg(short = 'i', long, value_name = "WHEN", global = true)]
     pub show_info: Option<BoolChoice>,
 
-    /// Hide the command's stdout
+    /// Hide the standard output of the commands
     #[arg(short, long, global = true)]
     pub quiet: bool,
 

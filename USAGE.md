@@ -13,7 +13,7 @@ Contents:
 
 - [Quick start](#quick-start)
 - [Common options](#common-options): [sorting and templates](#sorting-and-templates), [several at once](#several-at-once), [exit status](#exit-status)
-- [Commands](#commands): [list](#list-repositories), [git](#run-git-commands), [exec](#run-an-arbitrary-program), [bash](#evaluate-a-bash-snippet), [script](#run-a-script-file), [meta](#manage-the-workspace-metafile), [completion](#generate-shell-completions), [help](#show-help-topics)
+- [Commands](#commands): [list](#list-repositories), [git](#run-git-commands), [exec](#run-an-arbitrary-program), [bash](#evaluate-a-bash-snippet), [script](#run-a-script-file), [meta](#manage-the-workspace-metafile), [completion](#generate-shell-completions), [help](#show-help)
 - [Filter expressions](#filter-expressions)
 - [Placeholders](#placeholders)
 - [Ignore repositories](#ignore-repositories)
@@ -208,6 +208,8 @@ gitter status --short
 gitter -C ~/work -d 4 log -1
 ```
 
+If the first word is neither a command of `gitter` nor of Git, but looks like one of `gitter`, such as `gitter lst`, nothing runs and `gitter` suggests the right one. This also applies to options such as `--dryrun`. `gitter git lst` and `gitter -- lst` pass everything to Git in any case.
+
 Use `--` when a Git option conflicts with a `gitter` option or should be passed literally:
 
 ```sh
@@ -347,7 +349,7 @@ For Zsh, `~/.zfunc` must be in `fpath` before `compinit` runs in `~/.zshrc`. For
 | Elvish | `eval (gitter completion elvish \| slurp)` |
 | PowerShell | `gitter completion powershell \| Out-String \| Invoke-Expression` |
 
-### Show help topics
+### Show help
 
 ```sh
 gitter help
@@ -355,9 +357,11 @@ gitter help placeholders
 gitter help gitterignore
 gitter help filters
 gitter help completions
+gitter help list
+gitter help meta sync
 ```
 
-The topics describe placeholders, `.gitterignore` files, filter expressions, and shell completion setup.
+`gitter help` followed by a command explains that command, as `gitter list -h` does. The help of a command leaves out the common options that make no difference to it, such as `--quiet` for `list`. The topics describe placeholders, `.gitterignore` files, filter expressions, and shell completion setup.
 
 ## Filter expressions
 

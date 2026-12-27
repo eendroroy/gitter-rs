@@ -22,6 +22,10 @@ const NAMES: [(&str, &str); 12] = [
     ("stash", "{_stash:c_}"),
 ];
 
+pub fn sort_names() -> impl Iterator<Item = &'static str> {
+    NAMES.iter().map(|(name, _)| *name)
+}
+
 /// The template for the value of `--sort`, which may be one of the short names; exits with a
 /// message when it is neither.
 pub fn sort_template(sort: &str) -> &str {
@@ -31,7 +35,7 @@ pub fn sort_template(sort: &str) -> &str {
     // Text without a placeholder is the same for all repositories, and so would not sort them.
     let has_tags = tags(sort).next().is_some() || !unknown_placeholders(sort).is_empty();
     if !sort.is_empty() && !has_tags {
-        let names = NAMES.map(|(name, _)| name).join(", ");
+        let names = sort_names().collect::<Vec<_>>().join(", ");
         let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
         print_error!("invalid sort order: {sort}{tip}");
         std::process::exit(1);

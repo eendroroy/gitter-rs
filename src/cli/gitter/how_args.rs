@@ -1,15 +1,15 @@
-use clap::Args;
+use clap::{Args, ValueHint};
 
 /// How `git`, `exec`, `bash` and `script` go through the repositories. Not a common option: these
 /// come before the command or right after it, and later ones belong to the program that is run.
 #[derive(Args, Debug, Default, Clone, Copy)]
 pub struct HowArgs {
-    /// Show what would run in each repository without running it
+    /// Show what would run in each repository, without running it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 
     /// Number of repositories to run in at once. Above 1, commands get no input [default: 1]
-    #[arg(short, long, value_parser = clap::value_parser!(u16).range(1..))]
+    #[arg(short, long, value_name = "N", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u16).range(1..))]
     pub jobs: Option<u16>,
 
     /// Skip the remaining repositories after a failure. Commands that already run may finish
