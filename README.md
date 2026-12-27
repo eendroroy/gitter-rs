@@ -85,6 +85,7 @@ gitter help filters  # topics: placeholders, gitterignore, filters, completions
 gitter list                              # list repositories (aliases: ls, l)
 gitter ls -d 3 -f 'branch:master'        # deeper search, filtered
 gitter ls -f 'dirty: || ahead:'          # uncommitted or unpushed work
+gitter ls --sort time --reverse          # latest commit first
 gitter ls --json                         # every detail, for scripts
 
 gitter pull                              # $(git pull) in every repo

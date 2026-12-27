@@ -54,7 +54,7 @@ These options can be used with repository commands and may appear before or afte
 | `-d`, `--max-depth <N>` | How deep to look for repositories: `1` finds those directly in the workspace, `2` also those one directory further down, and so on. Defaults to `2`. Repositories inside other repositories are found too. |
 | `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
 | `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}`. |
-| `-s`, `--sort <TEMPLATE>` | Sort by a template. Defaults to `{_nesting_}{_path:r_}{_name_}`: the least nested first, then by path and name. |
+| `-s`, `--sort <ORDER>` | Sort by a detail, such as `time` or `size`, or by a template. Defaults to `path`: the least nested first, then by path and name. See [sorting and templates](#sorting-and-templates). |
 | `-r`, `--reverse` | Reverse the selected sort order. |
 | `-a`, `--align <WHEN>` | Align output columns: `always` or `never`. Defaults to `always`. |
 | `-c`, `--show-command <WHEN>` | Show or hide the executed command: `always` or `never`. Defaults to `always`. |
@@ -68,7 +68,23 @@ Put `--dry-run` and `--jobs` before the command or Git arguments (`gitter --dry-
 
 ### Sorting and templates
 
-`--sort` compares text, not numbers or dates, so `10` comes before `9`.
+```sh
+gitter ls --sort time --reverse   # the latest commit first
+gitter ls -s size -t '{_repo_}  {_size_}'
+gitter ls -s '{_language_}{_commit:c_}'
+```
+
+`--sort` takes one of these names, or a template:
+
+| Name | Order | Same as the template |
+| --- | --- | --- |
+| `path` | Least nested first, then by path and name | `{_nesting_}{_path:r_}{_name_}` |
+| `name`, `branch`, `author`, `language`, `remote` | By text; `remote` is the fetch URL | `{_name_}`, `{_branch:n_}`, `{_author:n_}`, `{_language_}`, `{_remote:f_}` |
+| `time` | Oldest latest commit first | `{_time:a_}` |
+| `size` | Smallest first | `{_size_}` |
+| `commits`, `ahead`, `behind`, `stash` | Lowest number first | `{_commit:c_}`, `{_ahead_}`, `{_behind_}`, `{_stash:c_}` |
+
+A template is compared one placeholder after the other: numbers, sizes and times by their value, everything else as text. Any other text in it makes no difference. The ages `{_time:r_}` and `{_time:rc_}` put the latest commit first. Repositories without a value come first, and those with equal values are sorted by path. `--reverse` turns all of this around.
 
 In `--info-template`, spaces separate the columns. For a space that belongs to a column, write `\s`:
 
@@ -133,7 +149,7 @@ Lists discovered repositories and their information. The aliases are `ls` and `l
 ```sh
 gitter list --pwd ~/work --max-depth 4
 gitter list --filter 'branch:main && ! dirty:'
-gitter list --sort '{_name_}' --reverse
+gitter list --sort time --reverse
 gitter list --info-template '{_path:r_}{_name_} ({_branch:n_})'
 gitter list --align never
 ```

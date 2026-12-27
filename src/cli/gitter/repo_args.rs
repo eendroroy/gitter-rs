@@ -31,8 +31,8 @@ pub struct RepoArgs {
     #[arg(short, long, value_name = "WHEN", default_value = "always", global = true)]
     pub align: BoolChoice,
 
-    /// Sort the repo list by provided template using placeholders.
-    /// Ex: gitter ls --sort "{_name_}"
+    /// Sort by path, name, branch, author, language, remote, time, size, commits, ahead, behind or
+    /// stash, or by a template of placeholders. Numbers, sizes and times are sorted by value
     #[arg(short, long, default_value = "{_nesting_}{_path:r_}{_name_}", global = true)]
     pub sort: String,
 

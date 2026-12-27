@@ -1,5 +1,3 @@
-use crate::cli::gitter::RepoArgs;
-use crate::placeholder::processor::render_placeholders;
 use crate::print_error;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
@@ -10,6 +8,7 @@ use crate::repository::helper::{
     get_tag_count, get_top_language, get_tracking, get_user, get_worktree_count, humanize_size,
 };
 use crate::repository::needed::Needed;
+use crate::repository::sort::sort_key;
 use crate::style::display_width;
 use std::cmp::max;
 use std::path::{Path, PathBuf};
@@ -317,10 +316,10 @@ impl Repositories {
         }
     }
 
-    pub fn sort(&mut self, repo: &RepoArgs) {
-        self.props.sort_by_cached_key(|p| render_placeholders(&repo.sort, p));
+    pub fn sort(&mut self, template: &str, reverse: bool) {
+        self.props.sort_by_cached_key(|p| sort_key(template, p));
 
-        if repo.reverse {
+        if reverse {
             self.props.reverse();
         }
     }

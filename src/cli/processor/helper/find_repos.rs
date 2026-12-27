@@ -5,21 +5,23 @@ use crate::print_warn;
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Repositories;
+use crate::repository::sort::sort_template;
 use crate::style::tip;
 use anstream::eprintln;
 use std::path::Path;
 
 /// `extra` lists the properties the caller needs beyond the info template and sort template.
 pub async fn find_repos(repo: &RepoArgs, extra: Needed) -> Repositories {
+    let sort = sort_template(&repo.sort);
     let base_path = open_directory(&repo.directory);
     let repositories = find_repo_dirs(&base_path, repo.max_depth);
     let filter = repo.filter.as_deref().and_then(parse_filter);
-    let display = needed_for(&repo.info_template) | needed_for(&repo.sort) | extra;
+    let display = needed_for(&repo.info_template) | needed_for(sort) | extra;
     warn_unknown_placeholders("--sort", &repo.sort);
 
     let mut repos = Repositories::new(repositories, &base_path, filter.as_ref(), display).await;
 
-    repos.sort(repo);
+    repos.sort(sort, repo.reverse);
     repos.compute_lengths();
     repos
 }

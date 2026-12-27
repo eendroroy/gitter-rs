@@ -85,6 +85,14 @@ pub fn replace_placeholders(base_string: &str, evaluation: &HashMap<String, Stri
         .into_owned()
 }
 
+/// The key and the whole tag of every placeholder in `text`, such as `hash` and `{_hash:8_}`.
+pub fn tags(text: &str) -> impl Iterator<Item = (&str, &str)> {
+    PLACEHOLDER_RE.captures_iter(text).filter_map(|caps| {
+        let (tag, key) = (caps.get(0)?.as_str(), caps.get(1)?.as_str());
+        HOLDER_INDEX.contains_key(key).then_some((key, tag))
+    })
+}
+
 /// Properties that must be computed to render every placeholder found in `text`.
 pub fn needed_for(text: &str) -> Needed {
     PLACEHOLDER_RE.captures_iter(text).fold(Needed::NONE, |acc, caps| {

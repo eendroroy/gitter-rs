@@ -17,6 +17,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - `{_repo_}` stands for a project's folder and name together, such as `libs/api`.
 - `--jobs` runs a command in several projects at once, which saves time with slow ones: `gitter -j8 fetch`. The results still come in the same order, and are not mixed up.
 - `gitter script` can pass arguments to the script. Put them after `--`: `gitter script task.sh -- first second`. This also means that `--` can no longer stand before the name of the script.
+- `--sort` takes short names such as `time`, `size` or `commits`: `gitter ls --sort time --reverse` shows the latest work first.
 - `--color` turns the colors of `gitter`'s own text on (`always`) or off (`never`).
 
 ### Changed
@@ -29,7 +30,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 - If there is no list yet, the error message tells you how to create one.
 - **Breaking:** Error messages start with `error:` and warnings with `warning:`, instead of `ERR:` and `WARN:`. They are easier to understand, and many tell you what to do next.
 - If no project is found, or none matches your filter, `gitter` says so. Before, it printed nothing.
-- If you mistype a placeholder in `--info-template` or `--sort`, `gitter` warns you.
+- `--sort` compares numbers, sizes and dates by their value, so 9 comes before 10. Before, it compared them as text.
+- If you mistype a placeholder in `--info-template` or `--sort`, `gitter` warns you. A `--sort` that is neither a placeholder nor a known name is an error.
 - **Breaking:** The line about each project is easier to read: it has a column for the name, branch, commit, age, author and `bare`. For the old layout, use `-t '{_path:r_}{_name_} {_bare_} on {_branch:n_} [{_hash:8_}] by {_author:n_} {_time:r_}'`. If a script reads the output of `gitter list`, use `--json`, which does not change with the layout.
 - **Breaking:** In that line, a missing detail is shown as `-`, also if you choose the layout with `--info-template`. A project without commits says `no commits` instead of `detached`. The commands you run still get the same values as before.
 - If you put more than one space between two details in `--info-template`, they are kept.

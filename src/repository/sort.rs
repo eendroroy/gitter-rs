@@ -1,0 +1,72 @@
+use crate::placeholder::processor::{render_placeholders, tags, unknown_placeholders};
+use crate::print_error;
+use crate::repository::repositories::Properties;
+use crate::style::tip;
+
+/// Also decides between repositories that are equal by another order.
+const BY_PATH: &str = "{_nesting_}{_path:r_}{_name_}";
+
+/// Short names for common orders. Where a filter has the same name, both mean the same detail.
+const NAMES: [(&str, &str); 12] = [
+    ("path", BY_PATH),
+    ("name", "{_name_}"),
+    ("branch", "{_branch:n_}"),
+    ("author", "{_author:n_}"),
+    ("language", "{_language_}"),
+    ("remote", "{_remote:f_}"),
+    ("time", "{_time:a_}"),
+    ("size", "{_size_}"),
+    ("commits", "{_commit:c_}"),
+    ("ahead", "{_ahead_}"),
+    ("behind", "{_behind_}"),
+    ("stash", "{_stash:c_}"),
+];
+
+/// The template for the value of `--sort`, which may be one of the short names; exits with a
+/// message when it is neither.
+pub fn sort_template(sort: &str) -> &str {
+    if let Some((_, template)) = NAMES.iter().find(|(name, _)| *name == sort) {
+        return template;
+    }
+    // Text without a placeholder is the same for all repositories, and so would not sort them.
+    let has_tags = tags(sort).next().is_some() || !unknown_placeholders(sort).is_empty();
+    if !sort.is_empty() && !has_tags {
+        let names = NAMES.map(|(name, _)| name).join(", ");
+        let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
+        print_error!("invalid sort order: {sort}{tip}");
+        std::process::exit(1);
+    }
+    sort
+}
+
+/// Ordered from first to last: what is missing, lower numbers, then text.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum SortValue {
+    Missing,
+    Number(i64),
+    Text(String),
+}
+
+impl SortValue {
+    fn new(key: &str, tag: &str, props: &Properties) -> Self {
+        let number = match key {
+            "size" => i64::try_from(props.size_bytes).ok(),
+            "time:a" => props.timestamp,
+            // An age, which is less for a later time.
+            "time:r" | "time:rc" => props.timestamp.map(|time| -time),
+            "nesting" | "branch:c" | "commit:c" | "remote:c" | "tag:c" | "worktree:c"
+            | "stash:c" | "ahead" | "behind" => render_placeholders(tag, props).parse().ok(),
+            _ => return SortValue::Text(render_placeholders(tag, props)),
+        };
+        number.map_or(SortValue::Missing, SortValue::Number)
+    }
+}
+
+/// The values of the placeholders in `template`, to compare one after the other.
+pub fn sort_key(template: &str, props: &Properties) -> Vec<SortValue> {
+    [template, BY_PATH]
+        .iter()
+        .flat_map(|template| tags(template))
+        .map(|(key, tag)| SortValue::new(key, tag, props))
+        .collect()
+}
