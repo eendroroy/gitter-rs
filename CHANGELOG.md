@@ -1,0 +1,251 @@
+# Changelog
+
+What changed in each version of `gitter`, newest first.
+
+`gitter` runs the same command in many Git projects ("repositories") at once. Items marked ⚠️ may mean you have to change how you use it.
+
+## [Unreleased]
+
+These changes are finished but not in a released version yet. They are all about `gitter meta`, which keeps a list of your projects in a file so you can download them all again later.
+
+### New
+
+- Type just `gitter meta` to see how your projects compare with the list.
+- `gitter meta list --json` gives the list in a form that other programs can read.
+
+### Changed
+
+- ⚠️ `gitter meta dump`, which saves the projects it finds to the list, no longer forgets the ones it doesn't find. To start the list afresh, as it did before, add `--replace`.
+- ⚠️ The output is tidier: one line per project in neat columns, with a total at the end. If you have a script that reads the old text, it needs an update.
+- `gitter meta dump` tells you everything it added, updated or removed.
+- If there is no list yet, the error message tells you how to create one.
+
+### Fixed
+
+- If `gitter meta add --clone` refuses to download a project because the location is unsafe, it no longer adds that project to the list anyway.
+
+## [0.3.4] - 2026-12-27
+
+### New
+
+- Try a command safely first: `--dry-run` shows what would happen without doing it.
+- More ways to pick projects: by changes you haven't sent or received yet, work you set aside, unfinished operations, web address, or author.
+- You can search for text that contains spaces by putting it in quotes.
+- `gitter list --json` and `gitter meta status --json` give results that other programs can read.
+
+### Changed
+
+- ⚠️ If a command fails in any project, `gitter` now reports failure as a whole and lists what went wrong at the end. It still tries every project.
+- ⚠️ If `gitter` doesn't understand your filter, it stops. Before, it ignored the filter and ran in every project.
+- ⚠️ With `gitter exec`, every option after the program's name goes to that program, not to `gitter`.
+- ⚠️ In PowerShell, a command whose path has a placeholder in it must be written like this: `& "./{_name_}/run.sh"`.
+- Projects that use some of Git's newer storage formats now show up. They were skipped before.
+
+### Fixed
+
+- Placeholders (such as `{_name_}`, which stands for the project's name) work properly inside quotes and in more complex scripts.
+- Some PowerShell scripts did nothing, without any warning. They now run.
+- Several cases where `gitter` crashed now work or give a clear message.
+- The help for filters lists the right time units.
+
+### Safety
+
+- Text from a project, such as a commit message, can no longer be run as a command by accident in shell commands and scripts.
+- A project list from someone else can no longer make `gitter` put files outside your work folder or in other unsafe places.
+
+## [0.3.3] - 2026-12-03
+
+### New
+
+- `--cwd` does the same as `--pwd`, and `gitter completions` the same as `gitter completion`.
+- You can choose which project list to use right after `gitter meta`, with `--file`.
+- Instructions for installing with mise.
+
+### Changed
+
+- `gitter meta save` is now called `dump`, and `restore` is now called `sync`. The old names still work.
+- Finding and filtering projects is faster.
+
+### Fixed
+
+- Text with spaces in a command is no longer split up by mistake.
+- If a program isn't installed, you get a clear message instead of a crash.
+
+## [0.3.2] - 2026-10-07
+
+### Fixed
+
+- The downloaded program can be run straight away. Before, you first had to mark it as a program yourself.
+
+## [0.3.1] - 2026-10-05
+
+### New
+
+- Show more about each project: whether it is ahead of or behind the online copy, whether something is unfinished, the last commit message, your Git name and email, and how many tags, remotes, worktrees and stashes it has.
+- A full [usage guide](USAGE.md).
+
+### Changed
+
+- Much less waiting: `gitter` only looks up the details it needs.
+- The main programming language is no longer shown by default, because it was slow to work out. You can still ask for it with `{_language_}`.
+
+### Fixed
+
+- Projects with missing author details no longer cause a crash.
+
+## [0.3.0] - 2026-10-03
+
+### New
+
+- `gitter meta` can create an empty list, remove projects from it, and check your projects against it.
+- It can also download a project as you add it, download several at once, update an existing list, and use a list file of your choice.
+
+### Changed
+
+- ⚠️ `gitter meta` is written differently: for example `gitter meta add <URL>` instead of `gitter meta --add --url <URL>`. `gitter meta --info` is now `gitter meta list`.
+- ⚠️ Some other commands are simpler to type: `gitter completion zsh`, `gitter help filters` and `gitter script ./task.sh --shell zsh`.
+- ⚠️ In `gitter meta add`, `-N` now means name and `-n` means dry run.
+- Common options can go before or after the command.
+- Project lists from older versions still work.
+
+## [0.2.5] - 2026-09-15
+
+### New
+
+- When you download your projects again, `--no-checkout` leaves each one on its default branch.
+
+### Changed
+
+- Updated the building blocks that `gitter` is made with.
+
+## [0.2.4] - 2026-07-02
+
+### New
+
+- `{_time:rc_}` shows the age of the last commit in more detail, such as years, months and days together.
+
+### Changed
+
+- ⚠️ When you filter by age, minutes are now `mi` and months are `mo`. Weeks no longer work, so use days instead.
+
+### Fixed
+
+- Projects come in the same order whichever way you run a Git command.
+
+## [0.2.3] - 2026-07-01
+
+### New
+
+- `{_nesting_}` shows how many folders deep a project is.
+
+### Changed
+
+- ⚠️ In `gitter meta`, `-n` now means name and `-N` means dry run.
+- Projects closer to your current folder are listed first.
+- Ages are shorter: `2h` instead of `2 hours ago`.
+
+### Fixed
+
+- `gitter` recognises which shell (command-line program) you use.
+
+## [0.2.2] - 2026-06-24
+
+### Changed
+
+- ⚠️ Some commands are written with dashes: for example `gitter completion --zsh` and `gitter meta --save`.
+- ⚠️ Options must come after the command, such as `gitter list --max-depth 3`.
+- ⚠️ Results are lined up in columns by default. Use `--align never` to turn that off.
+- ⚠️ The short names `c` and `comp` (for `completion`) and `m` (for `meta`) are gone.
+- Typing just `gitter` shows the help.
+
+## [0.2.1] - 2026-06-23
+
+### New
+
+- `gitter meta` keeps a list of your projects in a file, so you can download them all again, for example on a new computer.
+- Show the web address of each project's online copy.
+- Hide the line about each project with `--show-info never`.
+- Use placeholders inside script files with `--placeholder`.
+
+### Changed
+
+- ⚠️ `gitter script` needs `--path` to know which script to run.
+- Error messages are kept apart from normal results, so they don't get mixed up when you save the results.
+
+### Removed
+
+- ⚠️ The `{_contrib:…_}` placeholders for contributor details, because they were slow.
+
+### Fixed
+
+- Filtering by the age of the last commit works correctly.
+
+## [0.2.0] - 2026-06-18
+
+### New
+
+- Choose the order of the projects with `--sort`, and turn it around with `--reverse`.
+- Show each project's size and main programming language, and filter by language.
+
+### Changed
+
+- ⚠️ `--status-template`, which sets what is shown for each project, is now `--info-template`. Its short form is `-t` instead of `-s`.
+- The program is a smaller download.
+
+## [0.1.3] - 2026-06-18
+
+### New
+
+- `gitter` works with "bare" projects, which hold only the history and no working files, as on a server.
+
+### Changed
+
+- ⚠️ The placeholders for a commit's ID are now `{_hash:f_}` and `{_hash:8_}`, instead of `{_commit:f_}` and `{_commit:8_}`.
+
+## [0.1.2] - 2026-06-16
+
+### New
+
+- See and filter the projects that have unsaved work, meaning changes you haven't committed yet.
+- Show who contributed to a project.
+- Hide the command being run with `--show-command never`, or its results with `--quiet`.
+
+### Changed
+
+- ⚠️ `--template` is now `--status-template`. Its short form is `-s` instead of `-T`.
+- ⚠️ The placeholder for the date of the last commit is now `{_time:a_}` instead of `{_time:d_}`.
+
+## [0.1.1] - 2026-06-16
+
+### New
+
+- When you combine filters, you can write "and" as `&&` or `&`, and "or" as `||` or `|`.
+- Instructions for installing with Cargo and Homebrew.
+
+## [0.1.0] - 2026-06-15
+
+The first version. It can:
+
+- find all the Git projects in a folder and list them;
+- run a Git command, a program or a script in every one of them;
+- fill in details such as the project's name in your commands, using placeholders;
+- pick projects by folder, name, branch or how recently they changed;
+- skip the projects you name in a `.gitterignore` file;
+- complete commands for you when you press Tab, and explain itself with built-in help.
+
+[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.3.4...development
+[0.3.4]: https://github.com/eendroroy/gitter-rs/compare/0.3.3...0.3.4
+[0.3.3]: https://github.com/eendroroy/gitter-rs/compare/0.3.2...0.3.3
+[0.3.2]: https://github.com/eendroroy/gitter-rs/compare/0.3.1...0.3.2
+[0.3.1]: https://github.com/eendroroy/gitter-rs/compare/0.3.0...0.3.1
+[0.3.0]: https://github.com/eendroroy/gitter-rs/compare/0.2.5...0.3.0
+[0.2.5]: https://github.com/eendroroy/gitter-rs/compare/0.2.4...0.2.5
+[0.2.4]: https://github.com/eendroroy/gitter-rs/compare/0.2.3...0.2.4
+[0.2.3]: https://github.com/eendroroy/gitter-rs/compare/0.2.2...0.2.3
+[0.2.2]: https://github.com/eendroroy/gitter-rs/compare/0.2.1...0.2.2
+[0.2.1]: https://github.com/eendroroy/gitter-rs/compare/0.2.0...0.2.1
+[0.2.0]: https://github.com/eendroroy/gitter-rs/compare/0.1.3...0.2.0
+[0.1.3]: https://github.com/eendroroy/gitter-rs/compare/0.1.2...0.1.3
+[0.1.2]: https://github.com/eendroroy/gitter-rs/compare/0.1.1...0.1.2
+[0.1.1]: https://github.com/eendroroy/gitter-rs/compare/0.1.0...0.1.1
+[0.1.0]: https://github.com/eendroroy/gitter-rs/tree/0.1.0

@@ -71,6 +71,7 @@ Prebuilt binaries available at [GitHub releases](https://github.com/eendroroy/gi
 ## Manual
 
 See the [usage guide](USAGE.md) for commands, options, filters, placeholders, and examples.
+See the [changelog](CHANGELOG.md) for what changed in each release.
 
 Use the help menu
 
