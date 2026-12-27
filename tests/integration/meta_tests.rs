@@ -130,11 +130,11 @@ fn meta_dump_reports_every_change_it_makes() {
     assert!(rows.contains("remove  gone "), "{rows}");
     assert!(rows.contains("update  lib ") && rows.contains("(branch was dev)"), "{rows}");
     assert!(rows.contains("skip    local") && rows.contains("no remote"), "{rows}");
-    assert_eq!(err(&o), "1 to remove, 1 to update, 1 to skip (dry run, nothing changed)\n");
+    assert_eq!(err(&o), "1 to update, 1 to remove, 1 to skip (dry run, nothing changed)\n");
     assert_eq!(sb.metafile(), before);
 
     let o = sb.gitter(&["dump", "--replace"]);
-    assert_eq!(err(&o), "1 removed, 1 updated, 1 skipped\n");
+    assert_eq!(err(&o), "1 updated, 1 removed, 1 skipped\n");
     fs::remove_dir_all(sb.ws.join("local")).unwrap();
     let o = sb.gitter(&["dump"]);
     assert_eq!((out(&o).as_str(), err(&o).as_str()), ("", "The metafile is up to date.\n"));
@@ -497,4 +497,93 @@ fn meta_dump_keeps_entries_it_does_not_find_unless_replacing() {
     fs::write(sb.ws.join(".gitter.meta.toml"), "garbage").unwrap();
     assert!(sb.gitter(&["dump", "--replace"]).status.success());
     assert!(sb.metafile().contains("path = \"lib\""));
+}
+
+/// Records `bare`, `branch`, `clean`, `dirty`, `gone`, `head`, `other` and `unborn`, each in the
+/// state that its name says, and leaves `extra` out.
+fn every_state(name: &str) -> Sandbox {
+    let sb = Sandbox::new(name);
+    let git = |args: &[&str]| {
+        let o = sb.git(args);
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+    };
+    for repo in ["bare", "branch", "clean", "dirty", "gone", "head", "other", "unborn"] {
+        assert!(sb.gitter(&["add", &sb.remote, "-N", repo, "-b", "main"]).status.success());
+        if repo != "gone" {
+            git(&["clone", "-q", &sb.remote, repo]);
+        }
+    }
+    git(&["clone", "-q", &sb.remote, "extra"]);
+    git(&["-C", "bare", "remote", "remove", "origin"]);
+    git(&["-C", "branch", "checkout", "-q", "dev"]);
+    fs::write(sb.ws.join("dirty/new"), "new").unwrap();
+    git(&["-C", "head", "checkout", "-q", "--detach"]);
+    git(&["-C", "other", "remote", "set-url", "origin", "https://other.invalid/x.git"]);
+    git(&["-C", "unborn", "checkout", "-q", "--orphan", "new"]);
+    sb
+}
+
+#[test]
+fn meta_status_json_tells_every_state_apart() {
+    use serde_json::{Value, json};
+
+    let sb = every_state("json-states");
+    let o = sb.gitter(&["status", "--json"]);
+    assert_eq!(o.status.code(), Some(1));
+    let states: Vec<Value> = serde_json::from_slice(&o.stdout).unwrap();
+
+    let recorded = |path: &str, status: &str, actual: Value, reason: Value| {
+        json!({
+            "path": path, "url": sb.remote, "branch": "main",
+            "status": status, "actual": actual, "reason": reason,
+        })
+    };
+    let expected = [
+        recorded("bare", "wrong-remote", Value::Null, "no-remote".into()),
+        recorded("branch", "wrong-branch", "dev".into(), Value::Null),
+        recorded("clean", "ok", Value::Null, Value::Null),
+        recorded("dirty", "dirty", Value::Null, Value::Null),
+        recorded("gone", "missing", Value::Null, Value::Null),
+        recorded("head", "wrong-branch", Value::Null, "detached".into()),
+        recorded("other", "wrong-remote", "https://other.invalid/x.git".into(), Value::Null),
+        recorded("unborn", "wrong-branch", Value::Null, "no-commits".into()),
+        json!({
+            "path": "extra", "url": null, "branch": null,
+            "status": "untracked", "actual": null, "reason": null,
+        }),
+    ];
+    assert_eq!(states, expected);
+
+    // A branch that is named like a reason is a branch.
+    assert!(sb.git(&["-C", "head", "checkout", "-q", "-b", "detached"]).status.success());
+    let o = sb.gitter(&["status", "--json"]);
+    let states: Vec<Value> = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(states[5], recorded("head", "wrong-branch", "detached".into(), Value::Null));
+}
+
+#[test]
+fn meta_totals_have_a_fixed_order() {
+    let sb = every_state("order");
+    let totals = "1 ok, 1 dirty, 1 missing, 2 wrong-remote, 3 wrong-branch, 1 untracked\n";
+    let o = sb.gitter(&["status"]);
+    assert_eq!(err(&o), totals);
+    let rows = out(&o);
+    for note in ["no remote, expected", "on dev", "HEAD is detached", "no commits yet"] {
+        assert_eq!(rows.matches(note).count(), 1, "{note}: {rows}");
+    }
+
+    let o = sb.gitter(&["sync", "--dry-run"]);
+    let totals = "5 ok, 2 wrong-remote, 1 to clone (dry run, nothing changed)\n";
+    assert_eq!(err(&o), totals);
+
+    // `clean` comes after a change that the totals name later.
+    fs::write(
+        sb.ws.join(".gitter.meta.toml"),
+        "version = 1\n[[repos]]\npath = \"a\"\nurl = \"u\"\n[[repos]]\npath = \"clean\"\nurl = \"u\"\n",
+    )
+    .unwrap();
+    let o = sb.gitter(&["dump", "--replace", "--dry-run"]);
+    assert!(out(&o).starts_with("remove  a "), "{}", out(&o));
+    let totals = "6 to add, 1 to update, 1 to remove, 1 to skip (dry run, nothing changed)\n";
+    assert_eq!(err(&o), totals);
 }

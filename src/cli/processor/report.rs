@@ -6,7 +6,8 @@ use anstream::{eprintln, println};
 use colored::{Color, Colorize};
 
 /// The first column of a row: what is, was or (in a dry run) would be the case for a repository.
-#[derive(Clone, Copy, PartialEq)]
+/// The totals follow the order here.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Mark {
     Ok,
     Dirty,
@@ -197,8 +198,9 @@ impl Report {
 
     /// Prints the totals, or `empty` if there were no rows.
     pub fn summary(&self, empty: &str) {
-        let counts: Vec<String> = self
-            .counts
+        let mut counts = self.counts.clone();
+        counts.sort_by_key(|(mark, _)| *mark);
+        let counts: Vec<String> = counts
             .iter()
             .map(|(mark, count)| {
                 let to = if self.dry_run && mark.words().1.is_some() { "to " } else { "" };

@@ -12,6 +12,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 - Type just `gitter meta` to see how your projects compare with the list.
 - `gitter meta list --json` gives the list in a form that other programs can read.
+- `gitter list --json` gives the time of the last commit as `timestamp`, in seconds since 1970, and the size of the project as `size_bytes`.
+- `gitter meta status --json` has a `reason` when a project has no remote (`no-remote`), no branch (`detached`) or no commits (`no-commits`).
 - `{_repo_}` stands for a project's folder and name together, such as `libs/api`.
 - `--color` turns the colors of `gitter`'s own text on (`always`) or off (`never`).
 
@@ -20,6 +22,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 - **Breaking:** `gitter meta dump`, which saves the projects it finds to the list, no longer forgets the ones it doesn't find. To start the list afresh, as it did before, add `--replace`.
 - **Breaking:** The output is tidier: one line per project in neat columns, with a total at the end. If you have a script that reads the old text, it needs an update.
 - `gitter meta dump` tells you everything it added, updated or removed.
+- **Breaking:** In `gitter meta status --json`, `actual` is `null` when a project has no remote or no branch. Before, it was empty or said `detached`. Projects that are not in your list have the same fields as the others.
+- The totals of `gitter meta` always come in the same order.
 - If there is no list yet, the error message tells you how to create one.
 - **Breaking:** Error messages start with `error:` and warnings with `warning:`, instead of `ERR:` and `WARN:`. They are easier to understand, and many tell you what to do next.
 - If no project is found, or none matches your filter, `gitter` says so. Before, it printed nothing.

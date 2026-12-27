@@ -123,6 +123,31 @@ fn list_and_meta_status_print_json() {
 }
 
 #[test]
+fn json_has_exact_time_and_size() {
+    let root = workspace("exact");
+    git(&root, &["init", "-q", "unborn"]);
+    let mut commit = Command::new("git");
+    commit.arg("-C").arg(root.join("work")).args(["-c", "commit.gpgsign=false"]);
+    commit.args(["commit", "-q", "--allow-empty", "-m", "dated"]);
+    commit.env("GIT_COMMITTER_DATE", "1700000000 +0530");
+    assert!(commit.status().unwrap().success());
+
+    let o = gitter(&root, &["-s", "{_name_}", "ls", "--json"]);
+    let list: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(list[1]["name"], "unborn");
+    assert_eq!(list[1]["commit"]["timestamp"], Value::Null);
+    assert_eq!(list[2]["commit"]["timestamp"], 1_700_000_000);
+    assert!(list[2]["commit"]["time"].is_string());
+
+    for repo in list.as_array().unwrap() {
+        let kilobytes = repo["size"].as_str().unwrap().strip_suffix('K').unwrap();
+        let bytes = kilobytes.parse::<f64>().unwrap() * 1024.0;
+        assert_eq!(repo["size_bytes"].as_f64(), Some(bytes), "{repo}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn filter_values_can_be_quoted() {
     let root = workspace("quote");
     git(

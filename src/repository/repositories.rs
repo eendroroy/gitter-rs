@@ -7,7 +7,7 @@ use crate::repository::helper::{
     get_branch_count, get_branch_name, get_commit_count, get_commit_summary, get_current_branch,
     get_current_commit_info, get_dirty, get_relative_path, get_relative_time, get_remote_count,
     get_remotes, get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count,
-    get_tag_count, get_top_language, get_tracking, get_user, get_worktree_count,
+    get_tag_count, get_top_language, get_tracking, get_user, get_worktree_count, humanize_size,
 };
 use crate::repository::needed::Needed;
 use crate::style::display_width;
@@ -27,6 +27,7 @@ pub struct Properties {
     pub is_workspace: bool, // the working directory itself, which also has an empty relative path
     pub nesting: usize,
     pub repo_size: String,
+    pub size_bytes: usize,
     pub remote_name: String,
     pub remote_fetch: String,
     pub remote_push: String,
@@ -44,6 +45,7 @@ pub struct Properties {
     pub relative_time: String,
     pub relative_time_combined: String,
     pub absolute_time: String,
+    pub timestamp: Option<i64>, // seconds since 1970
     pub is_dirty: bool,
     pub is_bare: bool,
     pub top_lang: String,
@@ -148,7 +150,8 @@ impl Properties {
             self.is_dirty = get_dirty(repository);
         }
         if needed.has(Needed::SIZE) {
-            self.repo_size = get_repo_size(repository);
+            self.size_bytes = get_repo_size(repository);
+            self.repo_size = humanize_size(self.size_bytes);
         }
         if needed.has(Needed::LANGUAGE) {
             self.top_lang = get_top_language(repository);
@@ -177,6 +180,7 @@ impl Properties {
                     get_current_commit_info(head_commit);
                 (self.relative_time, self.relative_time_combined) = get_relative_time(head_commit);
                 self.absolute_time = get_absolute_time(head_commit);
+                self.timestamp = head_commit.map(|commit| commit.time().seconds());
             }
             if needed.has(Needed::SUMMARY) {
                 self.commit_summary = get_commit_summary(head_commit);

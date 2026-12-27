@@ -27,6 +27,7 @@ pub fn to_json(p: &Properties) -> Value {
             "author_name": text(&p.author_name),
             "author_email": text(&p.author_email),
             "time": text(&p.absolute_time),
+            "timestamp": p.timestamp,
         },
         "commit_count": p.commit_count,
         "remote": {
@@ -46,6 +47,7 @@ pub fn to_json(p: &Properties) -> Value {
         "user_name": text(&p.user_name),
         "user_email": text(&p.user_email),
         "size": text(&p.repo_size),
+        "size_bytes": p.size_bytes,
         "language": text(&p.top_lang),
     })
 }

@@ -30,7 +30,7 @@ pub use get_relative_path::get_relative_path;
 pub use get_relative_time::{age_unit, get_relative_time};
 pub use get_remote::{Remote, get_remote, get_remotes};
 pub use get_repo_name::get_repo_name;
-pub use get_repo_size::get_repo_size;
+pub use get_repo_size::{get_repo_size, humanize_size};
 pub use get_repo_state::{get_repo_state, get_shallow};
 pub use get_top_language::get_top_language;
 pub use get_tracking::get_tracking;

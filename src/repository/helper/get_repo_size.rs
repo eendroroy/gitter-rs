@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 #[cfg(unix)]
 const BLOCK_SIZE: u64 = 512;
 
-pub fn get_repo_size(repository: &Repository) -> String {
+/// Bytes that the repository data takes up on disk.
+pub fn get_repo_size(repository: &Repository) -> usize {
     let path: PathBuf = repository.path().into();
 
     if let Ok(metadata) = fs::metadata(&path)
@@ -27,11 +28,10 @@ pub fn get_repo_size(repository: &Repository) -> String {
         };
 
         let common_path: PathBuf = repository.commondir().into();
-        let total_size = file_size + walk_dir_disk_size(&common_path);
-        return humanize_size(total_size);
+        return file_size + walk_dir_disk_size(&common_path);
     }
 
-    humanize_size(walk_dir_disk_size(&path))
+    walk_dir_disk_size(&path)
 }
 
 fn walk_dir_disk_size(path: &Path) -> usize {
@@ -66,7 +66,7 @@ fn walk_dir_disk_size(path: &Path) -> usize {
     total_size
 }
 
-fn humanize_size(bytes: usize) -> String {
+pub fn humanize_size(bytes: usize) -> String {
     if bytes == 0 {
         return "0".to_string();
     }
