@@ -35,18 +35,20 @@ pub fn padding(text: &str, width: usize) -> String {
     " ".repeat(width.saturating_sub(display_width(text)))
 }
 
+const PLAIN: Option<Color> = None;
+
 macro_rules! new_style {
     (right_align: $right_align:expr, $color:expr, $($style:expr),*) => {
         ComponentStyle {
             right_align: $right_align,
-            color: $color,
+            color: $color.into(),
             styles: vec![$($style),*],
         }
     };
     ($color:expr, $($style:expr),*) => {
         ComponentStyle {
             right_align: false,
-            color: $color,
+            color: $color.into(),
             styles: vec![$($style),*],
         }
     };
@@ -55,13 +57,15 @@ macro_rules! new_style {
 #[derive(Debug, Clone)]
 pub struct ComponentStyle {
     pub right_align: bool,
-    pub color: Color,
+    /// `None` is the terminal's own text color, which suits any background.
+    pub color: Option<Color>,
     pub styles: Vec<Styles>,
 }
 
 impl ComponentStyle {
     pub fn apply(&self, text: &str) -> String {
-        let mut colored = text.color(self.color);
+        let mut colored = ColoredString::from(text);
+        colored.fgcolor = self.color;
         self.styles.iter().for_each(|style| colored.style.add(*style));
         colored.to_string()
     }
@@ -96,6 +100,16 @@ pub struct Palette {
     pub count: ComponentStyle,
     pub user: ComponentStyle,
     pub summary: ComponentStyle,
+    pub missing: ComponentStyle,
+}
+
+impl Palette {
+    /// The path of a repository, with its directories in another color than its name.
+    pub fn repo(&self, path: &str) -> String {
+        let (parent, name) = path.split_at(path.rfind('/').map_or(0, |i| i + 1));
+        let parent = if parent.is_empty() { String::new() } else { self.path.apply(parent) };
+        parent + &self.name.apply(name)
+    }
 }
 
 impl Default for Palette {
@@ -107,27 +121,28 @@ impl Default for Palette {
             remote_name: new_style!(Color::Green, Styles::Bold),
             remote_fetch: new_style!(Color::Blue, Styles::Clear),
             remote_push: new_style!(Color::Yellow, Styles::Dimmed),
-            name: new_style!(Color::White, Styles::Bold),
+            name: new_style!(PLAIN, Styles::Bold),
             branch: new_style!(Color::Green, Styles::Clear),
             detached: new_style!(Color::Red, Styles::Italic),
             commit_hash: new_style!(Color::Cyan, Styles::Italic),
             author_name: new_style!(Color::BrightCyan, Styles::Clear),
             author_email: new_style!(Color::BrightBlack, Styles::Clear),
             relative_time: new_style!(right_align: true, Color::BrightRed, Styles::Clear),
-            absolute_time: new_style!(Color::White, Styles::Clear),
+            absolute_time: new_style!(PLAIN, Styles::Clear),
             dirty_style: new_style!(Color::Red, Styles::Bold, Styles::Italic),
             bare_style: new_style!(Color::BrightRed, Styles::Bold, Styles::Italic, Styles::Dimmed),
             cs_author_count: new_style!(Color::Magenta, Styles::Clear),
             cs_top_commit_count: new_style!(Color::Yellow, Styles::Bold),
             cs_top_author_name: new_style!(Color::BrightCyan, Styles::Bold),
-            cs_top_author_email: new_style!(Color::BrightWhite, Styles::Dimmed),
+            cs_top_author_email: new_style!(PLAIN, Styles::Dimmed),
             top_lang: new_style!(Color::BrightYellow, Styles::Dimmed, Styles::Bold),
             upstream: new_style!(Color::Blue, Styles::Italic),
             ahead_behind: new_style!(right_align: true, Color::BrightGreen, Styles::Clear),
             repo_state: new_style!(Color::BrightRed, Styles::Bold),
             count: new_style!(right_align: true, Color::BrightCyan, Styles::Clear),
             user: new_style!(Color::BrightBlack, Styles::Clear),
-            summary: new_style!(Color::White, Styles::Dimmed),
+            summary: new_style!(PLAIN, Styles::Dimmed),
+            missing: new_style!(PLAIN, Styles::Dimmed),
         }
     }
 }

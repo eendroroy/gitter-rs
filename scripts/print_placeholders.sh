@@ -3,6 +3,7 @@
 echo "{ _remote:n_ }   -- {_remote:n_}"
 echo "{ _remote:f_ }   -- {_remote:f_}"
 echo "{ _remote:p_ }   -- {_remote:p_}"
+echo "{ _repo_ }       -- {_repo_}    "
 echo "{ _name_ }       -- {_name_}    "
 echo "{ _path:r_ }     -- {_path:r_}  "
 echo "{ _path:a_ }     -- {_path:a_}  "

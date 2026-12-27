@@ -183,11 +183,91 @@ fn units_of_ages_start_in_the_same_column() {
     }
 
     let list = |align: &str| stdout(&root, &["list", "-a", align, "-t", "{_name_} {_time:r_}|"]);
-    assert_eq!(list("always"), "a  8 mi|\nb 30 h |\nc 40 d |\nd      |\n");
-    assert_eq!(list("never"), "a 8 mi|\nb 30 h|\nc 40 d|\nd |\n");
+    assert_eq!(list("always"), "a  8 mi|\nb 30 h |\nc 40 d |\nd     -|\n");
+    assert_eq!(list("never"), "a 8 mi|\nb 30 h|\nc 40 d|\nd -|\n");
 
     // Ages with more than one unit line up by the last one.
     let combined = stdout(&root, &["list", "-t", "{_name_} {_time:rc_}|"]);
-    assert_eq!(combined, "a       8 mi|\nb      30 h |\nc 1 mo 10 d |\nd           |\n");
+    assert_eq!(combined, "a       8 mi|\nb      30 h |\nc 1 mo 10 d |\nd          -|\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn info_line_has_a_column_for_each_detail() {
+    let root = workspace("info", &[("libs/api", "Zoë"), ("web", ""), ("tool", "Ada Li")]);
+    git(&root.join("tool"), &["checkout", "-q", "--detach"]);
+    git(&root.join("libs/api"), &["config", "core.bare", "true"]);
+    let shown = |args: &[&str]| {
+        let lines = stdout(&root, args);
+        let hash = regex::Regex::new("[0-9a-f]{8}").unwrap();
+        let age = regex::Regex::new(r"[ \d]\d s").unwrap();
+        age.replace_all(&hash.replace_all(&lines, "<commit>"), "<age>").into_owned()
+    };
+
+    let aligned = "\
+tool      detached    <commit>  <age>  Ada Li
+web       no commits  -            -  -
+libs/api  main        <commit>  <age>  Zoë     bare
+";
+    let row = |line: &str| line.split_whitespace().collect::<Vec<_>>().join(" ");
+    let lines = shown(&["list"]);
+    let columns = |line: &str| line.find(['<', '-']).unwrap();
+    for (line, expected) in lines.lines().zip(aligned.lines()) {
+        assert_eq!(row(line), row(expected), "{lines}");
+        assert_eq!(columns(line), 22, "{lines}");
+        assert_eq!(line, line.trim_end(), "{lines}");
+    }
+    assert_eq!(lines.lines().count(), 3, "{lines}");
+
+    let plain = stdout(&root, &["list", "-a", "never", "-f", "name:web"]);
+    assert_eq!(plain, "web  no commits  -  -  -\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn missing_values_show_only_in_info_lines() {
+    let root = workspace("missing", &[("libs/api", "")]);
+    git(&root.join("libs/api"), &["remote", "remove", "origin"]);
+
+    // Flags stay empty, and so does the path of a repository at the top.
+    let template = "{_repo_} {_dirty_}{_bare_}{_state_}{_shallow_}|{_upstream_} {_ahead_} {_behind_} \
+                    {_remote:n_} {_hash:f_} {_author:e_} {_time:rc_} {_time:a_} {_commit:s_}";
+    let line = stdout(&root, &["list", "-t", template]);
+    assert_eq!(line, "libs/api |- - - - - - - - -\n");
+    let line = stdout(&root.join("libs"), &["list", "-t", "<{_path:r_}{_name_}> {_repo_}"]);
+    assert_eq!(line, "<api> api\n");
+
+    let values = "{_repo_} {_branch:n_} [{_hash:8_}{_author:n_}{_time:r_}{_upstream_}]";
+    let hidden = ["-i", "never", "-c", "never"];
+    let echoed = stdout(&root, &[&hidden[..], &["exec", "echo", values]].concat());
+    assert_eq!(echoed, "libs/api detached []\n");
+    let echoed = stdout(&root, &[&hidden[..], &["bash", &format!("echo \"{values}\"")]].concat());
+    assert_eq!(echoed, "libs/api detached []\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn spaces_in_a_template_are_kept_except_around_nothing() {
+    let root = workspace("spaces", &[("a", "Ada")]);
+    for (template, line) in [
+        ("{_name_}  {_branch:n_}", "a  main"),
+        ("{_name_}   {_bare_} {_branch:n_}", "a   main"),
+        ("{_name_} {_bare_}  {_state_} {_branch:n_}", "a  main"),
+        ("  {_name_}  {_bare_}  ", "a"),
+    ] {
+        assert_eq!(stdout(&root, &["list", "-t", template]), format!("{line}\n"), "{template:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn no_text_is_white_which_a_light_background_would_hide() {
+    let root = workspace("white", &[("libs/a", "Ada"), ("b", "")]);
+    let template = "{_repo_} {_name_} {_time:a_} {_commit:s_} {_branch:n_}";
+    let line = stdout(&root, &["--color", "always", "list", "-t", template]);
+    for white in ["37m", "97m"] {
+        assert!(!line.contains(white), "{line:?}");
+    }
+    assert!(line.contains("\x1b[1mb\x1b[0m"), "{line:?}");
     fs::remove_dir_all(root).unwrap();
 }

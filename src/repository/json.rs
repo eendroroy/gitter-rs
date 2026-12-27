@@ -8,7 +8,7 @@ pub fn to_json(p: &Properties) -> Value {
 
     json!({
         "name": p.name,
-        "path": if p.is_workspace { ".".into() } else { format!("{}{}", p.relative_path, p.name) },
+        "path": if p.is_workspace { ".".into() } else { p.repo() },
         "absolute_path": p.repo_path,
         "nesting": p.nesting,
         "bare": p.is_bare,

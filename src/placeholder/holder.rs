@@ -1,6 +1,6 @@
 use crate::STYLE;
 use crate::repository::helper::age_unit;
-use crate::repository::repositories::{AgeWidths, Properties, PropertyLengths};
+use crate::repository::repositories::{AgeWidths, Properties, PropertyLengths, or_missing};
 use crate::style::{ComponentStyle, padding};
 use lazy_static::lazy_static;
 use regex::Captures;
@@ -29,6 +29,18 @@ fn apply_style(value: &str, width: Option<usize>, style: Option<&ComponentStyle>
     }
 }
 
+/// Like `apply_style`, for a value that shows as `-` when the repository has none.
+fn apply_optional(value: &str, width: Option<usize>, style: &ComponentStyle) -> String {
+    if !value.is_empty() {
+        return apply_style(value, width, Some(style));
+    }
+    let missing = ComponentStyle {
+        right_align: style.right_align,
+        ..STYLE.missing.clone()
+    };
+    apply_style(or_missing(value), width, Some(&missing))
+}
+
 /// Lines up the units of ages by their first letter: `30 h` above ` 8 mi`.
 fn apply_age_style(age: &str, widths: Option<AgeWidths>) -> String {
     let widths = widths.unwrap_or_default();
@@ -37,8 +49,8 @@ fn apply_age_style(age: &str, widths: Option<AgeWidths>) -> String {
     } else {
         padding(age_unit(age), widths.unit)
     };
-    apply_style(age, Some(widths.number + widths.unit - gap.len()), Some(&STYLE.relative_time))
-        + &gap
+    let width = widths.number + widths.unit - gap.len();
+    apply_optional(age, Some(width), &STYLE.relative_time) + &gap
 }
 
 macro_rules! create_holder {
@@ -92,7 +104,8 @@ macro_rules! define_holders {
                         "{header}Gitter Template Placeholders{header:#}\n\n",
                         "{usage}Usage:{usage:#}\n",
                         "  Use these tags in commands and templates. Each one is replaced with a detail of the repository.\n",
-                        "  Example: {literal}gitter bash{literal:#} {placeholder}'echo {{_branch:n_}}'{placeholder:#}\n\n",
+                        "  Example: {literal}gitter bash{literal:#} {placeholder}'echo {{_branch:n_}}'{placeholder:#}\n",
+                        "  In an info line, a missing value is shown as `-`.\n\n",
                         "{header}Available Placeholders:{header:#}\n"
                     ),
                     header = $header,
@@ -121,22 +134,31 @@ macro_rules! define_holders {
 
 define_holders! {
     {
+        "repo", "{_repo_}", "Path and name of the repository, relative to the working directory.",
+
+        |s, _c| s.repo(),
+        |s, _c, l| {
+            let repo = s.repo();
+            STYLE.repo(&repo) + &padding(&repo, l.map_or(0, |i| i.repo))
+        }
+    }
+    {
         "remote:n", "{_remote:n_}", "Name of the remote",
 
         |s, _c| s.remote_name.clone(),
-        |s, _c, l| apply_style(&s.remote_name, l.map(|i| i.remote_name), Some(&STYLE.remote_name))
+        |s, _c, l| apply_optional(&s.remote_name, l.map(|i| i.remote_name), &STYLE.remote_name)
     }
     {
         "remote:f", "{_remote:f_}", "Remote url (fetch url)",
 
         |s, _c| s.remote_fetch.clone(),
-        |s, _c, l| apply_style(&s.remote_fetch, l.map(|i| i.remote_fetch), Some(&STYLE.remote_fetch))
+        |s, _c, l| apply_optional(&s.remote_fetch, l.map(|i| i.remote_fetch), &STYLE.remote_fetch)
     }
     {
         "remote:p", "{_remote:p_}", "Remote push url",
 
         |s, _c| s.remote_push.clone(),
-        |s, _c, l| apply_style(&s.remote_push, l.map(|i| i.remote_push), Some(&STYLE.remote_push))
+        |s, _c, l| apply_optional(&s.remote_push, l.map(|i| i.remote_push), &STYLE.remote_push)
     }
     {
         "name", "{_name_}", "The simple name of the repository directory.",
@@ -171,8 +193,12 @@ define_holders! {
 
         |s, _c| s.branch.clone(),
         |s, _c, l| {
-            let style = if s.on_branch { &STYLE.branch } else { &STYLE.detached };
-            apply_style(&s.branch, l.map(|i| i.branch), Some(style))
+            let style = match s {
+                _ if s.on_branch => &STYLE.branch,
+                _ if s.is_detached => &STYLE.detached,
+                _ => &STYLE.missing,
+            };
+            apply_style(s.branch_text(), l.map(|i| i.branch), Some(style))
         }
     }
 
@@ -187,7 +213,7 @@ define_holders! {
         "hash:f", "{_hash:f_}", "Full hash of the latest commit.",
 
         |s, _c| s.commit_hash.clone(),
-        |s, _c, _l| apply_style(&s.commit_hash, None, Some(&STYLE.commit_hash))
+        |s, _c, l| apply_optional(&s.commit_hash, l.map(|i| i.commit_hash), &STYLE.commit_hash)
     }
 
     {
@@ -211,9 +237,9 @@ define_holders! {
             {
                 let commit_len = min(req_len, s.commit_hash.len());
                 let target_len = min(req_len, l.map(|i| i.commit_hash).unwrap_or(0));
-                apply_style(&s.commit_hash[..commit_len], Some(target_len), Some(&STYLE.commit_hash))
+                apply_optional(&s.commit_hash[..commit_len], Some(target_len), &STYLE.commit_hash)
             } else {
-                apply_style(&s.commit_hash, None, Some(&STYLE.commit_hash))
+                apply_optional(&s.commit_hash, l.map(|i| i.commit_hash), &STYLE.commit_hash)
             }
         }
     }
@@ -229,14 +255,14 @@ define_holders! {
         "author:e", "{_author:e_}", "Email of the latest commit's author.",
 
         |s, _c| s.author_email.clone(),
-        |s, _c, l| apply_style(&s.author_email, l.map(|i| i.author_email), Some(&STYLE.author_email))
+        |s, _c, l| apply_optional(&s.author_email, l.map(|i| i.author_email), &STYLE.author_email)
     }
 
     {
         "author:n", "{_author:n_}", "Name of the latest commit's author.",
 
         |s, _c| s.author_name.clone(),
-        |s, _c, l| apply_style(&s.author_name, l.map(|i| i.author_name), Some(&STYLE.author_name))
+        |s, _c, l| apply_optional(&s.author_name, l.map(|i| i.author_name), &STYLE.author_name)
     }
 
     {
@@ -257,7 +283,7 @@ define_holders! {
         "time:a", "{_time:a_}", "Date and time of the latest commit.",
 
         |s, _c| s.absolute_time.clone(),
-        |s, _c, l| apply_style(&s.absolute_time, l.map(|i| i.absolute_time), Some(&STYLE.absolute_time))
+        |s, _c, l| apply_optional(&s.absolute_time, l.map(|i| i.absolute_time), &STYLE.absolute_time)
     }
 
     {
@@ -278,35 +304,35 @@ define_holders! {
         "size", "{_size_}", "Size of the repository",
 
         |s, _c| s.repo_size.to_string(),
-        |s, _c, l| apply_style(&s.repo_size.to_string(), l.map(|i| i.repo_size), Some(&STYLE.repo_size))
+        |s, _c, l| apply_optional(&s.repo_size, l.map(|i| i.repo_size), &STYLE.repo_size)
     }
 
     {
         "language", "{_language_}", "Top language used by the repository",
 
         |s, _c| s.top_lang.to_string(),
-        |s, _c, l| apply_style(&s.top_lang.to_string(), l.map(|i| i.top_lang), Some(&STYLE.top_lang))
+        |s, _c, l| apply_optional(&s.top_lang, l.map(|i| i.top_lang), &STYLE.top_lang)
     }
 
     {
         "upstream", "{_upstream_}", "Upstream tracking branch of HEAD (empty if none).",
 
         |s, _c| s.upstream.clone(),
-        |s, _c, l| apply_style(&s.upstream, l.map(|i| i.upstream), Some(&STYLE.upstream))
+        |s, _c, l| apply_optional(&s.upstream, l.map(|i| i.upstream), &STYLE.upstream)
     }
 
     {
         "ahead", "{_ahead_}", "Commits ahead of upstream (empty if no upstream).",
 
         |s, _c| s.ahead.clone(),
-        |s, _c, l| apply_style(&s.ahead, l.map(|i| i.ahead), Some(&STYLE.ahead_behind))
+        |s, _c, l| apply_optional(&s.ahead, l.map(|i| i.ahead), &STYLE.ahead_behind)
     }
 
     {
         "behind", "{_behind_}", "Commits behind upstream (empty if no upstream).",
 
         |s, _c| s.behind.clone(),
-        |s, _c, l| apply_style(&s.behind, l.map(|i| i.behind), Some(&STYLE.ahead_behind))
+        |s, _c, l| apply_optional(&s.behind, l.map(|i| i.behind), &STYLE.ahead_behind)
     }
 
     {
@@ -355,20 +381,20 @@ define_holders! {
         "user:n", "{_user:n_}", "Configured git user.name.",
 
         |s, _c| s.user_name.clone(),
-        |s, _c, l| apply_style(&s.user_name, l.map(|i| i.user_name), Some(&STYLE.user))
+        |s, _c, l| apply_optional(&s.user_name, l.map(|i| i.user_name), &STYLE.user)
     }
 
     {
         "user:e", "{_user:e_}", "Configured git user.email.",
 
         |s, _c| s.user_email.clone(),
-        |s, _c, l| apply_style(&s.user_email, l.map(|i| i.user_email), Some(&STYLE.user))
+        |s, _c, l| apply_optional(&s.user_email, l.map(|i| i.user_email), &STYLE.user)
     }
 
     {
         "commit:s", "{_commit:s_}", "Summary (first line) of the latest commit.",
 
         |s, _c| s.commit_summary.clone(),
-        |s, _c, l| apply_style(&s.commit_summary, l.map(|i| i.commit_summary), Some(&STYLE.summary))
+        |s, _c, l| apply_optional(&s.commit_summary, l.map(|i| i.commit_summary), &STYLE.summary)
     }
 }

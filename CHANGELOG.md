@@ -2,7 +2,7 @@
 
 What changed in each version of `gitter`, newest first.
 
-`gitter` runs the same command in many Git projects ("repositories") at once. Items marked ⚠️ may mean you have to change how you use it.
+`gitter` runs the same command in many Git projects ("repositories") at once. Items marked **Breaking** may mean you have to change how you use it.
 
 ## [Unreleased]
 
@@ -12,22 +12,26 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 - Type just `gitter meta` to see how your projects compare with the list.
 - `gitter meta list --json` gives the list in a form that other programs can read.
+- `{_repo_}` stands for a project's folder and name together, such as `libs/api`.
 - `--color` turns the colors of `gitter`'s own text on (`always`) or off (`never`).
 
 ### Changed
 
-- ⚠️ `gitter meta dump`, which saves the projects it finds to the list, no longer forgets the ones it doesn't find. To start the list afresh, as it did before, add `--replace`.
-- ⚠️ The output is tidier: one line per project in neat columns, with a total at the end. If you have a script that reads the old text, it needs an update.
+- **Breaking:** `gitter meta dump`, which saves the projects it finds to the list, no longer forgets the ones it doesn't find. To start the list afresh, as it did before, add `--replace`.
+- **Breaking:** The output is tidier: one line per project in neat columns, with a total at the end. If you have a script that reads the old text, it needs an update.
 - `gitter meta dump` tells you everything it added, updated or removed.
 - If there is no list yet, the error message tells you how to create one.
-- ⚠️ Error messages start with `error:` and warnings with `warning:`, instead of `ERR:` and `WARN:`. They are easier to understand, and many tell you what to do next.
+- **Breaking:** Error messages start with `error:` and warnings with `warning:`, instead of `ERR:` and `WARN:`. They are easier to understand, and many tell you what to do next.
 - If no project is found, or none matches your filter, `gitter` says so. Before, it printed nothing.
 - If you mistype a placeholder in `--info-template` or `--sort`, `gitter` warns you.
-- ⚠️ When a command fails in some projects, the end of the output lists them in neat rows, with a total such as `4 ok, 2 failed`. Before, each had a long line starting with `ERR:  Command failed in`.
-- ⚠️ An empty line separates the projects when you run a command in all of them. To get only what the commands print, use `-i never -c never`, as before.
-- ⚠️ The command shown after `$` has quotes where they are needed, so you can copy it: `$ git commit -m 'two words'`.
+- **Breaking:** The line about each project is easier to read: it has a column for the name, branch, commit, age, author and `bare`. For the old layout, use `-t '{_path:r_}{_name_} {_bare_} on {_branch:n_} [{_hash:8_}] by {_author:n_} {_time:r_}'`. If a script reads the output of `gitter list`, use `--json`, which does not change with the layout.
+- **Breaking:** In that line, a missing detail is shown as `-`, also if you choose the layout with `--info-template`. A project without commits says `no commits` instead of `detached`. The commands you run still get the same values as before.
+- If you put more than one space between two details in `--info-template`, they are kept.
+- **Breaking:** When a command fails in some projects, the end of the output lists them in neat rows, with a total such as `4 ok, 2 failed`. Before, each had a long line starting with `ERR:  Command failed in`.
+- **Breaking:** An empty line separates the projects when you run a command in all of them. To get only what the commands print, use `-i never -c never`, as before.
+- **Breaking:** The command shown after `$` has quotes where they are needed, so you can copy it: `$ git commit -m 'two words'`.
 - `--dry-run` says how many projects the command would run in.
-- ⚠️ Lines about projects no longer end in spaces, and neither do ages such as `2 h`. This only matters if a script relies on them.
+- **Breaking:** Lines about projects no longer end in spaces, and neither do ages such as `2 h`. This only matters if a script relies on them.
 
 ### Fixed
 
@@ -37,6 +41,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - Results and error messages that you save to a file no longer contain color codes, and neither does the text of `gitter help` topics. Errors on the screen keep their color when you send the results elsewhere.
 - Columns line up when names contain accents or wide characters, such as `Zoë` or `日本`.
 - The output of a command that doesn't end its last line no longer runs into the next project.
+- Names, dates and commit messages can be read on a light background. Before, they were white.
 - The units of ages line up: the `mi` of `8 mi` starts below the `h` of `30 h`.
 
 ## [0.3.4] - 2026-12-27
@@ -50,10 +55,10 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ If a command fails in any project, `gitter` now reports failure as a whole and lists what went wrong at the end. It still tries every project.
-- ⚠️ If `gitter` doesn't understand your filter, it stops. Before, it ignored the filter and ran in every project.
-- ⚠️ With `gitter exec`, every option after the program's name goes to that program, not to `gitter`.
-- ⚠️ In PowerShell, a command whose path has a placeholder in it must be written like this: `& "./{_name_}/run.sh"`.
+- **Breaking:** If a command fails in any project, `gitter` now reports failure as a whole and lists what went wrong at the end. It still tries every project.
+- **Breaking:** If `gitter` doesn't understand your filter, it stops. Before, it ignored the filter and ran in every project.
+- **Breaking:** With `gitter exec`, every option after the program's name goes to that program, not to `gitter`.
+- **Breaking:** In PowerShell, a command whose path has a placeholder in it must be written like this: `& "./{_name_}/run.sh"`.
 - Projects that use some of Git's newer storage formats now show up. They were skipped before.
 
 ### Fixed
@@ -117,9 +122,9 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ `gitter meta` is written differently: for example `gitter meta add <URL>` instead of `gitter meta --add --url <URL>`. `gitter meta --info` is now `gitter meta list`.
-- ⚠️ Some other commands are simpler to type: `gitter completion zsh`, `gitter help filters` and `gitter script ./task.sh --shell zsh`.
-- ⚠️ In `gitter meta add`, `-N` now means name and `-n` means dry run.
+- **Breaking:** `gitter meta` is written differently: for example `gitter meta add <URL>` instead of `gitter meta --add --url <URL>`. `gitter meta --info` is now `gitter meta list`.
+- **Breaking:** Some other commands are simpler to type: `gitter completion zsh`, `gitter help filters` and `gitter script ./task.sh --shell zsh`.
+- **Breaking:** In `gitter meta add`, `-N` now means name and `-n` means dry run.
 - Common options can go before or after the command.
 - Project lists from older versions still work.
 
@@ -141,7 +146,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ When you filter by age, minutes are now `mi` and months are `mo`. Weeks no longer work, so use days instead.
+- **Breaking:** When you filter by age, minutes are now `mi` and months are `mo`. Weeks no longer work, so use days instead.
 
 ### Fixed
 
@@ -155,7 +160,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ In `gitter meta`, `-n` now means name and `-N` means dry run.
+- **Breaking:** In `gitter meta`, `-n` now means name and `-N` means dry run.
 - Projects closer to your current folder are listed first.
 - Ages are shorter: `2h` instead of `2 hours ago`.
 
@@ -167,10 +172,10 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ Some commands are written with dashes: for example `gitter completion --zsh` and `gitter meta --save`.
-- ⚠️ Options must come after the command, such as `gitter list --max-depth 3`.
-- ⚠️ Results are lined up in columns by default. Use `--align never` to turn that off.
-- ⚠️ The short names `c` and `comp` (for `completion`) and `m` (for `meta`) are gone.
+- **Breaking:** Some commands are written with dashes: for example `gitter completion --zsh` and `gitter meta --save`.
+- **Breaking:** Options must come after the command, such as `gitter list --max-depth 3`.
+- **Breaking:** Results are lined up in columns by default. Use `--align never` to turn that off.
+- **Breaking:** The short names `c` and `comp` (for `completion`) and `m` (for `meta`) are gone.
 - Typing just `gitter` shows the help.
 
 ## [0.2.1] - 2026-06-23
@@ -184,12 +189,12 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ `gitter script` needs `--path` to know which script to run.
+- **Breaking:** `gitter script` needs `--path` to know which script to run.
 - Error messages are kept apart from normal results, so they don't get mixed up when you save the results.
 
 ### Removed
 
-- ⚠️ The `{_contrib:…_}` placeholders for contributor details, because they were slow.
+- **Breaking:** The `{_contrib:…_}` placeholders for contributor details, because they were slow.
 
 ### Fixed
 
@@ -204,7 +209,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ `--status-template`, which sets what is shown for each project, is now `--info-template`. Its short form is `-t` instead of `-s`.
+- **Breaking:** `--status-template`, which sets what is shown for each project, is now `--info-template`. Its short form is `-t` instead of `-s`.
 - The program is a smaller download.
 
 ## [0.1.3] - 2026-06-18
@@ -215,7 +220,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ The placeholders for a commit's ID are now `{_hash:f_}` and `{_hash:8_}`, instead of `{_commit:f_}` and `{_commit:8_}`.
+- **Breaking:** The placeholders for a commit's ID are now `{_hash:f_}` and `{_hash:8_}`, instead of `{_commit:f_}` and `{_commit:8_}`.
 
 ## [0.1.2] - 2026-06-16
 
@@ -227,8 +232,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
-- ⚠️ `--template` is now `--status-template`. Its short form is `-s` instead of `-T`.
-- ⚠️ The placeholder for the date of the last commit is now `{_time:a_}` instead of `{_time:d_}`.
+- **Breaking:** `--template` is now `--status-template`. Its short form is `-s` instead of `-T`.
+- **Breaking:** The placeholder for the date of the last commit is now `{_time:a_}` instead of `{_time:d_}`.
 
 ## [0.1.1] - 2026-06-16
 

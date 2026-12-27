@@ -20,7 +20,7 @@ These options can be used with repository commands and may appear before or afte
 | `-C`, `--pwd <DIRECTORY>` | Search this workspace directory instead of the current directory. |
 | `-d`, `--max-depth <N>` | Maximum directory depth to scan. Defaults to `2`. |
 | `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
-| `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. |
+| `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}`. |
 | `-s`, `--sort <TEMPLATE>` | Sort by evaluated template. Defaults to nesting, relative path, then name. |
 | `-r`, `--reverse` | Reverse the selected sort order. |
 | `-a`, `--align <WHEN>` | Align output columns: `always` or `never`. Defaults to `always`. |
@@ -257,11 +257,14 @@ gitter list -f 'remote:+github.com+'
 
 Placeholders use the `{_tag_}` form and can appear in info templates, sort templates, command arguments, Bash snippets, and—when `--placeholder` is enabled—script contents. See `gitter help placeholders` for the same list on the command line. An unknown placeholder is left as it is, with a warning if it is in an info or sort template. The repository's own absolute path is `{_path:a_}{_name_}`.
 
+In an info line, a value that the repository does not have is shown as `-`, and the branch of a repository without commits as `no commits`. Markers such as `{_dirty_}` or `{_state_}` are left out when they do not apply, together with the spaces around them. Commands, scripts and sort templates get an empty value instead, and `detached` as the branch if there is none.
+
 | Placeholder | Value |
 | --- | --- |
 | `{_remote:n_}` | Remote name |
 | `{_remote:f_}` | Fetch URL |
 | `{_remote:p_}` | Push URL |
+| `{_repo_}` | Path and name of the repository, relative to the workspace |
 | `{_name_}` | Repository directory name |
 | `{_path:r_}` | Directory that contains the repository, relative to the workspace, ending in `/` (empty at the top) |
 | `{_path:a_}` | Absolute path of the directory that contains the repository, ending in `/` |

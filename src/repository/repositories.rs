@@ -61,7 +61,28 @@ pub struct Properties {
     pub stash_count: usize,
 }
 
+/// Stands for a value that a repository does not have, in info lines.
+const MISSING: &str = "-";
+
+pub fn or_missing(value: &str) -> &str {
+    if value.is_empty() { MISSING } else { value }
+}
+
 impl Properties {
+    /// Path and name, relative to the working directory.
+    pub fn repo(&self) -> String {
+        format!("{}{}", self.relative_path, self.name)
+    }
+
+    /// The branch as info lines show it.
+    pub fn branch_text(&self) -> &str {
+        if self.on_branch || self.is_detached {
+            &self.branch
+        } else {
+            "no commits"
+        }
+    }
+
     #[inline]
     pub fn dirty_marker(&self) -> &'static str {
         if self.is_dirty { DIRTY } else { "" }
@@ -181,6 +202,7 @@ impl AgeWidths {
 
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PropertyLengths {
+    pub repo: usize,
     pub absolute_path: usize,
     pub relative_path: usize,
     pub nesting: usize,
@@ -310,35 +332,44 @@ impl Repositories {
         };
 
         self.props.iter().for_each(|s| {
+            self.lens.repo = max(self.lens.repo, display_width(&s.repo()));
             self.lens.absolute_path = max(self.lens.absolute_path, display_width(&s.absolute_path));
             self.lens.relative_path = max(self.lens.relative_path, display_width(&s.relative_path));
             self.lens.nesting = max(self.lens.nesting, digit_len(s.nesting));
-            self.lens.repo_size = max(self.lens.repo_size, display_width(&s.repo_size));
-            self.lens.remote_name = max(self.lens.remote_name, display_width(&s.remote_name));
-            self.lens.remote_fetch = max(self.lens.remote_fetch, display_width(&s.remote_fetch));
-            self.lens.remote_push = max(self.lens.remote_push, display_width(&s.remote_push));
+            self.lens.repo_size = max(self.lens.repo_size, display_width(or_missing(&s.repo_size)));
+            self.lens.remote_name =
+                max(self.lens.remote_name, display_width(or_missing(&s.remote_name)));
+            self.lens.remote_fetch =
+                max(self.lens.remote_fetch, display_width(or_missing(&s.remote_fetch)));
+            self.lens.remote_push =
+                max(self.lens.remote_push, display_width(or_missing(&s.remote_push)));
             self.lens.name = max(self.lens.name, display_width(&s.name));
-            self.lens.branch = max(self.lens.branch, display_width(&s.branch));
+            self.lens.branch = max(self.lens.branch, display_width(s.branch_text()));
             self.lens.branch_count = max(self.lens.branch_count, digit_len(s.branch_count));
-            self.lens.commit_hash = max(self.lens.commit_hash, display_width(&s.commit_hash));
+            self.lens.commit_hash =
+                max(self.lens.commit_hash, display_width(or_missing(&s.commit_hash)));
             self.lens.commit_count = max(self.lens.commit_count, digit_len(s.commit_count));
-            self.lens.author_name = max(self.lens.author_name, display_width(&s.author_name));
-            self.lens.author_email = max(self.lens.author_email, display_width(&s.author_email));
-            self.lens.relative_time.fit(&s.relative_time);
-            self.lens.relative_time_combined.fit(&s.relative_time_combined);
-            self.lens.absolute_time = max(self.lens.absolute_time, display_width(&s.absolute_time));
+            self.lens.author_name =
+                max(self.lens.author_name, display_width(or_missing(&s.author_name)));
+            self.lens.author_email =
+                max(self.lens.author_email, display_width(or_missing(&s.author_email)));
+            self.lens.relative_time.fit(or_missing(&s.relative_time));
+            self.lens.relative_time_combined.fit(or_missing(&s.relative_time_combined));
+            self.lens.absolute_time =
+                max(self.lens.absolute_time, display_width(or_missing(&s.absolute_time)));
             self.lens.dirty = max(self.lens.dirty, display_width(s.dirty_marker()));
             self.lens.bare = max(self.lens.bare, display_width(s.bare_marker()));
-            self.lens.top_lang = max(self.lens.top_lang, display_width(&s.top_lang));
-            self.lens.upstream = max(self.lens.upstream, display_width(&s.upstream));
-            self.lens.ahead = max(self.lens.ahead, display_width(&s.ahead));
-            self.lens.behind = max(self.lens.behind, display_width(&s.behind));
+            self.lens.top_lang = max(self.lens.top_lang, display_width(or_missing(&s.top_lang)));
+            self.lens.upstream = max(self.lens.upstream, display_width(or_missing(&s.upstream)));
+            self.lens.ahead = max(self.lens.ahead, display_width(or_missing(&s.ahead)));
+            self.lens.behind = max(self.lens.behind, display_width(or_missing(&s.behind)));
             self.lens.repo_state = max(self.lens.repo_state, display_width(&s.repo_state));
             self.lens.shallow = max(self.lens.shallow, display_width(s.shallow_marker()));
-            self.lens.user_name = max(self.lens.user_name, display_width(&s.user_name));
-            self.lens.user_email = max(self.lens.user_email, display_width(&s.user_email));
+            self.lens.user_name = max(self.lens.user_name, display_width(or_missing(&s.user_name)));
+            self.lens.user_email =
+                max(self.lens.user_email, display_width(or_missing(&s.user_email)));
             self.lens.commit_summary =
-                max(self.lens.commit_summary, display_width(&s.commit_summary));
+                max(self.lens.commit_summary, display_width(or_missing(&s.commit_summary)));
             self.lens.remote_count = max(self.lens.remote_count, digit_len(s.remote_count));
             self.lens.tag_count = max(self.lens.tag_count, digit_len(s.tag_count));
             self.lens.worktree_count = max(self.lens.worktree_count, digit_len(s.worktree_count));

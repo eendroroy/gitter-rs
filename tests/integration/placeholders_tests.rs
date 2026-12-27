@@ -8,11 +8,12 @@ fn script_prints_all_repository_placeholders() {
             "./scripts/print_placeholders.sh",
         }
         stdout: {
-            r"^\.local/repo_bare_06 bare on detached\s+\[[0-9a-f]{8}\] by indrajit \d+ (s|mi|h|d|mo|y)\s*$",
+            r"^\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
             r"^\$ bash .*/scripts/print_placeholders.sh # with placeholders filled in",
             r"\{ _remote:n_ \}   -- origin",
             r"\{ _remote:f_ \}   -- .*/\.local/repo_06",
             r"\{ _remote:p_ \}   -- .*/\.local/repo_06",
+            r"\{ _repo_ \}       -- .local/repo_bare_06",
             r"\{ _name_ \}       -- repo_bare_06",
             r"\{ _path:r_ \}     -- .local/",
             r"\{ _path:a_ \}     -- .*/\.local/",
@@ -69,7 +70,7 @@ fn list_renders_all_repository_placeholders() {
                 r"____1____[0-9a-f]{40}____[0-9a-f]{8}____[0-9a-f]{40}____1____",
                 r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}____",
                 r"indrajit____7 d____\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
-                r"________bare____\d+K________$"
+                r"________bare____\d+K____-____$"
             ),
         }
         stderr: { }

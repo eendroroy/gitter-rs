@@ -99,7 +99,7 @@ impl Columns {
             Some(_) => STYLE.branch.apply(branch),
             None => branch.dimmed().to_string(),
         };
-        let mut line = pad(styled_path(&meta.path), &meta.path, self.path);
+        let mut line = pad(STYLE.repo(&meta.path), &meta.path, self.path);
         line.push_str("  ");
         if note.is_empty() {
             line.push_str(&styled);
@@ -114,12 +114,6 @@ impl Columns {
 
 fn branch_text(meta: &Metadata) -> &str {
     meta.branch.as_deref().unwrap_or("-")
-}
-
-fn styled_path(path: &str) -> String {
-    let (parent, name) = path.split_at(path.rfind('/').map_or(0, |i| i + 1));
-    let parent = if parent.is_empty() { String::new() } else { STYLE.path.apply(parent) };
-    parent + &STYLE.name.apply(name)
 }
 
 /// Pads `styled` by the width of its plain text, which escape codes do not count towards.
@@ -168,7 +162,7 @@ impl Report {
 
     /// A repository that the metafile knows nothing about.
     pub fn path(&mut self, mark: Mark, path: &str, note: &str) {
-        let styled = styled_path(path);
+        let styled = STYLE.repo(path);
         if note.is_empty() {
             self.row(mark, &styled);
         } else {

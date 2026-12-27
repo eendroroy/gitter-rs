@@ -60,7 +60,7 @@ where
             Ok(status) => status.to_string().replacen(": ", " ", 1),
             Err(e) => format!("not started: {}", reason(&e)),
         };
-        failures.push((format!("{}{}", props.relative_path, props.name), problem));
+        failures.push((props.repo(), problem));
     }
 
     let count = repos.props.len();
