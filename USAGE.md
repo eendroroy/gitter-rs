@@ -176,19 +176,19 @@ libs/api
   author    Ada Lovelace <ada@example.com>
   date      2026-12-24 09:30:12  4 d ago
   remote    origin  git@example.com:libs/api.git
-  counts    182 commits, 5 branches, 12 tags, 1 stash, 0 linked worktrees
-  language  Rust
+  counts    182 commits, 4 contributors, 5 branches, 12 tags, 1 stash, 0 linked worktrees
+  code      5120 lines  Rust 4800, TOML 200, Shell 120
   size      4.2M
   user      Ada Lovelace <ada@example.com>
 ```
 
-`commit`, `author` and `date` describe the latest commit, and `user` is the name and email that Git would use for a new one. Every remote has a line, with its push URL if that is another one. `status` also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone. A value that the repository does not have is shown as `-`. `--sort` and `--filter` work as usual, while `--info-template` and `--align` make no difference.
+`commit`, `author` and `date` describe the latest commit, and `user` is the name and email that Git would use for a new one. Every remote has a line, with its push URL if that is another one. Contributors are the authors of the commits in the current branch, told apart by email; a `.mailmap` file joins the addresses of one person. `code` counts the lines of code per language in the working tree, without empty lines, comments and ignored files. `status` also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone. A value that the repository does not have is shown as `-`. `--sort` and `--filter` work as usual, while `--info-template` and `--align` make no difference.
 
 ```sh
 gitter list --json
 ```
 
-`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. `commit.time` is in the local time zone, and `commit.timestamp` has the same time in seconds since 1970. `size` is a text for people, and `size_bytes` the same as a number. `--json` and `--long` compute size, language and commit counts too, so they can be slower than a plain list.
+`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. `commit.time` is in the local time zone, and `commit.timestamp` has the same time in seconds since 1970. `size` is a text for people, and `size_bytes` the same as a number. `languages` lists every language with its lines of code, and `language` is the first of them. `--json` and `--long` also read all files and the whole history to count lines, commits and contributors, so they can be slower than a plain list.
 
 ### Run Git commands
 

@@ -58,6 +58,7 @@ pub fn print_details(p: &Properties, style: &Palette) {
 
     let counts = [
         (p.commit_count, "commit", "commits"),
+        (p.contributor_count, "contributor", "contributors"),
         (p.branch_count, "branch", "branches"),
         (p.tag_count, "tag", "tags"),
         (p.stash_count, "stash", "stashes"),
@@ -65,7 +66,14 @@ pub fn print_details(p: &Properties, style: &Palette) {
     ];
     let counts = counts.map(|(n, one, many)| format!("{n} {}", if n == 1 { one } else { many }));
     field("counts", &counts.join(", "));
-    field("language", or_missing(&p.top_lang));
+    if p.languages.is_empty() {
+        field("code", &optional(""));
+    } else {
+        let languages = p.languages.iter().map(|(name, lines)| format!("{name} {lines}"));
+        let languages = languages.collect::<Vec<_>>().join(", ");
+        let word = if p.lines_of_code() == 1 { "line" } else { "lines" };
+        field("code", &format!("{} {word}  {languages}", p.lines_of_code()));
+    }
     field("size", or_missing(&p.repo_size));
     field("user", &person(&p.user_name, &p.user_email, style));
 }

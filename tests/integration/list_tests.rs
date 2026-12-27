@@ -301,8 +301,8 @@ libs/api
   date      2020-02-03 04:05:06  AGE ago
   remote    origin  ../../origin.git
             up      https://example.com/up.git  (push: https://example.com/push.git)
-  counts    2 commits, 2 branches, 2 tags, 1 stash, 0 linked worktrees
-  language  -
+  counts    2 commits, 1 contributor, 2 branches, 2 tags, 1 stash, 0 linked worktrees
+  code      -
   size      SIZE
   user      Grace <grace@example.com>
 ",
@@ -349,8 +349,8 @@ c-empty
   author    -
   date      -
   remote    -
-  counts    0 commits, 0 branches, 0 tags, 0 stashes, 0 linked worktrees
-  language  -
+  counts    0 commits, 0 contributors, 0 branches, 0 tags, 0 stashes, 0 linked worktrees
+  code      -
   size      SIZE
   user      Grace
 ",
@@ -412,6 +412,79 @@ c-empty
             err.starts_with("error: the argument '--long' cannot be used with '--json'"),
             "{err}"
         );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn lines_of_code_and_contributors() {
+        let root = workspace("code");
+        let repo = repository(&root, "repo");
+        fs::write(repo.join("main.rs"), "// comment\n\nfn main() {\n    run();\n}\n").unwrap();
+        fs::write(repo.join("lib.rs"), "fn run() {}\n").unwrap();
+        fs::write(repo.join("a.toml"), "[a]\nb = 1\n").unwrap();
+        fs::write(repo.join(".gitignore"), "ignored.rs\n").unwrap();
+        fs::write(repo.join("ignored.rs"), "fn ignored() {}\n").unwrap();
+        git(&repo, &["add", "."]);
+        for author in [
+            "Ada <ada@example.com>",
+            "Ada L. <ADA@example.com>",
+            "Grace <grace@example.com>",
+            "Grace <grace@old.example.com>",
+            // Without an email, by name.
+            "Alan <>",
+            "Edsger <>",
+        ] {
+            git(&repo, &["commit", "-q", "--allow-empty", "-m", "x", "--author", author]);
+        }
+        // Only the current branch counts.
+        git(&repo, &["checkout", "-q", "-b", "other"]);
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "x", "--author", "Bob <bob@x>"]);
+        git(&repo, &["checkout", "-q", "main"]);
+        // Its neighbour has code, but a bare repository has no files.
+        git(&root, &["init", "-q", "--bare", "bare.git"]);
+
+        let details = |name: &str| {
+            let out = long(&root, &["ls", "-l", "-f", &format!("name:{name}")]);
+            let line = |label: &str| {
+                let line = out.lines().find_map(|l| l.strip_prefix(&format!("  {label:<8}  ")));
+                line.unwrap_or_else(|| panic!("no {label} in {out}")).to_string()
+            };
+            (line("code"), line("counts"))
+        };
+        let (code, counts) = details("repo");
+        assert_eq!(code, "6 lines  Rust 4, TOML 2");
+        assert!(counts.starts_with("7 commits, 5 contributors, 2 branches,"), "{counts}");
+        assert_eq!(details("bare.git").0, "-");
+
+        // The addresses of one person can be joined.
+        let mailmap = "Grace <grace@example.com> <grace@old.example.com>\n";
+        fs::write(repo.join(".mailmap"), mailmap).unwrap();
+        assert!(details("repo").1.starts_with("7 commits, 4 contributors,"));
+
+        let (_, out, _) = gitter(&root, &["ls", "--json", "-s", "name"]);
+        let list: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let (bare, repo) = (&list[0], &list[1]);
+        assert_eq!(repo["contributor_count"], 4);
+        assert_eq!(repo["lines_of_code"], 6);
+        assert_eq!(repo["language"], "Rust");
+        let languages = serde_json::json!([
+            {"name": "Rust", "lines_of_code": 4},
+            {"name": "TOML", "lines_of_code": 2},
+        ]);
+        assert_eq!(repo["languages"], languages);
+        assert_eq!(bare["language"], serde_json::Value::Null);
+        assert_eq!(bare["languages"], serde_json::json!([]));
+        assert_eq!((&bare["lines_of_code"], &bare["contributor_count"]), (&0.into(), &0.into()));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_single_line_of_code() {
+        let root = workspace("one-line");
+        let repo = repository(&root, "repo");
+        fs::write(repo.join("main.rs"), "fn main() {}\n").unwrap();
+        let out = long(&root, &["ls", "-l"]);
+        assert!(out.contains("\n  code      1 line  Rust 1\n"), "{out}");
         fs::remove_dir_all(root).unwrap();
     }
 }

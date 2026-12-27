@@ -17,7 +17,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 - `{_repo_}` stands for a project's folder and name together, such as `libs/api`.
 - `--jobs` runs a command in several projects at once, which saves time with slow ones: `gitter -j8 fetch`. The results still come in the same order, and are not mixed up.
 - `gitter script` can pass arguments to the script. Put them after `--`: `gitter script task.sh -- first second`. This also means that `--` can no longer stand before the name of the script.
-- `gitter list --long` shows all details of each project, such as its remotes, size and unpushed commits, on several lines. `-l` is short for it.
+- `gitter list --long` shows all details of each project, such as its remotes, unpushed commits, contributors and lines of code, on several lines. `-l` is short for it.
+- `gitter list --json` gives the number of contributors, and the lines of code in each language.
 - `--plain` prints only what the commands print, for example to pass it on to another program. It is short for `-i never -c never`.
 - `--fail-fast` stops after the first project where a command fails, and says how many were skipped.
 - `--sort` takes short names such as `time`, `size` or `commits`: `gitter ls --sort time --reverse` shows the latest work first.
@@ -56,6 +57,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 - Names, dates and commit messages can be read on a light background. Before, they were white.
 - `gitter meta sync --filter` downloads only the projects that match the filter. Before, it downloaded all of them. `gitter meta` and `gitter meta list` follow the filter too.
 - You can leave out the space after a short option, as in `gitter -d1 pull`. Before, `gitter` passed `-d1` on to Git, which failed.
+- Sizes are rounded, for example to `6.7M`. Before, `gitter` could show `6.71484375M`.
+- A bare project no longer shows a language. Before, `gitter` took the language of the projects next to it.
 - If the value of an option is also the name of a command, as in `gitter -C script list`, the error message now tells you to write `--pwd=script`. Before, it only said that the value was missing, or complained about something else.
 - `gitter help completions` shows a line for Elvish that works. The one before failed with an error.
 - The units of ages line up: the `mi` of `8 mi` starts below the `h` of `30 h`.

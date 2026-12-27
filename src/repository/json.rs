@@ -30,6 +30,7 @@ pub fn to_json(p: &Properties) -> Value {
             "timestamp": p.timestamp,
         },
         "commit_count": p.commit_count,
+        "contributor_count": p.contributor_count,
         "remote": {
             "name": text(&p.remote_name),
             "fetch_url": text(&p.remote_fetch),
@@ -49,5 +50,10 @@ pub fn to_json(p: &Properties) -> Value {
         "size": text(&p.repo_size),
         "size_bytes": p.size_bytes,
         "language": text(&p.top_lang),
+        "languages": p.languages.iter().map(|(name, lines)| json!({
+            "name": name,
+            "lines_of_code": lines,
+        })).collect::<Vec<_>>(),
+        "lines_of_code": p.lines_of_code(),
     })
 }

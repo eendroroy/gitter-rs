@@ -17,8 +17,9 @@ impl Needed {
     pub const COUNTS: Needed = Needed(1 << 10);
     pub const USER: Needed = Needed(1 << 11);
     pub const SUMMARY: Needed = Needed(1 << 12);
+    pub const CONTRIBUTORS: Needed = Needed(1 << 13);
 
-    pub const ALL: Needed = Needed((1 << 13) - 1);
+    pub const ALL: Needed = Needed((1 << 14) - 1);
 
     pub fn has(self, other: Needed) -> bool {
         self.0 & other.0 != 0

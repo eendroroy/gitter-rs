@@ -2,10 +2,11 @@ use crate::print_error;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
     BARE, DIRTY, Remote, SHALLOW, age_unit, get_absolute_path, get_absolute_time, get_bare,
-    get_branch_count, get_branch_name, get_commit_count, get_commit_summary, get_current_branch,
-    get_current_commit_info, get_dirty, get_relative_path, get_relative_time, get_remote_count,
-    get_remotes, get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count,
-    get_tag_count, get_top_language, get_tracking, get_user, get_worktree_count, humanize_size,
+    get_branch_count, get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
+    get_current_branch, get_current_commit_info, get_dirty, get_languages, get_relative_path,
+    get_relative_time, get_remote_count, get_remotes, get_repo_name, get_repo_size, get_repo_state,
+    get_shallow, get_stash_count, get_tag_count, get_tracking, get_user, get_worktree_count,
+    humanize_size,
 };
 use crate::repository::needed::Needed;
 use crate::repository::sort::sort_key;
@@ -39,6 +40,7 @@ pub struct Properties {
     pub branch_count: usize,
     pub commit_hash: String,
     pub commit_count: usize,
+    pub contributor_count: usize,
     pub author_name: String,
     pub author_email: String,
     pub relative_time: String,
@@ -48,6 +50,7 @@ pub struct Properties {
     pub is_dirty: bool,
     pub is_bare: bool,
     pub top_lang: String,
+    pub languages: Vec<(String, usize)>, // with their lines of code, most first
     pub upstream: String,
     pub ahead: String,
     pub behind: String,
@@ -73,6 +76,10 @@ impl Properties {
     /// Path and name, relative to the working directory.
     pub fn repo(&self) -> String {
         format!("{}{}", self.relative_path, self.name)
+    }
+
+    pub fn lines_of_code(&self) -> usize {
+        self.languages.iter().map(|(_, lines)| lines).sum()
     }
 
     /// The branch as info lines show it.
@@ -145,6 +152,9 @@ impl Properties {
         if needed.has(Needed::COMMIT_COUNT) {
             self.commit_count = get_commit_count(repository);
         }
+        if needed.has(Needed::CONTRIBUTORS) {
+            self.contributor_count = get_contributor_count(repository);
+        }
         if needed.has(Needed::DIRTY) {
             self.is_dirty = get_dirty(repository);
         }
@@ -153,7 +163,9 @@ impl Properties {
             self.repo_size = humanize_size(self.size_bytes);
         }
         if needed.has(Needed::LANGUAGE) {
-            self.top_lang = get_top_language(repository);
+            self.languages = get_languages(repository);
+            self.top_lang =
+                self.languages.first().map(|(name, _)| name.clone()).unwrap_or_default();
         }
         if needed.has(Needed::TRACKING) {
             (self.upstream, self.ahead, self.behind) = get_tracking(repository);

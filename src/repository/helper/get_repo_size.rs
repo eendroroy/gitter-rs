@@ -66,20 +66,48 @@ fn walk_dir_disk_size(path: &Path) -> usize {
     total_size
 }
 
+/// In the largest unit that fits, with at most one decimal: `512`, `120K`, `6.7M`.
 pub fn humanize_size(bytes: usize) -> String {
-    if bytes == 0 {
-        return "0".to_string();
+    let mut value = bytes as f64;
+    let mut unit = "";
+    for next in ["K", "M", "G", "T"] {
+        // What would be rounded to 1024 is one of the next unit.
+        if (value * 10.0).round() < 10240.0 {
+            break;
+        }
+        value /= 1024.0;
+        unit = next;
     }
-    let suffix = ["", "K", "M", "G", "T"];
-    let i = ((bytes as f64).ln() / (1024.0_f64.ln())).floor() as usize;
-    let index = i.min(suffix.len() - 1);
-    let value = bytes as f64 / 1024.0_f64.powi(index as i32);
+    format!("{}{unit}", (value * 10.0).round() / 10.0)
+}
 
-    if index == 0 {
-        format!("{}{}", bytes, suffix[index])
-    } else {
-        let formatted_val = format!("{}", value);
+#[cfg(test)]
+mod tests {
+    use super::humanize_size;
 
-        format!("{}{}", formatted_val, suffix[index])
+    #[test]
+    fn sizes_have_at_most_one_decimal() {
+        const K: usize = 1024;
+        for (bytes, expected) in [
+            (0, "0"),
+            (1, "1"),
+            (1023, "1023"),
+            (K, "1K"),
+            (K + 512, "1.5K"),
+            (120 * K, "120K"),
+            // No decimal where it would be a zero.
+            (2 * K + 20, "2K"),
+            (7_041_024, "6.7M"),
+            // Not `1024K` or `1024M`.
+            (K * K - 1, "1M"),
+            (1023 * K + 900, "1023.9K"),
+            (K * K, "1M"),
+            (K * K * K - 1, "1G"),
+            (K * K * K, "1G"),
+            (K * K * K * K, "1T"),
+            (5000 * K * K * K * K, "5000T"),
+        ] {
+            assert_eq!(humanize_size(bytes), expected, "{bytes}");
+        }
     }
 }
