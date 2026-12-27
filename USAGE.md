@@ -9,7 +9,40 @@ gitter [OPTIONS] <GIT_ARGS>...
 
 Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the [changelog](CHANGELOG.md) for what changed in each release.
 
-Contents: [Common options](#common-options) · [Commands](#commands) · [Filter expressions](#filter-expressions) · [Placeholders](#placeholders) · [Ignore repositories](#ignore-repositories)
+Contents:
+
+- [Quick start](#quick-start)
+- [Common options](#common-options): [sorting and templates](#sorting-and-templates), [exit status](#exit-status)
+- [Commands](#commands): [list](#list-repositories), [git](#run-git-commands), [exec](#run-an-arbitrary-program), [bash](#evaluate-a-bash-snippet), [script](#run-a-script-file), [meta](#manage-the-workspace-metafile), [completion](#generate-shell-completions), [help](#show-help-topics)
+- [Filter expressions](#filter-expressions)
+- [Placeholders](#placeholders)
+- [Ignore repositories](#ignore-repositories)
+
+## Quick start
+
+```sh
+cd ~/work                       # a directory with repositories in it
+gitter ls                       # which repositories are there?
+gitter ls -f 'dirty: || ahead:' # which have uncommitted or unpushed work?
+gitter --dry-run pull           # what would run?
+gitter pull                     # run `git pull` in each of them
+```
+
+`gitter ls` prints a line for each repository, with its path, branch, latest commit, the age of that commit and its author:
+
+```text
+scratch   main  8c5c2e75  2 h  Ada Lovelace
+apps/web  main  1d86c6ac  3 d  Ada Lovelace
+libs/api  dev   f2e91f8e  4 d  Ada Lovelace
+```
+
+Commands print that line, the command, and then what the command prints:
+
+```text
+libs/api  dev  f2e91f8e  4 d  Ada Lovelace
+$ git status -s
+?? notes.txt
+```
 
 ## Common options
 
@@ -18,21 +51,42 @@ These options can be used with repository commands and may appear before or afte
 | Option | Explanation |
 | --- | --- |
 | `-C`, `--pwd <DIRECTORY>` | Search this workspace directory instead of the current directory. |
-| `-d`, `--max-depth <N>` | Maximum directory depth to scan. Defaults to `2`. |
+| `-d`, `--max-depth <N>` | How deep to look for repositories: `1` finds those directly in the workspace, `2` also those one directory further down, and so on. Defaults to `2`. Repositories inside other repositories are found too. |
 | `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
 | `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}`. |
-| `-s`, `--sort <TEMPLATE>` | Sort by evaluated template. Defaults to nesting, relative path, then name. |
+| `-s`, `--sort <TEMPLATE>` | Sort by a template. Defaults to `{_nesting_}{_path:r_}{_name_}`: the least nested first, then by path and name. |
 | `-r`, `--reverse` | Reverse the selected sort order. |
 | `-a`, `--align <WHEN>` | Align output columns: `always` or `never`. Defaults to `always`. |
-| `-c`, `--show-command <WHEN>` | Show or hide the executed command: `always` or `never`. |
-| `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. |
+| `-c`, `--show-command <WHEN>` | Show or hide the executed command: `always` or `never`. Defaults to `always`. |
+| `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. Defaults to `always`. |
 | `-q`, `--quiet` | Hide the child command's standard output. |
 | `--color <WHEN>` | Color `gitter`'s own output: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
 | `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. |
 
 Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it. For `meta`, it goes after the subcommand (`gitter meta sync --dry-run`).
 
+### Sorting and templates
+
+`--sort` compares text, not numbers or dates, so `10` comes before `9`.
+
+In `--info-template`, spaces separate the columns. For a space that belongs to a column, write `\s`:
+
+```sh
+gitter ls -t '{_name_}\son\s{_branch:n_}  {_dirty_}'
+```
+
+```text
+scratch on main
+api     on dev   dirty
+```
+
 ### Exit status
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Everything worked, or there was nothing to do |
+| `1` | A command failed in a repository, `meta` found a problem, or `gitter` could not do its work, for example because of an invalid filter |
+| `2` | The options or arguments are wrong |
 
 `git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error with a total, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures, only how many repositories there are.
 
@@ -131,7 +185,7 @@ gitter script ./show-repo.sh --placeholder
 gitter script ./show-repo.sh --shell fish --placeholder --quiet
 ```
 
-Use `-P` or `--placeholder` to evaluate placeholders in the script contents before running the script. Without it, the script file is run as-is.
+Use `-P` or `--placeholder` to evaluate placeholders in the script contents before running the script. Without it, the script file is run as-is. The script runs in the directory of each repository, and gets no arguments.
 
 ### Manage the workspace metafile
 
@@ -148,11 +202,36 @@ gitter meta sync [--no-checkout] [-j|--jobs N] [--dry-run]
 gitter meta list [--json]
 ```
 
+A typical use is to record a workspace once, and to set it up again on another computer:
+
+```sh
+gitter meta dump   # record the repositories that are here
+gitter meta sync   # elsewhere, with a copy of the metafile: clone them
+gitter meta        # compare the metafile with what is there
+```
+
+The metafile is plain text, so you can also edit it:
+
+```toml
+version = 1
+
+[[repos]]
+path = "libs/api"
+url = "https://example.com/team/api.git"
+branch = "main"
+
+[[repos]]
+path = "tools/cli"
+url = "https://example.com/team/cli.git"
+```
+
+`path` is relative to the workspace and must stay inside it. `branch` is optional.
+
 - `init` creates an empty metafile. `--force` overwrites an existing file; `--dry-run` prints the target without writing.
 - `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided.
 - `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. Alias: `rm`.
-- `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read.
-- `sync` clones recorded repositories. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`); `--no-checkout` skips checking out recorded branches. It never clones through a symbolic link or into a git directory.
+- `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read. Repositories without a remote are skipped, as there is nothing to clone them from.
+- `sync` clones the recorded repositories that are missing. It does not update the others; use `gitter pull` for that. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`); `--no-checkout` skips checking out recorded branches. It never clones through a symbolic link or into a git directory.
 - `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. A `wrong-branch` row says what is checked out instead: `on <branch>`, `HEAD is detached`, or `no commits yet`. `--json` prints the same results as an array, with the remote or branch it found in `actual` if that is a wrong one. If there is none, `actual` is `null` and `reason` says why: `no-remote`, `detached` or `no-commits`. Every entry has the keys `path`, `url`, `branch`, `status`, `actual` and `reason`; `url` and `branch` are `null` for an untracked repository. Totals always come in the same order.
 - `list` prints recorded repositories. `--json` prints them as an array. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
@@ -164,7 +243,7 @@ ok            apps/web   main
 wrong-branch  libs/api   main  on dev
 missing       tools/cli  -
 untracked     scratch
-1 ok, 1 wrong-branch, 1 missing, 1 untracked
+1 ok, 1 missing, 1 wrong-branch, 1 untracked
 ```
 
 Rows go to standard output and the totals to standard error, so the rows can be piped. A dry run says `clone` where a real one says `cloned`. `--align never` turns off the padding. `status` and `sync` exit with status 1 if there is a problem: a `missing`, `wrong-remote` or `wrong-branch` repository for `status`, a `wrong-remote` or `failed` one for `sync`. `dirty` and `untracked` are not problems.
@@ -193,7 +272,15 @@ Generates completion definitions for `bash`, `elvish`, `fish`, `powershell`, or 
 ```sh
 gitter completion zsh > ~/.zfunc/_gitter
 gitter completion bash > ~/.local/share/bash-completion/completions/gitter
+gitter completion fish > ~/.config/fish/completions/gitter.fish
 ```
+
+For Zsh, `~/.zfunc` must be in `fpath` before `compinit` runs in `~/.zshrc`. For the other shells, load the completions in the startup file:
+
+| Shell | Line for the startup file |
+| --- | --- |
+| Elvish | `eval (gitter completion elvish \| slurp)` |
+| PowerShell | `gitter completion powershell \| Out-String \| Invoke-Expression` |
 
 ### Show help topics
 
@@ -235,7 +322,7 @@ gitter list -f 'author:"Ada Lovelace"'
 gitter list -f 'author:+"van R"+'
 ```
 
-`dirty:` and `bare:` test whether a repository has uncommitted changes or is bare; the text after the colon is ignored. `active:` compares the age of the last commit. Valid duration units are `y`, `mo`, `d`, `h`, `mi`, and `s`; multiple units can be combined:
+`dirty:` and `bare:` test whether a repository has uncommitted changes or is bare; the text after the colon is ignored. `active:` compares the age of the last commit. Valid duration units are `y` (years), `mo` (months), `d` (days), `h` (hours), `mi` (minutes), and `s` (seconds); multiple units can be combined:
 
 ```sh
 gitter list -f 'active:<7d'
@@ -276,18 +363,18 @@ In an info line, a value that the repository does not have is shown as `-`, and 
 | `{_commit:c_}` | Commit count |
 | `{_author:e_}` | Latest commit author's email |
 | `{_author:n_}` | Latest commit author's name |
-| `{_time:r_}` | Relative commit age |
-| `{_time:rc_}` | Relative commit age with combined units |
+| `{_time:r_}` | Age of the latest commit in one unit, e.g. `2 h` |
+| `{_time:rc_}` | Age of the latest commit in more than one unit, e.g. `6 y 2 mo` |
 | `{_time:a_}` | Absolute commit date and time |
-| `{_dirty_}` | Dirty-worktree marker |
-| `{_bare_}` | Bare-repository marker |
+| `{_dirty_}` | `dirty` if there are uncommitted changes, including new files |
+| `{_bare_}` | `bare` for a bare repository |
 | `{_size_}` | Repository size |
 | `{_language_}` | Detected top language |
 | `{_upstream_}` | Upstream tracking branch (empty if none) |
 | `{_ahead_}` | Commits ahead of upstream |
 | `{_behind_}` | Commits behind upstream |
 | `{_state_}` | In-progress operation (merge, rebase, cherry-pick, ...) |
-| `{_shallow_}` | Shallow-clone marker |
+| `{_shallow_}` | `shallow` for a shallow clone |
 | `{_remote:c_}` | Number of remotes |
 | `{_tag:c_}` | Number of tags |
 | `{_worktree:c_}` | Number of linked worktrees |

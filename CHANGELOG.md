@@ -46,6 +46,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - Columns line up when names contain accents or wide characters, such as `Zoë` or `日本`.
 - The output of a command that doesn't end its last line no longer runs into the next project.
 - Names, dates and commit messages can be read on a light background. Before, they were white.
+- `gitter help completions` shows a line for Elvish that works. The one before failed with an error.
 - The units of ages line up: the `mi` of `8 mi` starts below the `h` of `30 h`.
 
 ## [0.3.4] - 2026-12-27

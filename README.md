@@ -113,6 +113,11 @@ gitter completion zsh > ~/.zfunc/_gitter # shell completion
 gitter help placeholders                 # topics: placeholders, gitterignore, filters, completions
 ```
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. See the [contributing guide](CONTRIBUTING.md) and the [code of conduct](CODE_OF_CONDUCT.md).
+To report a security problem, follow the [security policy](SECURITY.md).
+
 ## License
 
 The project is available as open source under the terms of

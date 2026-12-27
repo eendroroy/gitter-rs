@@ -123,7 +123,8 @@ fn help_documents_shell_completion_setup() {
             "gitter completion bash",
             "gitter completion zsh",
             "gitter completion fish",
-            "gitter completion elvish",
+            "gitter completion elvish >",
+            "eval (gitter completion elvish | slurp)",
             "gitter completion powershell",
         }
         stderr: { }

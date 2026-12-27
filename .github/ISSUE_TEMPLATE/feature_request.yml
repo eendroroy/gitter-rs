@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest something new, or a change to how gitter works
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: The task you have, and what makes it hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it work?
+      description: If you have an idea, show the command and what it would print.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do now instead?

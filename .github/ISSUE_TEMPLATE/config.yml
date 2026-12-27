@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/eendroroy/gitter-rs/security/policy
+    about: Please report it in private. The security policy says how.
+  - name: Usage guide
+    url: https://github.com/eendroroy/gitter-rs/blob/master/USAGE.md
+    about: Commands, options, filters and placeholders, with examples.

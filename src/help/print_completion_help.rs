@@ -21,7 +21,7 @@ macro_rules! completion_template {
                 Inline: {literal}gitter completion fish | source{literal:#}
 
   - {usage}Elvish:{usage:#}     File:   {literal}gitter completion elvish > ~/.config/elvish/lib/gitter.elv{literal:#}
-                Inline: {literal}gitter completion elvish | eval{literal:#}
+                Inline: {literal}eval (gitter completion elvish | slurp){literal:#}
 
   - {usage}PowerShell:{usage:#} File:   {literal}gitter completion powershell >> $PROFILE{literal:#}
                 Inline: {literal}gitter completion powershell | Out-String | Invoke-Expression{literal:#}
