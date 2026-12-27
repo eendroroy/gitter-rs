@@ -1,7 +1,7 @@
-use super::report::{Columns, Mark, Report};
 use super::{fail, load_or_fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaRemoveArgs, RepoArgs};
+use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::normalize_path;
 use crate::style::tip;
 use std::path::Path;

@@ -128,11 +128,12 @@ fn pad(mut styled: String, plain: &str, width: usize) -> String {
     styled
 }
 
-/// Prints one row per repository on stdout, and their totals on stderr.
+/// Prints one row per repository, and their totals on stderr.
 pub struct Report {
     columns: Columns,
     mark_width: usize,
     dry_run: bool,
+    on_stderr: bool,
     counts: Vec<(Mark, usize)>,
 }
 
@@ -144,8 +145,15 @@ impl Report {
             columns,
             mark_width: if repo.align == BoolChoice::Always { width } else { 0 },
             dry_run,
+            on_stderr: false,
             counts: Vec::new(),
         }
+    }
+
+    /// Rows on stderr, for commands whose results on stdout are not `gitter`'s own.
+    pub fn on_stderr(mut self) -> Self {
+        self.on_stderr = true;
+        self
     }
 
     /// Any lines of `note` after the first are indented below the row.
@@ -171,10 +179,21 @@ impl Report {
     pub fn row(&mut self, mark: Mark, text: &str) {
         let word = mark.text(self.dry_run);
         let styled = word.color(mark.color()).bold().to_string();
-        println!("{}  {}", pad(styled, word, self.mark_width), text);
+        let row = format!("{}  {}", pad(styled, word, self.mark_width), text);
+        if self.on_stderr {
+            eprintln!("{row}");
+        } else {
+            println!("{row}");
+        }
+        self.count(mark, 1);
+    }
+
+    /// Adds repositories to the totals without a row.
+    pub fn count(&mut self, mark: Mark, number: usize) {
         match self.counts.iter_mut().find(|(m, _)| *m == mark) {
-            Some((_, count)) => *count += 1,
-            None => self.counts.push((mark, 1)),
+            Some((_, count)) => *count += number,
+            None if number > 0 => self.counts.push((mark, number)),
+            None => {}
         }
     }
 

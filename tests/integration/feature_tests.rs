@@ -397,8 +397,8 @@ fn a_failing_command_runs_everywhere_and_exits_with_1() {
         let err = String::from_utf8_lossy(&o.stderr);
         assert_eq!(o.status.code(), Some(1), "{args:?}: {err}");
         assert_eq!(stdout(&o).lines().count(), 1, "{args:?}");
-        assert_eq!(err.matches("Command failed in").count(), 1, "{args:?}: {err}");
-        assert!(err.contains("plain"), "{args:?}: {err}");
+        assert!(err.contains("failed  plain  exit "), "{args:?}: {err}");
+        assert!(err.ends_with("\n1 ok, 1 failed\n"), "{args:?}: {err}");
 
         let o = gitter(&root, &[&["-f", "name:work"][..], args].concat());
         assert_eq!(o.status.code(), Some(0), "{args:?}");
@@ -409,11 +409,11 @@ fn a_failing_command_runs_everywhere_and_exits_with_1() {
     // The status of the command itself is reported, not used as the exit status.
     let o = gitter(&root, &["bash", "exit 3"]);
     assert_eq!(o.status.code(), Some(1));
-    assert_eq!(String::from_utf8_lossy(&o.stderr).matches("Command failed in").count(), 2);
+    assert!(String::from_utf8_lossy(&o.stderr).ends_with(" 3\n2 failed\n"));
 
     let o = gitter(&root, &["exec", "gitter-no-such-program"]);
     assert_eq!(o.status.code(), Some(1));
     let err = String::from_utf8_lossy(&o.stderr);
-    assert_eq!(err.matches("Unable to execute command in").count(), 2, "{err}");
+    assert_eq!(err.matches("  not started: ").count(), 2, "{err}");
     fs::remove_dir_all(root).unwrap();
 }

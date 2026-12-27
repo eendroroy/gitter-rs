@@ -1,8 +1,8 @@
 use super::clone::{check_target, clone};
-use super::report::{Columns, Mark, Report};
 use super::{fail, warn, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
+use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{Metadata, normalize_path, same_url, store};
 use crate::style::tip;
 use std::path::Path;

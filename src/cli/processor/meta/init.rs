@@ -1,6 +1,6 @@
-use super::report::{Columns, Mark, Report};
 use super::{fail, write_or_fail};
 use crate::cli::gitter::{MetaInitArgs, RepoArgs};
+use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::MetaFile;
 use crate::style::tip;
 use std::path::Path;

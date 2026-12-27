@@ -34,9 +34,19 @@ Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or
 
 ### Exit status
 
-`git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures.
+`git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error with a total, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures, only how many repositories there are.
+
+```text
+failed  libs/api  exit status 1
+failed  tools/x   not started: No such file or directory
+4 ok, 2 failed
+```
 
 If no repository is found, or none matches the filter, `gitter` says so on standard error and exits with status 0. `list --json` prints `[]` instead.
+
+An empty line separates the repositories, except in a dry run and with `-q`. With both `--show-info never` and `--show-command never`, standard output holds only what the commands print.
+
+The command after `$` is quoted for POSIX shells such as `sh`, `bash` and `zsh`, so you can copy it. It shows the values of placeholders as plain text, even inside code for a shell, so check it before you paste it if a name may contain special characters.
 
 `-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.
 

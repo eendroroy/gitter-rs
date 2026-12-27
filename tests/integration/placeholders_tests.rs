@@ -9,7 +9,7 @@ fn script_prints_all_repository_placeholders() {
         }
         stdout: {
             r"^\.local/repo_bare_06 bare on detached\s+\[[0-9a-f]{8}\] by indrajit \d+ (s|mi|h|d|mo|y)\s*$",
-            r"^\$ bash .*/scripts/print_placeholders.sh # Modified In-Memory",
+            r"^\$ bash .*/scripts/print_placeholders.sh # with placeholders filled in",
             r"\{ _remote:n_ \}   -- origin",
             r"\{ _remote:f_ \}   -- .*/\.local/repo_06",
             r"\{ _remote:p_ \}   -- .*/\.local/repo_06",

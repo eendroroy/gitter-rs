@@ -4,7 +4,6 @@ mod dump;
 mod init;
 mod list;
 mod remove;
-mod report;
 mod status;
 mod sync;
 

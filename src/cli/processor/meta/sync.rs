@@ -1,8 +1,8 @@
 use super::clone::clone;
-use super::report::{Columns, Mark, Report};
 use super::{NO_REPOS, load_or_fail, wrong_remote};
 use crate::STYLE;
 use crate::cli::gitter::{MetaSyncArgs, RepoArgs};
+use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::get_remote;
 use std::path::Path;

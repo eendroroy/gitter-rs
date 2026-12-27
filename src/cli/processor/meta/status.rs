@@ -1,7 +1,7 @@
-use super::report::{Columns, Mark, Report};
 use super::{NO_REPOS, load_or_fail, wrong_remote};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
+use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::{get_branch_name, get_current_branch, get_dirty, get_remote};

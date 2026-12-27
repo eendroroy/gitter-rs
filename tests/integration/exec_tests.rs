@@ -23,25 +23,34 @@ fn exec_displays_commands_and_their_output() {
     gitter_test!(
         args:  {"exec", "-d", "3", "-i", "never", "-f", "path:.local+", "echo", "{_name_} {_commit:c_}"}
         stdout: {
-            r"\$ echo repo_00 1",
+            r"\$ echo 'repo_00 1'",
             "repo_00 1",
-            r"\$ echo repo_02 1",
+            "^$",
+            r"\$ echo 'repo_02 1'",
             "repo_02 1",
-            r"\$ echo repo_03 1",
+            "^$",
+            r"\$ echo 'repo_03 1'",
             "repo_03 1",
-            r"\$ echo repo_04 1",
+            "^$",
+            r"\$ echo 'repo_04 1'",
             "repo_04 1",
-            r"\$ echo repo_05 1",
+            "^$",
+            r"\$ echo 'repo_05 1'",
             "repo_05 1",
-            r"\$ echo repo_06 1",
+            "^$",
+            r"\$ echo 'repo_06 1'",
             "repo_06 1",
-            r"\$ echo repo_07 0",
+            "^$",
+            r"\$ echo 'repo_07 0'",
             "repo_07 0",
-            r"\$ echo repo_bare_00 1",
+            "^$",
+            r"\$ echo 'repo_bare_00 1'",
             "repo_bare_00 1",
-            r"\$ echo repo_bare_06 1",
+            "^$",
+            r"\$ echo 'repo_bare_06 1'",
             "repo_bare_06 1",
-            r"\$ echo repo_11 1",
+            "^$",
+            r"\$ echo 'repo_11 1'",
             "repo_11 1",
         }
         stderr: {}
@@ -53,16 +62,16 @@ fn exec_quiet_mode_suppresses_child_output() {
     gitter_test!(
         args:  {"exec", "-d", "3", "-i", "never", "-q", "-f", "path:.local+", "echo", "{_name_} {_commit:c_}"}
         stdout: {
-            r"\$ echo repo_00 1",
-            r"\$ echo repo_02 1",
-            r"\$ echo repo_03 1",
-            r"\$ echo repo_04 1",
-            r"\$ echo repo_05 1",
-            r"\$ echo repo_06 1",
-            r"\$ echo repo_07 0",
-            r"\$ echo repo_bare_00 1",
-            r"\$ echo repo_bare_06 1",
-            r"\$ echo repo_11 1",
+            r"\$ echo 'repo_00 1'",
+            r"\$ echo 'repo_02 1'",
+            r"\$ echo 'repo_03 1'",
+            r"\$ echo 'repo_04 1'",
+            r"\$ echo 'repo_05 1'",
+            r"\$ echo 'repo_06 1'",
+            r"\$ echo 'repo_07 0'",
+            r"\$ echo 'repo_bare_00 1'",
+            r"\$ echo 'repo_bare_06 1'",
+            r"\$ echo 'repo_11 1'",
         }
         stderr: {}
     );
@@ -115,7 +124,7 @@ fn exec_missing_program_is_reported_without_panic() {
             "definitely-missing-gitter-cmd"
         }
         stdout: { }
-        stderr: { "Unable to execute command" }
+        stderr: { "failed  .local/repo_00  not started: " }
     );
 }
 

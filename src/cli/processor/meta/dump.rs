@@ -1,8 +1,8 @@
-use super::report::{Columns, Mark, Report};
 use super::{fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
+use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;

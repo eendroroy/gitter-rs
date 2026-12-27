@@ -6,6 +6,7 @@ mod help;
 mod helper;
 mod list;
 mod meta;
+mod report;
 mod script;
 mod script_processed;
 mod script_raw;

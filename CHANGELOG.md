@@ -23,6 +23,10 @@ These changes are finished but not in a released version yet. They are mostly ab
 - ⚠️ Error messages start with `error:` and warnings with `warning:`, instead of `ERR:` and `WARN:`. They are easier to understand, and many tell you what to do next.
 - If no project is found, or none matches your filter, `gitter` says so. Before, it printed nothing.
 - If you mistype a placeholder in `--info-template` or `--sort`, `gitter` warns you.
+- ⚠️ When a command fails in some projects, the end of the output lists them in neat rows, with a total such as `4 ok, 2 failed`. Before, each had a long line starting with `ERR:  Command failed in`.
+- ⚠️ An empty line separates the projects when you run a command in all of them. To get only what the commands print, use `-i never -c never`, as before.
+- ⚠️ The command shown after `$` has quotes where they are needed, so you can copy it: `$ git commit -m 'two words'`.
+- `--dry-run` says how many projects the command would run in.
 - ⚠️ Lines about projects no longer end in spaces, and neither do ages such as `2 h`. This only matters if a script relies on them.
 
 ### Fixed
@@ -32,6 +36,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - `gitter meta status` now says when a project has no commits yet. Before, it said "detached", as if you had left your branch.
 - Results and error messages that you save to a file no longer contain color codes, and neither does the text of `gitter help` topics. Errors on the screen keep their color when you send the results elsewhere.
 - Columns line up when names contain accents or wide characters, such as `Zoë` or `日本`.
+- The output of a command that doesn't end its last line no longer runs into the next project.
 - The units of ages line up: the `mi` of `8 mi` starts below the `h` of `30 h`.
 
 ## [0.3.4] - 2026-12-27

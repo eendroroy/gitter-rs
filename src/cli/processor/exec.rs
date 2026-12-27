@@ -1,10 +1,9 @@
 use crate::cli::gitter::{ExecArgs, OutputArgs, RepoArgs};
 use crate::cli::processor::helper::{
-    command, find_repos, render_template_args, run_per_repo, shell_code,
+    command, command_line, find_repos, render_template_args, run_per_repo, shell_code,
 };
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::render_shell_args;
-use colored::Colorize;
 use std::ffi::OsString;
 
 /// Program arguments without the `--` that may separate them from the program. With another `--`
@@ -31,7 +30,7 @@ pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
 
     run_per_repo(repo, cmd, &repos, |status| {
         let args = render_template_args(program_args, status);
-        let command_line = format!("{} {}", bin.green(), args.join(" ").yellow());
+        let shown = command_line(bin, &args);
         let command = match &shell_code {
             Some((shell, code)) => {
                 let (args, env) = render_shell_args(program_args, code, *shell, status);
@@ -42,6 +41,6 @@ pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
             None => command(bin, &args, &status.repo_path),
         };
 
-        (command_line, command)
+        (shown, command)
     });
 }

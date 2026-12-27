@@ -1,5 +1,5 @@
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{command, find_repos, read_script, run_per_repo};
+use crate::cli::processor::helper::{command, command_line, find_repos, read_script, run_per_repo};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::{quote_powershell, render_shell};
 use crate::print_error;
@@ -31,14 +31,14 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
         let (code, env) = render_shell(&original, shell, status);
         let bin_args = shell_eval_args(bin, &code);
 
-        let command_line = format!(
-            "{} {} # Modified In-Memory",
-            &bin.green(),
-            script_path.to_string_lossy().yellow()
+        let shown = format!(
+            "{} {}",
+            command_line(bin, &[script_path.to_string_lossy()]),
+            "# with placeholders filled in".dimmed()
         );
         let mut command = command(bin, &bin_args, &status.repo_path);
         env.export(&mut command);
 
-        (command_line, command)
+        (shown, command)
     });
 }
