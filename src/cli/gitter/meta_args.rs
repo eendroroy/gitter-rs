@@ -7,6 +7,10 @@ pub struct MetaArgs {
     #[arg(long, global = true, value_name = "FILE", value_hint = ValueHint::FilePath)]
     pub file: Option<PathBuf>,
 
+    /// Display what a subcommand would change without performing it
+    #[arg(short = 'n', long)]
+    pub dry_run: bool,
+
     /// Without a subcommand, shows the status
     #[command(subcommand)]
     pub command: Option<MetaCommand>,

@@ -51,10 +51,12 @@ async fn main() {
             .exit(),
     };
 
-    if let GitterCommand::Meta(args) = &mut command
-        && let Some(dry_run) = args.dry_run_mut()
-    {
-        *dry_run |= std::mem::take(&mut cli.how.dry_run);
+    // Before or after `meta`, the flag means the same as after the subcommand.
+    if let GitterCommand::Meta(args) = &mut command {
+        cli.how.dry_run |= args.dry_run;
+        if let Some(dry_run) = args.dry_run_mut() {
+            *dry_run |= std::mem::take(&mut cli.how.dry_run);
+        }
     }
 
     let how = match &command {

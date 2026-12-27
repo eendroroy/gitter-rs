@@ -65,7 +65,7 @@ These options can be used with repository commands and may appear before or afte
 | `--fail-fast` | For `git`, `exec`, `bash` and `script`: skip the remaining repositories after a failure. See [exit status](#exit-status). |
 | `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. For `meta init`, `add`, `remove`, `dump` and `sync`: show what would change, without changing it. |
 
-Put `--dry-run`, `--jobs` and `--fail-fast` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, `--dry-run` goes before `meta` or after its subcommand: `gitter --dry-run meta sync` is the same as `gitter meta sync --dry-run`. `meta sync` has a `--jobs` of its own, which goes after `sync`.
+Put `--dry-run`, `--jobs` and `--fail-fast` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, `--dry-run` can go before `meta`, after it, or after its subcommand: `gitter --dry-run meta sync`, `gitter meta --dry-run sync` and `gitter meta sync --dry-run` are the same. `meta sync` has a `--jobs` of its own, which goes after `sync`.
 
 ### Sorting and templates
 

@@ -676,8 +676,10 @@ fn meta_takes_dry_run_before_or_after_the_command() {
         let after_command = run(&[&["meta"], command, &["-n"]].concat());
         assert!(err(&after_command).ends_with("(dry run, nothing changed)\n"), "{command:?}");
         for flag in ["-n", "--dry-run"] {
-            let o = run(&[&[flag, "meta"], command].concat());
-            assert_eq!(o, after_command, "{flag} {command:?}");
+            for before in [[flag, "meta"], ["meta", flag]] {
+                let o = run(&[&before, command].concat());
+                assert_eq!(o, after_command, "{before:?} {command:?}");
+            }
         }
         assert_eq!(run(&[&["-n", "meta"], command, &["-n"]].concat()), after_command);
         assert_eq!(files(), before, "{command:?}");
@@ -693,8 +695,16 @@ fn meta_takes_dry_run_before_or_after_the_command() {
     same(&["dump", "--replace"]);
 
     // Commands that change nothing have no dry run.
-    for command in [&["meta"][..], &["meta", "status"], &["meta", "ls"], &["ls"]] {
-        let o = run(&[&["-n"], command].concat());
+    for command in [
+        &["-n", "meta"][..],
+        &["-n", "meta", "status"],
+        &["-n", "meta", "ls"],
+        &["-n", "ls"],
+        &["meta", "-n"],
+        &["meta", "-n", "status"],
+        &["meta", "-n", "ls"],
+    ] {
+        let o = run(command);
         assert_eq!((o.status.code(), out(&o).as_str()), (Some(2), ""), "{command:?}");
         let expected = "error: --dry-run before the command applies to git, exec, bash, script, \
             and meta init, add, remove, dump and sync only\n";
