@@ -62,7 +62,7 @@ fn piped_output_has_no_color_unless_asked_for() {
     for (when, colored) in [("auto", false), ("always", true), ("never", false)] {
         let output = gitter(&root, &["--color", when, "list", "-f", "no:such"]).output().unwrap();
         let stderr = String::from_utf8(output.stderr).unwrap();
-        assert!(stderr.contains("Error parsing filter expression"), "{stderr}");
+        assert!(stderr.contains("invalid filter"), "{stderr}");
         assert_eq!(stderr.contains(ESCAPE), colored, "{when}");
     }
     fs::remove_dir_all(root).unwrap();
@@ -129,7 +129,7 @@ fn each_stream_is_colored_only_if_it_is_a_terminal() {
     command.stdout(tty.1.try_clone().unwrap()).stderr(std::process::Stdio::piped());
     let output = command.spawn().unwrap().wait_with_output().unwrap();
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.starts_with("ERR:  "), "{stderr:?}");
+    assert!(stderr.starts_with("error: "), "{stderr:?}");
 
     let tty = terminal();
     let output = gitter(&root, &invalid).stderr(tty.1.try_clone().unwrap()).output().unwrap();
@@ -165,5 +165,29 @@ fn info_lines_do_not_end_in_spaces() {
     // Forced spaces are wanted.
     let list = stdout(&root, &["list", "-f", "name:a", "-t", "{_name_}\\s"]);
     assert_eq!(list, "a \n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn units_of_ages_start_in_the_same_column() {
+    let root = workspace("ages", &[("a", "Ada"), ("b", "Ada"), ("c", "Ada"), ("d", "")]);
+    let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
+    for (repo, age) in [("a", 8 * 60 + 20), ("b", 30 * 3600 + 60), ("c", 40 * 86400 + 60)] {
+        let mut commit = Command::new("git");
+        commit
+            .arg("-C")
+            .arg(root.join(repo))
+            .args(["commit", "-q", "--allow-empty", "-m", "two"]);
+        let date = format!("{} +0000", now - age);
+        assert!(commit.env("GIT_COMMITTER_DATE", date).status().unwrap().success());
+    }
+
+    let list = |align: &str| stdout(&root, &["list", "-a", align, "-t", "{_name_} {_time:r_}|"]);
+    assert_eq!(list("always"), "a  8 mi|\nb 30 h |\nc 40 d |\nd      |\n");
+    assert_eq!(list("never"), "a 8 mi|\nb 30 h|\nc 40 d|\nd |\n");
+
+    // Ages with more than one unit line up by the last one.
+    let combined = stdout(&root, &["list", "-t", "{_name_} {_time:rc_}|"]);
+    assert_eq!(combined, "a       8 mi|\nb      30 h |\nc 1 mo 10 d |\nd           |\n");
     fs::remove_dir_all(root).unwrap();
 }

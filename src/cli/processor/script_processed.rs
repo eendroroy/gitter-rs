@@ -22,7 +22,7 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
 
     let (script_path, bytes) = read_script(&scpt.path);
     let Ok(original) = String::from_utf8(bytes) else {
-        print_error!("Script {} is not valid UTF-8", scpt.path.display());
+        print_error!("script {} is not valid UTF-8", scpt.path.display());
         std::process::exit(1);
     };
     let repos = find_repos(repo, needed_for(&original)).await;

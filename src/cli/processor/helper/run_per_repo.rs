@@ -1,4 +1,5 @@
 use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
+use crate::cli::processor::helper::{note_if_none, warn_unknown_placeholders};
 use crate::print_error;
 use crate::repository::print_info::print_info_line;
 use crate::repository::repositories::{Properties, Repositories};
@@ -13,6 +14,11 @@ pub fn run_per_repo<F>(repo: &RepoArgs, output: &OutputArgs, repos: &Repositorie
 where
     F: FnMut(&Properties) -> (String, Command),
 {
+    note_if_none(repo, repos);
+    if output.show_info == BoolChoice::Always {
+        warn_unknown_placeholders("--info-template", &repo.info_template);
+    }
+
     let mut failures = Vec::new();
 
     repos.props.iter().for_each(|repo_status| {

@@ -105,7 +105,7 @@ fn meta_sync_rejects_unsafe_entries() {
             .unwrap();
         let o = gitter(&ws, &["meta", "sync"]);
         assert!(!o.status.success(), "{entry} was accepted");
-        assert!(String::from_utf8_lossy(&o.stderr).contains("Invalid metafile"), "{entry}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("invalid metafile"), "{entry}");
     }
     assert!(!root.join("escaped").exists());
     fs::remove_dir_all(root).unwrap();

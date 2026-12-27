@@ -7,6 +7,8 @@ use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
 lazy_static! {
+    /// Anything that looks like a placeholder, even with characters that none has.
+    static ref TAG_RE: Regex = Regex::new(r"\{_[^{}\s]+?_\}").unwrap();
     static ref PLACEHOLDER_RE: Regex = Regex::new(r"\{_([a-z:]+?)(?::(\d+))?_\}").unwrap();
     static ref HOLDER_INDEX: HashMap<&'static str, usize> = HOLDERS
         .iter()
@@ -88,4 +90,19 @@ pub fn needed_for(text: &str) -> Needed {
     PLACEHOLDER_RE.captures_iter(text).fold(Needed::NONE, |acc, caps| {
         acc | Needed::for_tag(caps.get(1).expect("placeholder key").as_str())
     })
+}
+
+/// Tags in `text` that no placeholder has, each once. They are left as they are when rendering.
+pub fn unknown_placeholders(text: &str) -> Vec<&str> {
+    let mut unknown = Vec::new();
+    for tag in TAG_RE.find_iter(text).map(|tag| tag.as_str()) {
+        let known = PLACEHOLDER_RE
+            .captures(tag)
+            .and_then(|caps| caps.get(1))
+            .is_some_and(|key| HOLDER_INDEX.contains_key(key.as_str()));
+        if !known && !unknown.contains(&tag) {
+            unknown.push(tag);
+        }
+    }
+    unknown
 }

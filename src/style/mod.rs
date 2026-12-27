@@ -1,12 +1,27 @@
 use colored::{Color, ColoredString, Colorize, Styles};
 use lazy_static::lazy_static;
+use std::io;
 use std::string::ToString;
 use std::vec;
 use unicode_width::UnicodeWidthStr;
 
 lazy_static! {
-    pub static ref ERROR: ColoredString = "ERR:  ".red().bold();
-    pub static ref WARN: ColoredString = "WARN: ".yellow().bold();
+    pub static ref ERROR: ColoredString = "error: ".red().bold();
+    pub static ref WARN: ColoredString = "warning: ".yellow().bold();
+}
+
+/// A line to append to an error or a warning, which says what to do about it.
+pub fn tip(text: &str) -> String {
+    format!("\n  {} {text}", "tip:".green())
+}
+
+/// What went wrong, without the error number that Rust adds.
+pub fn reason(error: &io::Error) -> String {
+    let text = error.to_string();
+    let Some(code) = error.raw_os_error() else {
+        return text;
+    };
+    text.trim_end_matches(&format!(" (os error {code})")).to_string()
 }
 
 /// Columns that `text`, without escape codes, takes up in a terminal: two for a character such as

@@ -3,7 +3,7 @@ fn list_rejects_a_nonexistent_working_directory() {
     gitter_test!(
         args: { "list", "-d", "3", "-C", "/non/existent/directory" }
         stdout: { }
-        stderr: { r"ERR:  \(/non/existent/directory\) No such file or directory \(os error 2\)" }
+        stderr: { "^error: cannot open directory /non/existent/directory: No such file or directory$" }
     );
 }
 

@@ -1,5 +1,5 @@
 use crate::cli::gitter::{BoolChoice, ListArgs, RepoArgs};
-use crate::cli::processor::helper::find_repos;
+use crate::cli::processor::helper::{find_repos, note_if_none, warn_unknown_placeholders};
 use crate::repository::json::to_json;
 use crate::repository::needed::Needed;
 use crate::repository::print_info::print_info_line;
@@ -15,6 +15,8 @@ pub async fn list(repo: &RepoArgs, args: &ListArgs) {
         return;
     }
 
+    note_if_none(repo, &repos);
+    warn_unknown_placeholders("--info-template", &repo.info_template);
     repos.props.iter().for_each(|status| {
         print_info_line(
             &repo.info_template,

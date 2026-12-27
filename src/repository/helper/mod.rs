@@ -27,7 +27,7 @@ pub use get_current_branch::{get_branch_name, get_current_branch};
 pub use get_current_commit_info::get_current_commit_info;
 pub use get_dirty::get_dirty;
 pub use get_relative_path::get_relative_path;
-pub use get_relative_time::get_relative_time;
+pub use get_relative_time::{age_unit, get_relative_time};
 pub use get_remote::{Remote, get_remote, get_remotes};
 pub use get_repo_name::get_repo_name;
 pub use get_repo_size::get_repo_size;

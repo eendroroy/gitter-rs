@@ -3,6 +3,7 @@ use super::{fail, load_or_fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaRemoveArgs, RepoArgs};
 use crate::meta::normalize_path;
+use crate::style::tip;
 use std::path::Path;
 
 pub fn remove(repo: &RepoArgs, file: &Path, args: &MetaRemoveArgs) {
@@ -19,7 +20,7 @@ pub fn remove(repo: &RepoArgs, file: &Path, args: &MetaRemoveArgs) {
         match matches.as_slice() {
             [] => fail(format!("{} is not in the metafile", target)),
             [i] => doomed.push(*i),
-            _ => fail(format!("{} is ambiguous, use the full path", target)),
+            _ => fail(format!("{} is ambiguous{}", target, tip("use the full path"))),
         }
     }
     doomed.sort_unstable();

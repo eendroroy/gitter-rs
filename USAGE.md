@@ -36,6 +36,8 @@ Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or
 
 `git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures.
 
+If no repository is found, or none matches the filter, `gitter` says so on standard error and exits with status 0. `list --json` prints `[]` instead.
+
 `-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.
 
 ## Commands
@@ -243,7 +245,7 @@ gitter list -f 'remote:+github.com+'
 
 ## Placeholders
 
-Placeholders use the `{_tag_}` form and can appear in info templates, sort templates, command arguments, Bash snippets, and—when `--placeholder` is enabled—script contents. See `gitter help placeholders` for the same list on the command line. The repository's own absolute path is `{_path:a_}{_name_}`.
+Placeholders use the `{_tag_}` form and can appear in info templates, sort templates, command arguments, Bash snippets, and—when `--placeholder` is enabled—script contents. See `gitter help placeholders` for the same list on the command line. An unknown placeholder is left as it is, with a warning if it is in an info or sort template. The repository's own absolute path is `{_path:a_}{_name_}`.
 
 | Placeholder | Value |
 | --- | --- |

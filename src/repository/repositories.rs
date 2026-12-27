@@ -1,16 +1,16 @@
 use crate::cli::gitter::RepoArgs;
 use crate::placeholder::processor::render_placeholders;
+use crate::print_error;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
-    BARE, DIRTY, Remote, SHALLOW, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
-    get_branch_name, get_commit_count, get_commit_summary, get_current_branch,
+    BARE, DIRTY, Remote, SHALLOW, age_unit, get_absolute_path, get_absolute_time, get_bare,
+    get_branch_count, get_branch_name, get_commit_count, get_commit_summary, get_current_branch,
     get_current_commit_info, get_dirty, get_relative_path, get_relative_time, get_remote_count,
     get_remotes, get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count,
     get_tag_count, get_top_language, get_tracking, get_user, get_worktree_count,
 };
 use crate::repository::needed::Needed;
 use crate::style::display_width;
-use anstream::eprintln;
 use std::cmp::max;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -164,6 +164,21 @@ impl Properties {
     }
 }
 
+/// Widths of a column of ages: of the last unit, and of all that comes before it.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct AgeWidths {
+    pub number: usize,
+    pub unit: usize,
+}
+
+impl AgeWidths {
+    fn fit(&mut self, age: &str) {
+        let unit = display_width(age_unit(age));
+        self.unit = max(self.unit, unit);
+        self.number = max(self.number, display_width(age) - unit);
+    }
+}
+
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PropertyLengths {
     pub absolute_path: usize,
@@ -180,8 +195,8 @@ pub struct PropertyLengths {
     pub commit_count: usize,
     pub author_name: usize,
     pub author_email: usize,
-    pub relative_time: usize,
-    pub relative_time_combined: usize,
+    pub relative_time: AgeWidths,
+    pub relative_time_combined: AgeWidths,
     pub absolute_time: usize,
     pub dirty: usize,
     pub bare: usize,
@@ -203,6 +218,7 @@ pub struct PropertyLengths {
 #[derive(Debug, Clone)]
 pub struct Repositories {
     pub props: Vec<Properties>,
+    pub total: usize, // before filtering
     pub lens: PropertyLengths,
 }
 
@@ -232,7 +248,9 @@ where
         match result {
             Ok(Some(props)) => results.push(props),
             Ok(None) => {}
-            Err(e) => eprintln!("Task panicked or was canceled: {e}"),
+            Err(e) => {
+                print_error!("reading a repository failed: {e}");
+            }
         }
     }
     results
@@ -252,6 +270,7 @@ impl Repositories {
         let mut props =
             run_bounded(repositories, move |repo| Properties::new(&repo, &base_path, first)).await;
 
+        let total = props.len();
         if let Some(filter) = filter {
             props.retain(|p| filter.matches(p));
         }
@@ -267,6 +286,7 @@ impl Repositories {
 
         Self {
             props,
+            total,
             lens: PropertyLengths::default(),
         }
     }
@@ -304,9 +324,8 @@ impl Repositories {
             self.lens.commit_count = max(self.lens.commit_count, digit_len(s.commit_count));
             self.lens.author_name = max(self.lens.author_name, display_width(&s.author_name));
             self.lens.author_email = max(self.lens.author_email, display_width(&s.author_email));
-            self.lens.relative_time = max(self.lens.relative_time, display_width(&s.relative_time));
-            self.lens.relative_time_combined =
-                max(self.lens.relative_time_combined, display_width(&s.relative_time_combined));
+            self.lens.relative_time.fit(&s.relative_time);
+            self.lens.relative_time_combined.fit(&s.relative_time_combined);
             self.lens.absolute_time = max(self.lens.absolute_time, display_width(&s.absolute_time));
             self.lens.dirty = max(self.lens.dirty, display_width(s.dirty_marker()));
             self.lens.bare = max(self.lens.bare, display_width(s.bare_marker()));

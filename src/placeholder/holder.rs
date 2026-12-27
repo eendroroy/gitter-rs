@@ -1,5 +1,6 @@
 use crate::STYLE;
-use crate::repository::repositories::{Properties, PropertyLengths};
+use crate::repository::helper::age_unit;
+use crate::repository::repositories::{AgeWidths, Properties, PropertyLengths};
 use crate::style::{ComponentStyle, padding};
 use lazy_static::lazy_static;
 use regex::Captures;
@@ -26,6 +27,18 @@ fn apply_style(value: &str, width: Option<usize>, style: Option<&ComponentStyle>
     } else {
         format!("{styled}{padding}")
     }
+}
+
+/// Lines up the units of ages by their first letter: `30 h` above ` 8 mi`.
+fn apply_age_style(age: &str, widths: Option<AgeWidths>) -> String {
+    let widths = widths.unwrap_or_default();
+    let gap = if age.is_empty() {
+        String::new()
+    } else {
+        padding(age_unit(age), widths.unit)
+    };
+    apply_style(age, Some(widths.number + widths.unit - gap.len()), Some(&STYLE.relative_time))
+        + &gap
 }
 
 macro_rules! create_holder {
@@ -230,14 +243,14 @@ define_holders! {
         "time:r", "{_time:r_}", "Age of the latest commit in one unit (e.g., '2 h').",
 
         |s, _c| s.relative_time.clone(),
-        |s, _c, l| apply_style(&s.relative_time, l.map(|i| i.relative_time), Some(&STYLE.relative_time))
+        |s, _c, l| apply_age_style(&s.relative_time, l.map(|i| i.relative_time))
     }
 
     {
         "time:rc", "{_time:rc_}", "Age of the latest commit in more than one unit (e.g., '6 y 2 mo').",
 
         |s, _c| s.relative_time_combined.clone(),
-        |s, _c, l| apply_style(&s.relative_time_combined, l.map(|i| i.relative_time_combined), Some(&STYLE.relative_time))
+        |s, _c, l| apply_age_style(&s.relative_time_combined, l.map(|i| i.relative_time_combined))
     }
 
     {

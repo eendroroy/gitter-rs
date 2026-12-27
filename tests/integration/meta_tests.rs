@@ -194,7 +194,7 @@ fn meta_add_reports_custom_file_write_failures() {
     let o = sb.gitter(&["add", &sb.remote, "-N", "lib", "--file", file]);
 
     assert!(!o.status.success());
-    assert!(err(&o).contains("Unable to write metafile"));
+    assert!(err(&o).contains("cannot write metafile"));
     assert!(err(&o).contains(file));
 }
 
@@ -244,7 +244,7 @@ fn meta_remove_rejects_ambiguous_names() {
 
     let o = sb.gitter(&["remove", "same"]);
     assert!(!o.status.success());
-    assert!(err(&o).contains("ambiguous, use the full path"));
+    assert!(err(&o).contains("same is ambiguous\n  tip: use the full path\n"));
 }
 
 #[test]
@@ -252,7 +252,7 @@ fn meta_list_reports_missing_file_and_lists_recorded_repositories() {
     let sb = Sandbox::new("list");
     let o = sb.gitter(&["list"]);
     assert!(!o.status.success());
-    assert!(err(&o).contains("Unable to read metafile"));
+    assert!(err(&o).starts_with("error: no metafile at "));
 
     sb.gitter(&["add", &sb.remote, "-N", "one"]);
     let o = sb.gitter(&["ls"]);
@@ -291,7 +291,7 @@ fn meta_corrupt_file_is_an_error_not_empty() {
     for args in [&["dump"][..], &["add", "u", "-N", "x"][..], &["sync"][..]] {
         let o = sb.gitter(args);
         assert!(!o.status.success());
-        assert!(err(&o).contains("Invalid metafile"));
+        assert!(err(&o).contains("invalid metafile"));
     }
     assert_eq!(sb.metafile(), "garbage");
 }

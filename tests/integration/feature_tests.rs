@@ -174,7 +174,7 @@ fn missing_script_is_an_error_not_a_panic() {
     ] {
         let o = gitter(&root, args);
         assert_eq!(o.status.code(), Some(1), "{args:?}");
-        assert!(String::from_utf8_lossy(&o.stderr).contains("Unable to read script"), "{args:?}");
+        assert!(String::from_utf8_lossy(&o.stderr).contains("cannot read script"), "{args:?}");
         assert!(o.stdout.is_empty(), "{args:?}");
     }
     fs::remove_dir_all(root).unwrap();
@@ -324,7 +324,7 @@ fn script_can_be_read_from_a_pipe() {
     // A directory is still reported before any repository is visited.
     let o = gitter(&root, &["script", "-S", "bash", root.to_str().unwrap()]);
     assert_eq!(o.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("Unable to read script"));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("cannot read script"));
     fs::remove_dir_all(root).unwrap();
 }
 

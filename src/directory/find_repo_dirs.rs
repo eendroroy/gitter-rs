@@ -1,6 +1,6 @@
 use crate::directory::ignore::{IgnoreRule, ignore_patterns, is_ignored};
+use crate::style::reason;
 use crate::{IGNORE_FILE, print_error};
-use colored::Colorize;
 use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
@@ -10,15 +10,15 @@ pub fn is_git_dir(path: &Path) -> bool {
     path.join("HEAD").is_file() && path.join("config").is_file() && path.join("objects").is_dir()
 }
 
-pub fn find_repo_dirs<P: AsRef<Path>>(target_dir: P, depth: usize) -> Vec<PathBuf> {
-    let target_path = match fs::canonicalize(&target_dir) {
-        Ok(path) => path,
-        Err(e) => {
-            print_error!("({}) {}", &target_dir.as_ref().to_str().unwrap().blue().bold(), e);
-            std::process::exit(1);
-        }
-    };
+/// Absolute path of the working directory; exits with a message when it cannot be opened.
+pub fn open_directory(path: &Path) -> PathBuf {
+    fs::canonicalize(path).unwrap_or_else(|e| {
+        print_error!("cannot open directory {}: {}", path.display(), reason(&e));
+        std::process::exit(1);
+    })
+}
 
+pub fn find_repo_dirs(target_path: &Path, depth: usize) -> Vec<PathBuf> {
     let mut repositories: Vec<PathBuf> = vec![];
     let mut active_ignore_rules_stack: Vec<(usize, Vec<IgnoreRule>)> = Vec::new();
 

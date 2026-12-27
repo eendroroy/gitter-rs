@@ -1,4 +1,5 @@
 use crate::print_error;
+use crate::style::reason;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf, absolute};
@@ -27,6 +28,6 @@ pub fn find_script(path: &Path) -> PathBuf {
 }
 
 fn unreadable(path: &Path, error: io::Error) -> ! {
-    print_error!("Unable to read script {}: {}", path.display(), error);
+    print_error!("cannot read script {}: {}", path.display(), reason(&error));
     std::process::exit(1);
 }

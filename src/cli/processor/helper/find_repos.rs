@@ -1,29 +1,52 @@
-use crate::directory::find_repo_dirs::find_repo_dirs;
-
 use crate::cli::gitter::RepoArgs;
-use crate::placeholder::processor::needed_for;
-use crate::print_error;
+use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::placeholder::processor::{needed_for, unknown_placeholders};
+use crate::print_warn;
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Repositories;
-use std::fs;
+use crate::style::tip;
+use anstream::eprintln;
+use std::path::Path;
 
 /// `extra` lists the properties the caller needs beyond the info template and sort template.
 pub async fn find_repos(repo: &RepoArgs, extra: Needed) -> Repositories {
-    let repositories = find_repo_dirs(&repo.directory, repo.max_depth);
+    let base_path = open_directory(&repo.directory);
+    let repositories = find_repo_dirs(&base_path, repo.max_depth);
     let filter = repo.filter.as_deref().and_then(parse_filter);
     let display = needed_for(&repo.info_template) | needed_for(&repo.sort) | extra;
-    let base_path = match fs::canonicalize(&repo.directory) {
-        Ok(path) => path,
-        Err(e) => {
-            print_error!("({}) {}", repo.directory.display(), e);
-            std::process::exit(1);
-        }
-    };
+    warn_unknown_placeholders("--sort", &repo.sort);
 
     let mut repos = Repositories::new(repositories, &base_path, filter.as_ref(), display).await;
 
     repos.sort(repo);
     repos.compute_lengths();
     repos
+}
+
+/// Only for templates. In a command, such text may be meant as it is.
+pub fn warn_unknown_placeholders(option: &str, template: &str) {
+    let unknown = unknown_placeholders(template);
+    if !unknown.is_empty() {
+        let word = if unknown.len() == 1 { "placeholder" } else { "placeholders" };
+        let tip = tip("see `gitter help placeholders`");
+        print_warn!("unknown {word} {} in {option}{tip}", unknown.join(", "));
+    }
+}
+
+/// Says why there is nothing to show or to run in, which would otherwise look like success.
+pub fn note_if_none(repo: &RepoArgs, repos: &Repositories) {
+    if !repos.props.is_empty() {
+        return;
+    }
+    if repos.total > 0 {
+        eprintln!("No repositories match the filter ({} found).", repos.total);
+        return;
+    }
+    let place = if repo.directory == Path::new(".") {
+        "the current directory".to_string()
+    } else {
+        repo.directory.display().to_string()
+    };
+    eprintln!("No repositories found in {place} (--max-depth {}).", repo.max_depth);
 }

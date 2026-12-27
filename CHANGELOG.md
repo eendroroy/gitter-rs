@@ -19,8 +19,11 @@ These changes are finished but not in a released version yet. They are mostly ab
 - ⚠️ `gitter meta dump`, which saves the projects it finds to the list, no longer forgets the ones it doesn't find. To start the list afresh, as it did before, add `--replace`.
 - ⚠️ The output is tidier: one line per project in neat columns, with a total at the end. If you have a script that reads the old text, it needs an update.
 - `gitter meta dump` tells you everything it added, updated or removed.
-- ⚠️ Lines about projects no longer end in spaces, and neither do ages such as `2 h`. This only matters if a script relies on them.
 - If there is no list yet, the error message tells you how to create one.
+- ⚠️ Error messages start with `error:` and warnings with `warning:`, instead of `ERR:` and `WARN:`. They are easier to understand, and many tell you what to do next.
+- If no project is found, or none matches your filter, `gitter` says so. Before, it printed nothing.
+- If you mistype a placeholder in `--info-template` or `--sort`, `gitter` warns you.
+- ⚠️ Lines about projects no longer end in spaces, and neither do ages such as `2 h`. This only matters if a script relies on them.
 
 ### Fixed
 
@@ -29,6 +32,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - `gitter meta status` now says when a project has no commits yet. Before, it said "detached", as if you had left your branch.
 - Results and error messages that you save to a file no longer contain color codes, and neither does the text of `gitter help` topics. Errors on the screen keep their color when you send the results elsewhere.
 - Columns line up when names contain accents or wide characters, such as `Zoë` or `日本`.
+- The units of ages line up: the `mi` of `8 mi` starts below the `h` of `30 h`.
 
 ## [0.3.4] - 2026-12-27
 

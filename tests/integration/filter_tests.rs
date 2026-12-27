@@ -3,17 +3,17 @@ fn filter_rejects_invalid_active_durations() {
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "active:<48 && path:.local+" }
         stdout: { }
-        stderr: { "ERR:  Error parsing filter expression: Invalid filter clause: active:<48" }
+        stderr: { "^error: invalid filter: `active:<48` has an invalid value$", r"^  tip: see `gitter help filters`$" }
     );
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "active:<48x && path:.local+" }
         stdout: { }
-        stderr: { "ERR:  Error parsing filter expression: Invalid filter clause: active:<48x" }
+        stderr: { "^error: invalid filter: `active:<48x` has an invalid value$", r"^  tip: see `gitter help filters`$" }
     );
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "active:-48h && path:.local+" }
         stdout: { }
-        stderr: { "ERR:  Error parsing filter expression: Invalid filter clause: active:-48h" }
+        stderr: { "^error: invalid filter: `active:-48h` has an invalid value$", r"^  tip: see `gitter help filters`$" }
     );
 }
 
@@ -90,7 +90,7 @@ fn filter_bare_and_active_greater_than_conditions() {
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "active:>100y" }
         stdout: {}
-        stderr: { "WARN: repo_07 =>  Failed to parse timestamp" }
+        stderr: { "^warning: repo_07 has no commits, so its age is unknown$", r"^No repositories match the filter \(\d+ found\)\.$" }
     );
 }
 
@@ -99,17 +99,17 @@ fn filter_rejects_malformed_boolean_expressions() {
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "name:repo_00 &&" }
         stdout: {}
-        stderr: { "ERR:  Error parsing filter expression:" }
+        stderr: { "^error: invalid filter: expected a clause such as `name:api` at the end$", r"^  tip: see `gitter help filters`$" }
     );
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "(name:repo_00 || name:repo_02" }
         stdout: {}
-        stderr: { "ERR:  Error parsing filter expression:" }
+        stderr: { r"^error: invalid filter: expected `\)` at the end$", r"^  tip: see `gitter help filters`$" }
     );
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "unknown:repo_00" }
         stdout: {}
-        stderr: { "ERR:  Error parsing filter expression: Invalid filter clause: unknown:repo_00" }
+        stderr: { "^error: invalid filter: unknown prefix `unknown:`$", r"^  tip: see `gitter help filters`$" }
     );
 }
 
@@ -128,7 +128,7 @@ fn filter_selects_commits_younger_than_one_year() {
             r"^\.local/repo_bare_06 bare on detached \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
             r"^\.local/ign_10/repo_11 on master \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
         }
-        stderr: { "WARN: repo_07 =>  Failed to parse timestamp" }
+        stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
     );
 }
 
@@ -147,7 +147,7 @@ fn filter_selects_commits_younger_than_one_month() {
             r"^\.local/repo_bare_06 bare on detached \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
             r"^\.local/ign_10/repo_11 on master \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
         }
-        stderr: { "WARN: repo_07 =>  Failed to parse timestamp" }
+        stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
     );
 }
 
@@ -159,7 +159,7 @@ fn filter_selects_commits_younger_than_two_days() {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
             r"^\.local/repo_bare_00 bare on master \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
         }
-        stderr: { "WARN: repo_07 =>  Failed to parse timestamp" }
+        stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
     );
 }
 
@@ -171,7 +171,7 @@ fn filter_selects_commits_younger_than_forty_eight_hours() {
             r"^\.local/repo_00 on master \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
             r"^\.local/repo_bare_00 bare on master \[[0-9a-f]*\] by indrajit \d+ (s|mi|h|d|mo|y)$",
         }
-        stderr: { "WARN: repo_07 =>  Failed to parse timestamp" }
+        stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
     );
 }
 
@@ -189,7 +189,7 @@ fn filter_fields_are_computed_even_when_template_does_not_use_them() {
 }
 
 #[test]
-fn filter_that_matches_nothing_prints_nothing() {
+fn filter_that_matches_nothing_says_so() {
     gitter_test!(
         args: {
             "list",
@@ -197,6 +197,6 @@ fn filter_that_matches_nothing_prints_nothing() {
             "--info-template", "{_name_}\\s{_size_}",
         }
         stdout: { }
-        stderr: { }
+        stderr: { r"^No repositories match the filter \(\d+ found\)\.$" }
     );
 }

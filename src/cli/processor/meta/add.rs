@@ -4,6 +4,7 @@ use super::{fail, warn, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::meta::{Metadata, normalize_path, same_url, store};
+use crate::style::tip;
 use std::path::Path;
 
 pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
@@ -15,7 +16,7 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
         .clone()
         .unwrap_or_else(|| url_name.strip_suffix(".git").unwrap_or(url_name).to_string());
     if name.is_empty() {
-        fail("Unable to derive a repository name from the url, use --name");
+        fail(format!("the url has no repository name{}", tip("give one with --name")));
     }
 
     let path = normalize_path(&format!("{}/{}", args.path.to_string_lossy(), name));

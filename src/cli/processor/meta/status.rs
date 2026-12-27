@@ -1,19 +1,19 @@
 use super::report::{Columns, Mark, Report};
-use super::{NO_REPOS, fail, load_or_fail, wrong_remote};
+use super::{NO_REPOS, load_or_fail, wrong_remote};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
+use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::{get_branch_name, get_current_branch, get_dirty, get_remote};
 use crate::repository::needed::Needed;
 use anstream::println;
 use serde_json::json;
 use std::collections::HashSet;
-use std::fs;
 use std::path::Path;
 
 pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     let repos = load_or_fail(file).repos;
-    let base = fs::canonicalize(&repo.directory).unwrap_or_else(|e| fail(e));
+    let base = open_directory(&repo.directory);
     let untracked = find_untracked(repo, &repos, &base).await;
 
     if args.json {

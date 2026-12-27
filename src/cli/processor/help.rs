@@ -13,7 +13,7 @@ pub fn help(args: &HelpArgs) {
         Some(HelpTopic::Completions) => print_completion_help(),
         None => {
             if let Err(e) = Gitter::command().print_help() {
-                print_error!("Unable to print help: {}", e);
+                print_error!("cannot print help: {}", e);
             }
         }
     }

@@ -3,13 +3,13 @@ use super::{fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
+use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
-use std::fs;
 use std::path::Path;
 
 pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
-    let base = fs::canonicalize(&repo.directory).unwrap_or_else(|e| fail(e));
+    let base = open_directory(&repo.directory);
 
     let (old, mut data) = if args.replace {
         // About to be replaced, so an unreadable file only means that there is nothing to compare.

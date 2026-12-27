@@ -1,6 +1,7 @@
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Properties;
 use crate::repository::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
+use crate::style::tip;
 use crate::{print_error, print_warn};
 use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
 use lazy_static::lazy_static;
@@ -108,6 +109,27 @@ enum FilterType {
     Author,
 }
 
+impl FilterType {
+    fn from_prefix(prefix: &str) -> Option<Self> {
+        Some(match prefix {
+            "path" => FilterType::Path,
+            "name" => FilterType::Name,
+            "branch" => FilterType::Branch,
+            "active" => FilterType::Active,
+            "dirty" => FilterType::Dirty,
+            "bare" => FilterType::Bare,
+            "language" => FilterType::Language,
+            "ahead" => FilterType::Ahead,
+            "behind" => FilterType::Behind,
+            "stash" => FilterType::Stash,
+            "state" => FilterType::State,
+            "remote" => FilterType::Remote,
+            "author" => FilterType::Author,
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Debug, PartialEq)]
 enum FilterCondition {
     Exact(String),
@@ -145,22 +167,7 @@ impl ParsedFilter {
         let value = FilterValue::parse(value_str);
         let value_str = value.text.as_str();
 
-        let filter_type = match prefix {
-            "path" => FilterType::Path,
-            "name" => FilterType::Name,
-            "branch" => FilterType::Branch,
-            "active" => FilterType::Active,
-            "dirty" => FilterType::Dirty,
-            "bare" => FilterType::Bare,
-            "language" => FilterType::Language,
-            "ahead" => FilterType::Ahead,
-            "behind" => FilterType::Behind,
-            "stash" => FilterType::Stash,
-            "state" => FilterType::State,
-            "remote" => FilterType::Remote,
-            "author" => FilterType::Author,
-            _ => return None,
-        };
+        let filter_type = FilterType::from_prefix(prefix)?;
 
         let condition = if filter_type == FilterType::Active {
             let (op, duration_str) = if let Some(stripped) = value_str.strip_prefix('<') {
@@ -225,11 +232,12 @@ impl ParsedFilter {
                     match ParsedFilter::parse_with_system_offset(&repo_prop.absolute_time) {
                         Some(dt) => dt,
                         _ => {
-                            print_warn!(
-                                "{} => {} Failed to parse timestamp",
-                                repo_prop.name,
-                                repo_prop.absolute_time
-                            );
+                            let name = &repo_prop.name;
+                            if repo_prop.absolute_time.is_empty() {
+                                print_warn!("{name} has no commits, so its age is unknown");
+                            } else {
+                                print_warn!("{name} has a commit without a valid time");
+                            }
                             return false;
                         }
                     };
@@ -329,16 +337,18 @@ enum Token {
 
 struct Tokenizer<'a> {
     input: &'a str,
+    start: usize, // of the latest token
     cursor: usize,
 }
 
 impl<'a> Tokenizer<'a> {
     fn new(input: &'a str) -> Self {
-        Tokenizer { input, cursor: 0 }
+        Tokenizer { input, start: 0, cursor: 0 }
     }
 
     fn next_token(&mut self) -> Result<Token, String> {
         self.skip_whitespace();
+        self.start = self.cursor;
         if self.cursor >= self.input.len() {
             return Ok(Token::Eof);
         }
@@ -376,7 +386,6 @@ impl<'a> Tokenizer<'a> {
                 Ok(Token::Not)
             }
             _ => {
-                let start = self.cursor;
                 let mut previous = '\0';
                 while self.cursor < self.input.len() {
                     let current = self.current_char();
@@ -392,16 +401,21 @@ impl<'a> Tokenizer<'a> {
                     self.advance();
                     if opens_quote(previous, current) {
                         let Some(end) = self.input[self.cursor..].find(current) else {
-                            return Err(format!("Unterminated quote in: {}", &self.input[start..]));
+                            return Err(format!("missing closing quote in {}", self.latest_on()));
                         };
                         self.cursor += end + 1;
                     }
                     previous = current;
                 }
-                let clause = self.input[start..self.cursor].to_string();
+                let clause = self.input[self.start..self.cursor].to_string();
                 Ok(Token::FilterClause(clause))
             }
         }
+    }
+
+    /// The input from the latest token on.
+    fn latest_on(&self) -> &str {
+        &self.input[self.start..]
     }
 
     fn current_char(&self) -> char {
@@ -438,7 +452,15 @@ impl<'a> FilterParser<'a> {
             self.current_token = self.tokenizer.next_token()?;
             Ok(())
         } else {
-            Err(format!("Expected {:?}, but got {:?}", expected, self.current_token))
+            Err(self.expected("`)`"))
+        }
+    }
+
+    /// An error that shows the current token as the user typed it.
+    fn expected(&self, what: &str) -> String {
+        match &self.tokenizer.input[self.tokenizer.start..self.tokenizer.cursor] {
+            "" => format!("expected {what} at the end"),
+            found => format!("expected {what} but found `{found}`"),
         }
     }
 
@@ -456,13 +478,12 @@ impl<'a> FilterParser<'a> {
                 Ok(Expression::Not(Box::new(expr)))
             }
             Token::FilterClause(clause) => {
-                let filter = ParsedFilter::parse(&clause)
-                    .ok_or_else(|| format!("Invalid filter clause: {}", clause))?;
+                let filter = ParsedFilter::parse(&clause).ok_or_else(|| invalid_clause(&clause))?;
                 let expr = Expression::Filter(filter);
                 self.current_token = self.tokenizer.next_token()?;
                 Ok(expr)
             }
-            _ => Err(format!("Unexpected token: {:?}", self.current_token)),
+            _ => Err(self.expected("a clause such as `name:api`")),
         }
     }
 
@@ -493,9 +514,20 @@ impl<'a> FilterParser<'a> {
     fn parse(&mut self) -> Result<Expression, String> {
         let expr = self.parse_expression()?;
         if self.current_token != Token::Eof {
-            return Err(format!("Unexpected token at end of expression: {:?}", self.current_token));
+            return Err(self.expected("`&&` or `||`"));
         }
         Ok(expr)
+    }
+}
+
+/// Why `ParsedFilter::parse` refused a clause.
+fn invalid_clause(clause: &str) -> String {
+    match clause.split_once(':') {
+        None => format!("`{clause}` has no prefix, as in `name:{clause}`"),
+        Some((prefix, _)) if FilterType::from_prefix(prefix).is_none() => {
+            format!("unknown prefix `{prefix}:`")
+        }
+        Some(_) => format!("`{clause}` has an invalid value"),
     }
 }
 
@@ -519,19 +551,11 @@ pub fn parse_filter(filter_str: &str) -> Option<Filter> {
         return None;
     }
 
-    let mut parser = match FilterParser::new(filter_str) {
-        Ok(p) => p,
-        Err(e) => {
-            // Falling back to "no filter" would run commands in every repository.
-            print_error!("Error parsing filter expression: {}", e);
-            std::process::exit(1);
-        }
-    };
-
-    match parser.parse() {
+    match FilterParser::new(filter_str).and_then(|mut parser| parser.parse()) {
         Ok(expr) => Some(Filter(expr)),
         Err(e) => {
-            print_error!("Error parsing filter expression: {}", e);
+            // Falling back to "no filter" would run commands in every repository.
+            print_error!("invalid filter: {}{}", e, tip("see `gitter help filters`"));
             std::process::exit(1);
         }
     }

@@ -353,6 +353,7 @@ mod integration {
     pub mod help_tests;
     pub mod ignore_tests;
     pub mod list_tests;
+    pub mod message_tests;
     pub mod meta_tests;
     pub mod output_tests;
     pub mod placeholders_tests;
