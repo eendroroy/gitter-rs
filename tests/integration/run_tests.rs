@@ -338,3 +338,53 @@ fn fail_fast_lets_running_jobs_finish() {
     assert_eq!(err, "failed  tool  exit status 1\n2 ok, 1 failed\n");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn plain_prints_only_what_the_commands_print() {
+    let root = workspace("plain");
+    let never = ["-i", "never", "-c", "never"];
+    let commands = [
+        &["exec", "--", "echo", "hi"][..],
+        &["bash", "--", "echo {_name_}; echo problem >&2"],
+        &["git", "--", "rev-parse", "--is-bare-repository"],
+        &["exec", "--", "false"],
+    ];
+    for command in commands {
+        let expected = run(&root, &[&never[..], command].concat());
+        let (name, rest) = command.split_first().unwrap();
+        let after_name = [&[*name, "--plain"], rest].concat();
+        assert_eq!(run(&root, &[&["--plain"], command].concat()), expected, "{command:?}");
+        assert_eq!(run(&root, &after_name), expected, "{command:?}");
+        let jobs = [&["--plain", "-j3"], command].concat();
+        assert_eq!(run(&root, &jobs).1, expected.1, "{command:?}");
+    }
+    let hi = run(&root, &["--plain", "exec", "echo", "hi"]);
+    assert_eq!(hi, (0, "hi\n".repeat(3), String::new()));
+    // Failures are still reported, on stderr.
+    let (status, out, err) = run(&root, &["--plain", "exec", "false"]);
+    assert_eq!((status, out.as_str()), (1, ""));
+    assert!(err.ends_with("3 failed\n"), "{err}");
+
+    // The options for the separate lines win, wherever they are.
+    for args in [
+        &["--plain", "-c", "always", "exec", "echo", "hi"][..],
+        &["-c", "always", "exec", "--plain", "echo", "hi"],
+        &["--plain", "exec", "-c", "always", "echo", "hi"],
+    ] {
+        let (_, out, _) = run(&root, args);
+        assert_eq!(out, ["$ echo hi\nhi\n"; 3].join("\n"), "{args:?}");
+    }
+    let info = ["--plain", "-i", "always", "exec", "echo", "hi"];
+    assert_eq!(run(&root, &info).1, "tool\nhi\n\napps/web\nhi\n\nlibs/api\nhi\n");
+
+    // A dry run still shows the commands.
+    let (_, out, _) = run(&root, &["--plain", "-n", "exec", "echo", "hi"]);
+    assert_eq!(out, "$ echo hi\n".repeat(3));
+    // After the program, it belongs to the program.
+    let (_, out, _) = run(&root, &["--plain", "exec", "echo", "--plain"]);
+    assert_eq!(out, "--plain\n".repeat(3));
+    let (status, _, err) = run(&root, &["--plain", "list"]);
+    let expected = "error: --plain before the command applies to git, exec, bash and script only\n";
+    assert!(status == 2 && err.starts_with(expected), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}

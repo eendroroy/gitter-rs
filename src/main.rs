@@ -75,6 +75,7 @@ async fn main() {
         )),
         HowArgs { jobs: Some(_), .. } => Some(("--jobs", "git, exec, bash and script")),
         HowArgs { fail_fast: true, .. } => Some(("--fail-fast", "git, exec, bash and script")),
+        HowArgs { plain: true, .. } => Some(("--plain", "git, exec, bash and script")),
         _ => None,
     };
     if let Some((option, commands)) = misplaced {
@@ -85,6 +86,7 @@ async fn main() {
     output.dry_run = cli.how.dry_run || how.dry_run;
     output.jobs = how.jobs.or(cli.how.jobs).unwrap_or(1).into();
     output.fail_fast = cli.how.fail_fast || how.fail_fast;
+    output.plain = cli.how.plain || how.plain;
     let output = &output;
 
     match command {

@@ -63,9 +63,10 @@ These options can be used with repository commands and may appear before or afte
 | `--color <WHEN>` | Color `gitter`'s own output: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
 | `-j`, `--jobs <N>` | For `git`, `exec`, `bash` and `script`: run in `N` repositories at once. Defaults to `1`. See [several at once](#several-at-once). |
 | `--fail-fast` | For `git`, `exec`, `bash` and `script`: skip the remaining repositories after a failure. See [exit status](#exit-status). |
+| `--plain` | For `git`, `exec`, `bash` and `script`: print only what the commands print, without the repository and command lines. |
 | `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. For `meta init`, `add`, `remove`, `dump` and `sync`: show what would change, without changing it. |
 
-Put `--dry-run`, `--jobs` and `--fail-fast` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, `--dry-run` can go before `meta`, after it, or after its subcommand: `gitter --dry-run meta sync`, `gitter meta --dry-run sync` and `gitter meta sync --dry-run` are the same. `meta sync` has a `--jobs` of its own, which goes after `sync`.
+Put `--dry-run`, `--jobs`, `--fail-fast` and `--plain` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, `--dry-run` can go before `meta`, after it, or after its subcommand: `gitter --dry-run meta sync`, `gitter meta --dry-run sync` and `gitter meta sync --dry-run` are the same. `meta sync` has a `--jobs` of its own, which goes after `sync`.
 
 ### Sorting and templates
 
@@ -131,7 +132,7 @@ With `--fail-fast`, no further repositories are started after the first failure,
 
 If no repository is found, or none matches the filter, `gitter` says so on standard error and exits with status 0. `list --json` prints `[]` instead.
 
-An empty line separates the repositories, except in a dry run and with `-q`. With both `--show-info never` and `--show-command never`, standard output holds only what the commands print.
+An empty line separates the repositories, except in a dry run and with `-q`. With `--plain`, standard output holds only what the commands print: `gitter --plain exec cat VERSION | sort -u`. It is short for `--show-info never --show-command never`. If you also give one of these options, that option decides: `--plain --show-info always` hides only the commands. A dry run still shows the commands.
 
 The command after `$` is quoted for POSIX shells such as `sh`, `bash` and `zsh`, so you can copy it. It shows the values of placeholders as plain text, even inside code for a shell, so check it before you paste it if a name may contain special characters.
 

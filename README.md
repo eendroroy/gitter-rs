@@ -98,6 +98,7 @@ gitter -- -c color.ui=never log -1       # `--` for git flags clashing with gitt
 gitter exec cargo test                   # run any program
 gitter exec echo '{_name_}'              # placeholders
 gitter exec -q make                      # hide stdout
+gitter --plain exec cat VERSION          # only what the commands print
 gitter exec --fail-fast cargo test       # stop after the first failure
 gitter bash 'ls | wc -l'                 # bash -c
 

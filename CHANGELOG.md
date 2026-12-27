@@ -17,6 +17,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - `{_repo_}` stands for a project's folder and name together, such as `libs/api`.
 - `--jobs` runs a command in several projects at once, which saves time with slow ones: `gitter -j8 fetch`. The results still come in the same order, and are not mixed up.
 - `gitter script` can pass arguments to the script. Put them after `--`: `gitter script task.sh -- first second`. This also means that `--` can no longer stand before the name of the script.
+- `--plain` prints only what the commands print, for example to pass it on to another program. It is short for `-i never -c never`.
 - `--fail-fast` stops after the first project where a command fails, and says how many were skipped.
 - `--sort` takes short names such as `time`, `size` or `commits`: `gitter ls --sort time --reverse` shows the latest work first.
 - `--color` turns the colors of `gitter`'s own text on (`always`) or off (`never`).
@@ -37,7 +38,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - **Breaking:** In that line, a missing detail is shown as `-`, also if you choose the layout with `--info-template`. A project without commits says `no commits` instead of `detached`. The commands you run still get the same values as before.
 - If you put more than one space between two details in `--info-template`, they are kept.
 - **Breaking:** When a command fails in some projects, the end of the output lists them in neat rows, with a total such as `4 ok, 2 failed`. Before, each had a long line starting with `ERR:  Command failed in`.
-- **Breaking:** An empty line separates the projects when you run a command in all of them. To get only what the commands print, use `-i never -c never`, as before.
+- **Breaking:** An empty line separates the projects when you run a command in all of them. To get only what the commands print, use `--plain`, or `-i never -c never` as before.
 - **Breaking:** The command shown after `$` has quotes where they are needed, so you can copy it: `$ git commit -m 'two words'`.
 - `--dry-run` can also stand before or right after `meta`, as in `gitter --dry-run meta sync`. Before, that was an error.
 - `--dry-run` says how many projects the command would run in.

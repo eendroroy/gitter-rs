@@ -4,13 +4,13 @@ use clap::Args;
 /// Controls what is printed around each command's output
 #[derive(Args, Debug, Clone)]
 pub struct OutputArgs {
-    /// Show or hide the command being executed
-    #[arg(short = 'c', long, value_name = "WHEN", default_value = "always", global = true)]
-    pub show_command: BoolChoice,
+    /// Show or hide the command being executed [default: always]
+    #[arg(short = 'c', long, value_name = "WHEN", global = true)]
+    pub show_command: Option<BoolChoice>,
 
-    /// Show or hide the repository info line
-    #[arg(short = 'i', long, value_name = "WHEN", default_value = "always", global = true)]
-    pub show_info: BoolChoice,
+    /// Show or hide the repository info line [default: always]
+    #[arg(short = 'i', long, value_name = "WHEN", global = true)]
+    pub show_info: Option<BoolChoice>,
 
     /// Hide the command's stdout
     #[arg(short, long, global = true)]
@@ -31,4 +31,23 @@ pub struct OutputArgs {
     /// Set from the `--fail-fast` flag of the command being run
     #[arg(skip)]
     pub fail_fast: bool,
+
+    /// Set from the `--plain` flag of the command being run
+    #[arg(skip)]
+    pub plain: bool,
+}
+
+impl OutputArgs {
+    pub fn shows_info(&self) -> bool {
+        self.shows(&self.show_info)
+    }
+
+    pub fn shows_command(&self) -> bool {
+        self.shows(&self.show_command)
+    }
+
+    /// `--plain` only changes the default, so that it never overrules another option.
+    fn shows(&self, choice: &Option<BoolChoice>) -> bool {
+        choice.as_ref().map_or(!self.plain, |choice| *choice == BoolChoice::Always)
+    }
 }

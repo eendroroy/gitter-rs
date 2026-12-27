@@ -20,8 +20,8 @@ where
     F: FnMut(&Properties) -> (String, Command),
 {
     note_if_none(repo, repos);
-    let show_info = output.show_info == BoolChoice::Always;
-    let show_command = output.show_command == BoolChoice::Always;
+    let show_info = output.shows_info();
+    let show_command = output.shows_command();
     if show_info {
         warn_unknown_placeholders("--info-template", &repo.info_template);
     }
@@ -32,13 +32,15 @@ where
         if separate && index > 0 {
             println!();
         }
-        print_info_line(
-            &repo.info_template,
-            &repos.props[index],
-            Some(repos.lens),
-            &repo.align,
-            &output.show_info,
-        );
+        if show_info {
+            print_info_line(
+                &repo.info_template,
+                &repos.props[index],
+                Some(repos.lens),
+                &repo.align,
+                &BoolChoice::Always,
+            );
+        }
         if output.dry_run || show_command {
             println!("$ {}", shown);
         }

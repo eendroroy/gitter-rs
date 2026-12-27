@@ -15,4 +15,8 @@ pub struct HowArgs {
     /// Skip the remaining repositories after a failure. Commands that already run may finish
     #[arg(long)]
     pub fail_fast: bool,
+
+    /// Print only what the commands print, unless --show-info or --show-command says otherwise
+    #[arg(long)]
+    pub plain: bool,
 }
