@@ -6,7 +6,7 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
-These changes are finished but not in a released version yet. They are mostly about `gitter meta`, which keeps a list of your projects in a file so you can download them all again later.
+These changes are finished but not in a released version yet. You can run commands in several projects at once, sort by time or size, and see every detail of a project. `gitter meta`, which keeps a list of your projects in a file so you can download them all again later, and the output are clearer too. If you use `gitter` in scripts, read the lines marked **Breaking** first.
 
 ### New
 
@@ -16,7 +16,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - `gitter meta status --json` has a `reason` when a project has no remote (`no-remote`), no branch (`detached`) or no commits (`no-commits`).
 - `{_repo_}` stands for a project's folder and name together, such as `libs/api`.
 - `--jobs` runs a command in several projects at once, which saves time with slow ones: `gitter -j8 fetch`. The results still come in the same order, and are not mixed up.
-- `gitter script` can pass arguments to the script. Put them after `--`: `gitter script task.sh -- first second`. This also means that `--` can no longer stand before the name of the script.
+- `gitter script` can pass arguments to the script. Put them after `--`: `gitter script task.sh -- first second`.
 - `gitter list --long` shows all details of each project, such as its remotes, unpushed commits, contributors and lines of code, on several lines. `-l` is short for it.
 - `gitter list --json` gives the number of contributors, and the lines of code in each language.
 - `--plain` prints only what the commands print, for example to pass it on to another program. It is short for `-i never -c never`.
@@ -26,6 +26,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 
 ### Changed
 
+- **Breaking:** In `gitter script`, `--` can no longer stand before the name of the script, because what follows it now goes to the script. Instead of `gitter script -S bash -- task.sh`, write `gitter script -S bash task.sh`.
+- **Breaking:** A `--sort` that is neither a placeholder nor a known name, such as `--sort foo`, is an error. Before, it was ignored.
 - **Breaking:** `gitter meta dump`, which saves the projects it finds to the list, no longer forgets the ones it doesn't find. To start the list afresh, as it did before, add `--replace`.
 - **Breaking:** The output is tidier: one line per project in neat columns, with a total at the end. If you have a script that reads the old text, it needs an update.
 - `gitter meta dump` tells you everything it added, updated or removed.
@@ -35,7 +37,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - **Breaking:** Error messages start with `error:` and warnings with `warning:`, instead of `ERR:` and `WARN:`. They are easier to understand, and many tell you what to do next.
 - If no project is found, or none matches your filter, `gitter` says so. Before, it printed nothing.
 - `--sort` compares numbers, sizes and dates by their value, so 9 comes before 10. Before, it compared them as text.
-- If you mistype a placeholder in `--info-template` or `--sort`, `gitter` warns you. A `--sort` that is neither a placeholder nor a known name is an error.
+- If you mistype a placeholder in `--info-template` or `--sort`, `gitter` warns you.
 - **Breaking:** The line about each project is easier to read: it has a column for the name, branch, commit, age, author and `bare`. For the old layout, use `-t '{_path:r_}{_name_} {_bare_} on {_branch:n_} [{_hash:8_}] by {_author:n_} {_time:r_}'`. If a script reads the output of `gitter list`, use `--json`, which does not change with the layout.
 - **Breaking:** In that line, a missing detail is shown as `-`, also if you choose the layout with `--info-template`. A project without commits says `no commits` instead of `detached`. The commands you run still get the same values as before.
 - If you put more than one space between two details in `--info-template`, they are kept.
