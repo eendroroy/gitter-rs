@@ -77,8 +77,8 @@ macro_rules! define_holders {
                     concat!(
                         "{header}Gitter Template Placeholders{header:#}\n\n",
                         "{usage}Usage:{usage:#}\n",
-                        "  Pass these tags within string sequences to dynamically extract local repository data.\n",
-                        "  Example: {literal}gitter bash{literal:#} {placeholder}-- echo \"Current branch name is: {{_branch:n_}}\"{placeholder:#}\n\n",
+                        "  Use these tags in commands and templates. Each one is replaced with a detail of the repository.\n",
+                        "  Example: {literal}gitter bash{literal:#} {placeholder}'echo {{_branch:n_}}'{placeholder:#}\n\n",
                         "{header}Available Placeholders:{header:#}\n"
                     ),
                     header = $header,
@@ -132,14 +132,14 @@ define_holders! {
     }
 
     {
-        "path:r", "{_path:r_}", "The relative path from your execution context.",
+        "path:r", "{_path:r_}", "Folder that contains the repository, relative to the working directory. Empty at the top.",
 
         |s, _c| s.relative_path.clone(),
         |s, _c, l| apply_style(&s.relative_path, l.map(|i| i.relative_path), Some(&STYLE.path))
     }
 
     {
-        "path:a", "{_path:a_}", "The complete absolute file path on the system filesystem.",
+        "path:a", "{_path:a_}", "Absolute path of the folder that contains the repository.",
 
         |s, _c| s.absolute_path.clone(),
         |s, _c, l| apply_style(&s.absolute_path, l.map(|i| i.absolute_path), Some(&STYLE.path))
@@ -153,7 +153,7 @@ define_holders! {
     }
 
     {
-        "branch:n", "{_branch:n_}", "The active checked-out Git branch head.",
+        "branch:n", "{_branch:n_}", "Name of the current branch.",
 
         |s, _c| s.branch.clone(),
         |s, _c, l| {
@@ -170,14 +170,14 @@ define_holders! {
     }
 
     {
-        "hash:f", "{_hash:f_}", "The full 40-character Git commit hash string.",
+        "hash:f", "{_hash:f_}", "Full hash of the latest commit.",
 
         |s, _c| s.commit_hash.clone(),
         |s, _c, _l| apply_style(&s.commit_hash, None, Some(&STYLE.commit_hash))
     }
 
     {
-        "hash", "{_hash:<n>_}", "A variable length commit SHA slice where 'n' is any integer. Ex: {literal}{_hash:12_}{literal:#} = 12-characters)",
+        "hash", "{_hash:<n>_}", "A variable length commit SHA slice where 'n' is any integer. Ex: {literal}{_hash:12_}{literal:#} (12 characters)",
 
         |s, caps| {
             if let Some(c) = caps
@@ -212,35 +212,35 @@ define_holders! {
     }
 
     {
-        "author:e", "{_author:e_}", "The email marker boundary of the commit author.",
+        "author:e", "{_author:e_}", "Email of the latest commit's author.",
 
         |s, _c| s.author_email.clone(),
         |s, _c, l| apply_style(&s.author_email, l.map(|i| i.author_email), Some(&STYLE.author_email))
     }
 
     {
-        "author:n", "{_author:n_}", "The name signature of the individual behind the latest commit.",
+        "author:n", "{_author:n_}", "Name of the latest commit's author.",
 
         |s, _c| s.author_name.clone(),
         |s, _c, l| apply_style(&s.author_name, l.map(|i| i.author_name), Some(&STYLE.author_name))
     }
 
     {
-        "time:r", "{_time:r_}", "The human-readable relative time interval (e.g., '2h').",
+        "time:r", "{_time:r_}", "Age of the latest commit in one unit (e.g., '2 h').",
 
         |s, _c| s.relative_time.clone(),
         |s, _c, l| apply_style(&s.relative_time, l.map(|i| i.relative_time), Some(&STYLE.relative_time))
     }
 
     {
-        "time:rc", "{_time:rc_}", "The human-readable relative time (more granular breakdown) interval (e.g., '2mo6y').",
+        "time:rc", "{_time:rc_}", "Age of the latest commit in more than one unit (e.g., '6 y 2 mo').",
 
         |s, _c| s.relative_time_combined.clone(),
         |s, _c, l| apply_style(&s.relative_time_combined, l.map(|i| i.relative_time_combined), Some(&STYLE.relative_time))
     }
 
     {
-        "time:a", "{_time:a_}", "The precise absolute date stamp signature format.",
+        "time:a", "{_time:a_}", "Date and time of the latest commit.",
 
         |s, _c| s.absolute_time.clone(),
         |s, _c, l| apply_style(&s.absolute_time, l.map(|i| i.absolute_time), Some(&STYLE.absolute_time))

@@ -7,7 +7,9 @@ gitter [OPTIONS] <COMMAND>
 gitter [OPTIONS] <GIT_ARGS>...
 ```
 
-Run `gitter --help` or `gitter <COMMAND> --help` for command-line help.
+Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the [changelog](CHANGELOG.md) for what changed in each release.
+
+Contents: [Common options](#common-options) · [Commands](#commands) · [Filter expressions](#filter-expressions) · [Placeholders](#placeholders) · [Ignore repositories](#ignore-repositories)
 
 ## Common options
 
@@ -27,7 +29,7 @@ These options can be used with repository commands and may appear before or afte
 | `-q`, `--quiet` | Hide the child command's standard output. |
 | `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. |
 
-Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it.
+Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it. For `meta`, it goes after the subcommand (`gitter meta sync --dry-run`).
 
 ### Exit status
 
@@ -91,7 +93,7 @@ gitter -- -c color.ui=never log -1
 
 ```sh
 gitter exec cargo test
-gitter e -q basename '{_path:a_}'
+gitter e echo '{_name_} is in {_path:a_}'
 gitter exec --filter 'name:service+' cargo test --workspace
 ```
 
@@ -193,7 +195,7 @@ The topics describe placeholders, `.gitterignore` files, filter expressions, and
 
 ## Filter expressions
 
-Use `-f`/`--filter` with one or more clauses. Combine clauses with `&&` (AND), `||` (OR), `!` (NOT), and parentheses.
+Use `-f`/`--filter` with one or more clauses. Combine clauses with `&&` (AND), `||` (OR), `!` (NOT), and parentheses. A single `&` or `|` works too.
 
 ```sh
 gitter list -f 'name:api'
@@ -209,6 +211,8 @@ Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `ba
 | `value+` | Starts with `value` |
 | `+value` | Ends with `value` |
 | `+value+` | Contains `value` |
+
+`path:` compares the directory that contains the repository, relative to the workspace and ending in `/`. A repository `services/api` matches `path:services/` or `path:services+`, and one at the top of the workspace has an empty path.
 
 Quote a value that contains spaces or any of `( ) & | !`, and keep `+` wildcards outside the quotes:
 
@@ -237,13 +241,7 @@ gitter list -f 'remote:+github.com+'
 
 ## Placeholders
 
-In `bash` snippets and `script --placeholder`, values are passed to the shell as `GITTER_PH_<n>` environment variables rather than pasted into the code, so repository content such as commit messages is not executed. Only plain numbers, such as a commit count, are pasted, so they can be used in arithmetic. Avoid feeding text values back into `eval`, a nested shell or an arithmetic expression.
-
-`exec` does the same for the code given to a shell, as in `gitter exec sh -c 'echo {_name_}'`. The arguments of any other program, and of Git, get the plain values, so do not use a placeholder in an argument that is run as code, as in `env sh -c`, `ssh`, `python -c` or `git submodule foreach`.
-
-A placeholder can be written bare, inside either kind of quotes, or in a heredoc. In PowerShell, a command whose path contains one needs the call operator and quotes: `& "./{_name_}/run.sh"`.
-
-Placeholders use the `{_tag_}` form and can appear in info templates, sort templates, command arguments, Bash snippets, and—when `--placeholder` is enabled—script contents. See `gitter help placeholders` for their detailed descriptions.
+Placeholders use the `{_tag_}` form and can appear in info templates, sort templates, command arguments, Bash snippets, and—when `--placeholder` is enabled—script contents. See `gitter help placeholders` for the same list on the command line. The repository's own absolute path is `{_path:a_}{_name_}`.
 
 | Placeholder | Value |
 | --- | --- |
@@ -251,9 +249,9 @@ Placeholders use the `{_tag_}` form and can appear in info templates, sort templ
 | `{_remote:f_}` | Fetch URL |
 | `{_remote:p_}` | Push URL |
 | `{_name_}` | Repository directory name |
-| `{_path:r_}` | Relative repository parent path |
-| `{_path:a_}` | Absolute repository path |
-| `{_nesting_}` | Repository nesting depth |
+| `{_path:r_}` | Directory that contains the repository, relative to the workspace, ending in `/` (empty at the top) |
+| `{_path:a_}` | Absolute path of the directory that contains the repository, ending in `/` |
+| `{_nesting_}` | Number of directories between the workspace and the repository |
 | `{_branch:n_}` | Current branch name |
 | `{_branch:c_}` | Number of branches |
 | `{_hash:f_}` | Full commit hash |
@@ -281,9 +279,17 @@ Placeholders use the `{_tag_}` form and can appear in info templates, sort templ
 | `{_user:e_}` | Configured `user.email` |
 | `{_commit:s_}` | Latest commit summary |
 
+### Placeholders in shell code
+
+In `bash` snippets and `script --placeholder`, values are passed to the shell as `GITTER_PH_<n>` environment variables rather than pasted into the code, so repository content such as commit messages is not executed. Only plain numbers, such as a commit count, are pasted, so they can be used in arithmetic. Avoid feeding text values back into `eval`, a nested shell or an arithmetic expression.
+
+`exec` does the same for the code given to a shell, as in `gitter exec sh -c 'echo {_name_}'`. The arguments of any other program, and of Git, get the plain values, so do not use a placeholder in an argument that is run as code, as in `env sh -c`, `ssh`, `python -c` or `git submodule foreach`.
+
+A placeholder can be written bare, inside either kind of quotes, or in a heredoc. In PowerShell, a command whose path contains one needs the call operator and quotes: `& "./{_name_}/run.sh"`.
+
 ## Ignore repositories
 
-Place a `.gitterignore` file in a workspace directory to exclude matching repositories during discovery. Patterns are relative to the directory containing that file:
+Place a `.gitterignore` file in a workspace directory to exclude matching repositories during discovery. Patterns are relative to the directory containing that file, and match the path from there, not just the name: `legacy` does not ignore `services/legacy`.
 
 ```text
 # Ignore one repository path

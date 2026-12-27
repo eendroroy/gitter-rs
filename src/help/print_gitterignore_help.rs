@@ -9,15 +9,15 @@ macro_rules! gitterignore_template {
 {usage}Description:{usage:#}
   The {literal}{IGNORE_FILE}{literal:#} file specifies repositories to be ignored by gitter.
   Each line is a pattern. Empty lines and lines starting with {literal}#{literal:#} are comments.
-  All path should be relative to the {IGNORE_FILE} file.
+  All paths are relative to the {IGNORE_FILE} file.
 
 {header}Patterns:{header:#}
   Patterns are interpreted based on their format:
 
-  {literal}path/to/repo{literal:#}  - Ignores repositories with the exact relative path or name.
-  {literal}prefix*{literal:#}       - Ignores repositories whose relative path or name starts with a given prefix.
-  {literal}dir_name/*{literal:#}    - Ignores repositories if their immediate sub-directory is an exact name.
-  {literal}dir_prefix*/*{literal:#} - Ignores repositories if their immediate sub-directory starts with a given prefix.
+  {literal}path/to/repo{literal:#}  - Ignores repositories with exactly this relative path.
+  {literal}prefix*{literal:#}       - Ignores repositories whose relative path starts with this prefix.
+  {literal}dir_name/*{literal:#}    - Ignores repositories inside this top-level directory.
+  {literal}dir_prefix*/*{literal:#} - Ignores repositories inside top-level directories that start with this prefix.
 "
     };
 }

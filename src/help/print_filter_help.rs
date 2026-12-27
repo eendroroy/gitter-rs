@@ -21,7 +21,7 @@ macro_rules! help_template {
   A filter clause follows the format: {literal}[!] <prefix>:<value_pattern>{literal:#}
 
 {header}Prefixes:{header:#}
-  - {literal}path{literal:#}     Filters by the relative path of the repository.
+  - {literal}path{literal:#}     Filters by the folder that contains the repository, relative to the workspace, with a {literal}/{literal:#} at the end.
   - {literal}name{literal:#}     Filters by the name of the repository.
   - {literal}branch{literal:#}   Filters by the current branch name.
   - {literal}dirty{literal:#}    Filters by uncommitted changes. (Takes no value. ie. - {literal}dirty:{literal:#})
@@ -59,7 +59,7 @@ macro_rules! help_template {
 
 {header}Examples:{header:#}
   - {literal}name:my-repo{literal:#}                 Matches repositories with the exact name {literal}my-repo{literal:#}.
-  - {literal}path:src/projects+{literal:#}           Matches repositories whose relative path starts with {literal}src/projects{literal:#}.
+  - {literal}path:src/projects+{literal:#}           Matches repositories in a folder whose relative path starts with {literal}src/projects{literal:#}.
   - {literal}branch:+main{literal:#}                 Matches repositories whose current branch ends with {literal}main{literal:#}.
   - {literal}name:+feature+{literal:#}               Matches repositories whose name contains {literal}feature{literal:#}.
   - {literal}active:<7d{literal:#}                   Matches repositories with a last commit within the last 7 days.

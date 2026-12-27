@@ -8,17 +8,14 @@ It is designed for monorepo-adjacent workflows, workspace maintenance, and bulk 
 
 ## Features
 
-- Automatically discovers Git repositories recursively
-- Concurrent repository scanning and status collection using Tokio
-- Placeholder system for dynamic command templating
-- Colored and aligned repository status output
-- Run:
-    - Git commands
-    - Arbitrary shell commands
-    - Script files
-    - Bash expressions
-- Shell completion generation
-- Configurable output templates
+- Finds the Git repositories in a directory tree, and reads their details concurrently
+- Runs Git commands, programs, Bash snippets and script files in each of them
+- Filters repositories by name, path, branch, language, age, uncommitted or unpushed work, and more
+- Placeholders for repository details in commands, scripts and templates
+- Previews commands with `--dry-run`
+- Records the repositories of a workspace in a file, to clone and check them later
+- Colored and aligned output with a configurable template, or JSON for scripts
+- Shell completions
 
 ## Installation
 
@@ -87,14 +84,18 @@ gitter help filters  # topics: placeholders, gitterignore, filters, completions
 ```bash
 gitter list                              # list repositories (aliases: ls, l)
 gitter ls -d 3 -f 'branch:master'        # deeper search, filtered
+gitter ls -f 'dirty: || ahead:'          # uncommitted or unpushed work
+gitter ls --json                         # every detail, for scripts
 
 gitter pull                              # $(git pull) in every repo
+gitter --dry-run pull                    # show what would run, without running it
 gitter git checkout develop              # same as above, explicit
 gitter -f '! name:gitter-rs' status -s   # gitter options go before git args
 gitter -- -c color.ui=never log -1       # `--` for git flags clashing with gitter's
 
 gitter exec cargo test                   # run any program
-gitter exec -q basename '{_path:a_}'     # placeholders, hide stdout
+gitter exec echo '{_name_}'              # placeholders
+gitter exec -q make                      # hide stdout
 gitter bash 'ls | wc -l'                 # bash -c
 
 gitter script ./task.sh                  # run a script (uses $SHELL)
@@ -103,7 +104,8 @@ gitter script ./task.sh --shell zsh -P   # pick shell, process placeholders
 gitter meta init                         # create .gitter.meta.toml
 gitter meta add https://host/repo.git -b main --clone
 gitter meta remove repo                  # alias: rm (never deletes from disk)
-gitter meta dump --prune                 # record repos found in the workspace
+gitter meta dump                         # record repos found in the workspace
+gitter meta dump --prune                 # also forget the ones that are gone
 gitter meta sync -j 8 --dry-run          # preview parallel clones
 gitter meta                              # status: ok / dirty / missing / wrong-remote / wrong-branch / untracked
 gitter meta list                         # alias: ls (--json for scripts)
