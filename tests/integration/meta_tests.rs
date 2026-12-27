@@ -587,3 +587,67 @@ fn meta_totals_have_a_fixed_order() {
     let totals = "6 to add, 1 to update, 1 to remove, 1 to skip (dry run, nothing changed)\n";
     assert_eq!(err(&o), totals);
 }
+
+/// The paths in the JSON that `gitter meta` prints.
+fn paths(o: &Output) -> Vec<String> {
+    let rows: Vec<serde_json::Value> = serde_json::from_slice(&o.stdout).unwrap();
+    rows.iter().map(|row| row["path"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn meta_status_and_list_follow_the_filter() {
+    let sb = every_state("filter");
+    for (filter, recorded, untracked) in [
+        ("name:clean", &["clean"][..], &[][..]),
+        ("name:+e+ && ! name:clean", &["bare", "gone", "head", "other"], &["extra"]),
+        ("dirty:", &["dirty"], &[]),
+        // What is checked out counts, or the recorded branch if nothing is there.
+        ("branch:dev", &["branch"], &[]),
+        ("name:gone && branch:main && remote:+remote", &["gone"], &[]),
+        ("name:gone && ! dirty:", &["gone"], &[]),
+        ("name:extra", &[], &["extra"]),
+    ] {
+        let both: Vec<_> = recorded.iter().chain(untracked).copied().collect();
+        assert_eq!(paths(&sb.gitter(&["status", "--json", "-f", filter])), both, "{filter}");
+        assert_eq!(paths(&sb.gitter(&["list", "--json", "-f", filter])), recorded, "{filter}");
+    }
+
+    // Problems elsewhere do not count.
+    let o = sb.gitter(&["-f", "name:clean"]);
+    assert_eq!((out(&o).as_str(), err(&o).as_str()), ("ok            clean  main\n", "1 ok\n"));
+    assert!(o.status.success());
+
+    let o = sb.gitter(&["-f", "name:gone && active:<7d"]);
+    let warning = "warning: gone is not cloned yet, so its age is unknown\n";
+    let none = "No repositories match the filter (8 recorded).\n";
+    assert_eq!((out(&o), err(&o)), (String::new(), format!("{warning}{none}")));
+    let o = sb.gitter(&["list", "-f", "name:nothing"]);
+    assert_eq!((out(&o).as_str(), err(&o).as_str()), ("", none));
+}
+
+#[test]
+fn meta_sync_clones_only_what_matches_the_filter() {
+    let sb = Sandbox::new("filter-sync");
+    for (name, branch) in [("one", "main"), ("two", "dev"), ("three", "dev")] {
+        let o = sb.gitter(&["add", &sb.remote, "-p", "libs", "-N", name, "-b", branch]);
+        assert!(o.status.success(), "{}", err(&o));
+    }
+    let before = sb.metafile();
+    let there = |name: &str| sb.ws.join("libs").join(name).exists();
+
+    let o = sb.gitter(&["sync", "-f", "name:nothing"]);
+    assert_eq!(err(&o), "No repositories match the filter (3 recorded).\n");
+    let o = sb.gitter(&["sync", "-n", "-f", "path:libs/ && name:one"]);
+    assert_eq!(err(&o), "1 to clone (dry run, nothing changed)\n");
+    assert!(!sb.ws.join("libs").exists());
+
+    let o = sb.gitter(&["sync", "-f", "branch:dev && ! name:three"]);
+    assert_eq!(err(&o), "1 cloned\n");
+    assert_eq!((there("one"), there("two"), there("three")), (false, true, false));
+
+    let o = sb.gitter(&["sync", "-f", "name:x || oops"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert!(err(&o).starts_with("error: invalid filter"), "{}", err(&o));
+    assert_eq!((there("one"), there("three")), (false, false));
+    assert_eq!(sb.metafile(), before);
+}

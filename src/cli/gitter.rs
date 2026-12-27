@@ -1,3 +1,4 @@
+mod attached_values;
 mod bool_choice;
 mod color_choice;
 mod completion_args;
@@ -16,6 +17,7 @@ use clap::builder::styling::Color::Ansi;
 use clap::builder::styling::Style;
 use clap::{Parser, Subcommand};
 
+pub use attached_values::expand_attached_values;
 pub use bool_choice::BoolChoice;
 pub use color_choice::ColorChoice;
 pub use completion_args::CompletionArgs;

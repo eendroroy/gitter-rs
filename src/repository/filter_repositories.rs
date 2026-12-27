@@ -233,7 +233,9 @@ impl ParsedFilter {
                         Some(dt) => dt,
                         _ => {
                             let name = &repo_prop.name;
-                            if repo_prop.absolute_time.is_empty() {
+                            if repo_prop.repo_path.is_empty() {
+                                print_warn!("{name} is not cloned yet, so its age is unknown");
+                            } else if repo_prop.absolute_time.is_empty() {
                                 print_warn!("{name} has no commits, so its age is unknown");
                             } else {
                                 print_warn!("{name} has a commit without a valid time");

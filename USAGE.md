@@ -46,7 +46,7 @@ $ git status -s
 
 ## Common options
 
-These options can be used with repository commands and may appear before or after the command name.
+These options can be used with repository commands and may appear before or after the command name. A value can follow its short option directly: `-d3` is the same as `-d 3`.
 
 | Option | Explanation |
 | --- | --- |
@@ -235,6 +235,8 @@ url = "https://example.com/team/cli.git"
 - `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. A `wrong-branch` row says what is checked out instead: `on <branch>`, `HEAD is detached`, or `no commits yet`. `--json` prints the same results as an array, with the remote or branch it found in `actual` if that is a wrong one. If there is none, `actual` is `null` and `reason` says why: `no-remote`, `detached` or `no-commits`. Every entry has the keys `path`, `url`, `branch`, `status`, `actual` and `reason`; `url` and `branch` are `null` for an untracked repository. Totals always come in the same order.
 - `list` prints recorded repositories. `--json` prints them as an array. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
+
+`status`, `sync` and `list` follow `--filter`, so `gitter meta sync -f 'path:libs/'` clones only what belongs in `libs`. The filter checks the repository on disk. If it is not cloned yet, the filter checks its recorded path, name, URL and branch, and everything else counts as empty: `dirty:` does not match it, and `! dirty:` does. `dump` records only the repositories that match. `init`, `add` and `remove` ignore the filter.
 
 All of them print one row per repository: what happened, its path, its recorded branch (`-` if there is none), and details such as the URL. `list` has no first column.
 

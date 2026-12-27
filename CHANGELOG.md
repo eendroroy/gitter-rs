@@ -46,6 +46,8 @@ These changes are finished but not in a released version yet. They are mostly ab
 - Columns line up when names contain accents or wide characters, such as `Zoë` or `日本`.
 - The output of a command that doesn't end its last line no longer runs into the next project.
 - Names, dates and commit messages can be read on a light background. Before, they were white.
+- `gitter meta sync --filter` downloads only the projects that match the filter. Before, it downloaded all of them. `gitter meta` and `gitter meta list` follow the filter too.
+- You can leave out the space after a short option, as in `gitter -d1 pull`. Before, `gitter` passed `-d1` on to Git, which failed.
 - `gitter help completions` shows a line for Elvish that works. The one before failed with an error.
 - The units of ages line up: the `mi` of `8 mi` starts below the `h` of `30 h`.
 

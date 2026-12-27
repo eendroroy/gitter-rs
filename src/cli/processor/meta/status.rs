@@ -1,4 +1,4 @@
-use super::{NO_REPOS, load_or_fail, wrong_remote};
+use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
 use crate::cli::processor::report::{Columns, Mark, Report};
@@ -12,9 +12,10 @@ use std::collections::HashSet;
 use std::path::Path;
 
 pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
-    let repos = load_or_fail(file).repos;
+    let recorded = load_or_fail(file).repos;
+    let repos = matching(repo, &recorded);
     let base = open_directory(&repo.directory);
-    let untracked = find_untracked(repo, &repos, &base).await;
+    let untracked = find_untracked(repo, &recorded, &base).await;
 
     if args.json {
         print_json(&repos, &untracked, &base);
@@ -29,7 +30,7 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     }
     untracked.iter().for_each(|path| report.path(Mark::Untracked, path, ""));
 
-    report.summary(NO_REPOS);
+    report.summary(&no_rows(recorded.len()));
     if report.has_problems() {
         std::process::exit(1);
     }
@@ -68,8 +69,8 @@ fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
 }
 
 /// Paths of the repositories in the workspace that are not recorded.
-async fn find_untracked(repo: &RepoArgs, repos: &[Metadata], base: &Path) -> Vec<String> {
-    let known: HashSet<&str> = repos.iter().map(|m| m.path.as_str()).collect();
+async fn find_untracked(repo: &RepoArgs, recorded: &[Metadata], base: &Path) -> Vec<String> {
+    let known: HashSet<&str> = recorded.iter().map(|m| m.path.as_str()).collect();
     let found = find_repos(repo, Needed::NONE).await;
     found
         .props

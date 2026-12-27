@@ -8,12 +8,14 @@ mod status;
 mod sync;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
-use crate::meta::{MetaFile, store};
+use crate::directory::find_repo_dirs::open_directory;
+use crate::meta::{MetaFile, Metadata, store};
+use crate::repository::filter_repositories::parse_filter;
+use crate::repository::helper::Remote;
+use crate::repository::repositories::Properties;
 use crate::style::{ERROR, WARN};
 use anstream::eprintln;
 use std::path::Path;
-
-const NO_REPOS: &str = "No repositories recorded in the metafile.";
 
 pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
     let file = &store::resolve(&repo.directory, &args.file);
@@ -44,6 +46,42 @@ fn load_or_fail(path: &Path) -> MetaFile {
 
 fn write_or_fail(path: &Path, data: &MetaFile) {
     store::write(path, data).unwrap_or_else(|e| fail(e))
+}
+
+/// The recorded repositories that match `--filter`: all of them without one.
+fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
+    let Some(filter) = repo.filter.as_deref().and_then(parse_filter) else {
+        return recorded.to_vec();
+    };
+    let base = open_directory(&repo.directory);
+    let matches = |meta: &&Metadata| {
+        let found = Properties::new(&base.join(&meta.path), &base, filter.needed());
+        filter.matches(&found.unwrap_or_else(|| not_cloned(meta)))
+    };
+    recorded.iter().filter(matches).cloned().collect()
+}
+
+/// What the metafile knows about a repository that is not there.
+fn not_cloned(meta: &Metadata) -> Properties {
+    let remote = Remote {
+        fetch_url: meta.url.clone(),
+        ..Default::default()
+    };
+    Properties {
+        name: meta.name().to_string(),
+        relative_path: meta.path[..meta.path.len() - meta.name().len()].to_string(),
+        branch: meta.branch.clone().unwrap_or_default(),
+        remotes: vec![remote],
+        ..Default::default()
+    }
+}
+
+/// Says why there are no rows, if there are `recorded` repositories in the metafile.
+fn no_rows(recorded: usize) -> String {
+    match recorded {
+        0 => "No repositories recorded in the metafile.".to_string(),
+        _ => format!("No repositories match the filter ({recorded} recorded)."),
+    }
 }
 
 fn wrong_remote(actual: &str, expected: &str) -> String {

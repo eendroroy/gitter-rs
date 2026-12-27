@@ -1,5 +1,5 @@
 use super::clone::clone;
-use super::{NO_REPOS, load_or_fail, wrong_remote};
+use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::STYLE;
 use crate::cli::gitter::{MetaSyncArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
@@ -11,10 +11,11 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
 pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
-    let mut data = load_or_fail(file);
+    let recorded = load_or_fail(file).repos;
+    let mut repos = matching(repo, &recorded);
     let (checkout, dry_run) = (!args.no_checkout, args.dry_run);
     let marks = [Mark::WrongRemote];
-    let mut report = Report::new(repo, Columns::of(repo, &data.repos), &marks, dry_run);
+    let mut report = Report::new(repo, Columns::of(repo, &repos), &marks, dry_run);
 
     // Rows appear as clones finish. A dry run has nothing to wait for, so it keeps them in order.
     let jobs = if dry_run { 1 } else { args.jobs as usize };
@@ -23,8 +24,8 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
     // One level of directories at a time. A repository inside another one must wait for it: only
     // then can the check for symlinks before the clone see those that the outer one contains.
     let depth = |meta: &Metadata| meta.path.split('/').count();
-    data.repos.sort_by_key(depth);
-    for level in data.repos.chunk_by(|a, b| depth(a) == depth(b)) {
+    repos.sort_by_key(depth);
+    for level in repos.chunk_by(|a, b| depth(a) == depth(b)) {
         let mut tasks = JoinSet::new();
         for meta in level.iter().cloned() {
             let base = repo.directory.clone();
@@ -46,7 +47,7 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
         }
     }
 
-    report.summary(NO_REPOS);
+    report.summary(&no_rows(recorded.len()));
     if report.has_problems() {
         std::process::exit(1);
     }

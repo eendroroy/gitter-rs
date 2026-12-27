@@ -39,6 +39,54 @@ fn common_options_before_or_after_command() {
 }
 
 #[test]
+fn values_may_be_attached_to_short_options() {
+    use assert_cmd::prelude::*;
+    use std::process::Command;
+
+    let run = |line: &str| {
+        let out = Command::cargo_bin("gitter")
+            .unwrap()
+            .envs(crate::GIT_TEST_ENV)
+            .args(line.split(' '))
+            .output()
+            .unwrap();
+        assert!(out.status.success(), "{line}: {}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8_lossy(&out.stdout).to_string()
+    };
+
+    let list = "-C .local -d 1 -f name:repo_00 -r ls";
+    assert!(run(list).starts_with("repo_00 "), "{}", run(list));
+    for same in [
+        "-C.local -d1 -fname:repo_00 -r ls",
+        "-C=.local -d=1 -f=name:repo_00 -r ls",
+        "-C.local -rd1 -fname:repo_00 ls",
+        "--cwd .local -rfname:repo_00 -d1 ls",
+        "ls -C.local -rd1 -fname:repo_00",
+    ] {
+        assert_eq!(run(same), run(list), "{same}");
+    }
+
+    let log = "-C .local -d 1 -f name:repo_00 -i never git log -n1";
+    assert!(run(log).starts_with("$ git log -n1\n"), "{}", run(log));
+    for same in [
+        "-C.local -d1 -fname:repo_00 -inever log -n1",
+        "git -C.local -d1 -fname:repo_00 -inever log -n1",
+        "g -C.local -d1 -fname:repo_00 -inever -- log -n1",
+    ] {
+        assert_eq!(run(same), run(log), "{same}");
+    }
+
+    // The program and git get their own arguments as they were given.
+    let own = "-C.local -d1 -fname:repo_00 -inever";
+    let echo = run(&format!("{own} exec -cnever echo -d1 -fname:x -C.local"));
+    assert_eq!(echo, "-d1 -fname:x -C.local\n");
+    let version = run(&format!("{own} -n -- -cuser.name=x version"));
+    assert_eq!(version, "$ git -cuser.name=x version\n");
+    let unknown = run(&format!("{own} -n --no-pager -cuser.name=x log -d1"));
+    assert_eq!(unknown, "$ git --no-pager -cuser.name=x log -d1\n");
+}
+
+#[test]
 fn bare_common_options_without_command_is_an_error() {
     gitter_test_partial!(
         args: { "-C", "." }

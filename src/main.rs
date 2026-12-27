@@ -8,7 +8,7 @@ mod meta;
 mod repository;
 mod style;
 
-use crate::cli::gitter::{GitArgs, Gitter, GitterCommand};
+use crate::cli::gitter::{GitArgs, Gitter, GitterCommand, expand_attached_values};
 use crate::cli::processor::{bash, completion, exec, git, help, list, meta, script};
 use crate::style::Palette;
 use clap::error::ErrorKind;
@@ -34,7 +34,7 @@ async fn main() {
     #[cfg(unix)]
     stop_on_closed_pipe();
 
-    let cli = Gitter::parse();
+    let cli = Gitter::parse_from(expand_attached_values(std::env::args_os()));
     // Text is always built with color. Printing it through `anstream` takes the color out again,
     // separately for stdout and stderr, where it is not wanted.
     colored::control::set_override(true);
