@@ -11,6 +11,7 @@ mod sync;
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::meta::{MetaFile, store};
 use crate::style::{ERROR, WARN};
+use anstream::eprintln;
 use std::path::Path;
 
 const NO_REPOS: &str = "No repositories recorded in the metafile.";

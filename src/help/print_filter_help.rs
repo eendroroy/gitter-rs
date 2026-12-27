@@ -1,4 +1,5 @@
 use crate::cli::gitter::CLAP_STYLE;
+use anstream::print;
 
 macro_rules! help_template {
     () => {

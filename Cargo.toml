@@ -14,6 +14,7 @@ categories = ["development-tools", "command-line-utilities"]
 exclude = ["target", ".github", ".cargo/cross", "Cross.toml", "Makefile.toml", "scripts"]
 
 [dependencies]
+anstream = "1"
 chrono = "0"
 clap = { version = "4", features = ["derive", "wrap_help"] }
 clap_complete = "4"
@@ -22,6 +23,7 @@ git2 = "0.22"
 lazy_static = "1"
 regex = "1"
 tokio = { version = "1", features = ["rt", "macros", "sync"] }
+unicode-width = "0.2"
 walkdir = "2"
 tokei = "15"
 serde = { version = "1", features = ["derive"] }

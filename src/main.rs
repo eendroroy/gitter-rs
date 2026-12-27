@@ -35,6 +35,11 @@ async fn main() {
     stop_on_closed_pipe();
 
     let cli = Gitter::parse();
+    // Text is always built with color. Printing it through `anstream` takes the color out again,
+    // separately for stdout and stderr, where it is not wanted.
+    colored::control::set_override(true);
+    anstream::ColorChoice::from(cli.output.color).write_global();
+
     let (repo, mut output) = (&cli.repo, cli.output.clone());
     let command = match (cli.command, cli.git_args) {
         (Some(command), _) => command,

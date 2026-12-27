@@ -27,6 +27,7 @@ These options can be used with repository commands and may appear before or afte
 | `-c`, `--show-command <WHEN>` | Show or hide the executed command: `always` or `never`. |
 | `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. |
 | `-q`, `--quiet` | Hide the child command's standard output. |
+| `--color <WHEN>` | Color `gitter`'s own output: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
 | `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. |
 
 Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it. For `meta`, it goes after the subcommand (`gitter meta sync --dry-run`).

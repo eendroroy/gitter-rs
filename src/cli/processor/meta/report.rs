@@ -1,6 +1,8 @@
 use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::meta::Metadata;
+use crate::style::{display_width, padding};
+use anstream::{eprintln, println};
 use colored::{Color, Colorize};
 
 /// The first column of a row: what is, was or (in a dry run) would be the case for a repository.
@@ -80,8 +82,8 @@ impl Columns {
         let mut columns = Columns::default();
         if repo.align == BoolChoice::Always {
             for (path, branch) in rows {
-                columns.path = columns.path.max(path.chars().count());
-                columns.branch = columns.branch.max(branch.chars().count());
+                columns.path = columns.path.max(display_width(path));
+                columns.branch = columns.branch.max(display_width(branch));
             }
         }
         columns
@@ -122,7 +124,7 @@ fn styled_path(path: &str) -> String {
 
 /// Pads `styled` by the width of its plain text, which escape codes do not count towards.
 fn pad(mut styled: String, plain: &str, width: usize) -> String {
-    styled.extend(std::iter::repeat_n(' ', width.saturating_sub(plain.chars().count())));
+    styled.push_str(&padding(plain, width));
     styled
 }
 

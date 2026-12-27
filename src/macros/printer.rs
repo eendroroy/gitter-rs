@@ -2,11 +2,11 @@
 macro_rules! print_error {
     () => {
         use $crate::style::ERROR;
-        eprintln!("{}", *ERROR);
+        anstream::eprintln!("{}", *ERROR);
     };
     ($($arg:tt)*) => {
         use $crate::style::ERROR;
-        eprintln!("{}{}", *ERROR, format_args!($($arg)*));
+        anstream::eprintln!("{}{}", *ERROR, format_args!($($arg)*));
     };
 }
 
@@ -14,10 +14,10 @@ macro_rules! print_error {
 macro_rules! print_warn {
     () => {
         use $crate::style::WARN;
-        eprintln!("{}", *WARN);
+        anstream::eprintln!("{}", *WARN);
     };
     ($($arg:tt)*) => {
         use $crate::style::WARN;
-        eprintln!("{}{}", *WARN, format_args!($($arg)*));
+        anstream::eprintln!("{}{}", *WARN, format_args!($($arg)*));
     };
 }

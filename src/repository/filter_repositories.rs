@@ -22,12 +22,12 @@ fn parse_duration_string(s: &str) -> Option<Duration> {
         let unit = &cap[2];
 
         match unit {
-            v if v == YEARS.trim() => total_duration += Duration::days(value * 365),
-            v if v == MONTHS.trim() => total_duration += Duration::days(value * 30),
-            v if v == DAYS.trim() => total_duration += Duration::days(value),
-            v if v == HOURS.trim() => total_duration += Duration::hours(value),
-            v if v == MINUTES.trim() => total_duration += Duration::minutes(value),
-            v if v == SECONDS.trim() => total_duration += Duration::seconds(value),
+            v if v == YEARS => total_duration += Duration::days(value * 365),
+            v if v == MONTHS => total_duration += Duration::days(value * 30),
+            v if v == DAYS => total_duration += Duration::days(value),
+            v if v == HOURS => total_duration += Duration::hours(value),
+            v if v == MINUTES => total_duration += Duration::minutes(value),
+            v if v == SECONDS => total_duration += Duration::seconds(value),
             _ => return None,
         }
     }

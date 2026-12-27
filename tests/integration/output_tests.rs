@@ -1,0 +1,169 @@
+use assert_cmd::prelude::*;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const ESCAPE: char = '\x1b';
+
+/// Color settings of the machine that runs the tests must not matter.
+fn gitter(dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::cargo_bin("gitter").unwrap();
+    command.arg("-C").arg(dir).args(args).env("TERM", "xterm");
+    for name in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE"] {
+        command.env_remove(name);
+    }
+    command
+}
+
+fn stdout(dir: &Path, args: &[&str]) -> String {
+    let output = gitter(dir, args).output().unwrap();
+    assert!(output.status.success(), "{args:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+fn git(dir: &Path, args: &[&str]) {
+    let output = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
+    assert!(output.status.success(), "git {args:?}");
+}
+
+/// A repository for each pair of a name and an author. An empty author leaves out the commit.
+fn workspace(name: &str, repos: &[(&str, &str)]) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("gitter-out-{}-{}", name, std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    for (repo, author) in repos {
+        let dir = root.join(repo);
+        fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q", "-b", "main"]);
+        git(&dir, &["config", "user.name", author]);
+        git(&dir, &["config", "user.email", "a@example.com"]);
+        git(&dir, &["config", "commit.gpgsign", "false"]);
+        git(&dir, &["remote", "add", "origin", "u"]);
+        if !author.is_empty() {
+            git(&dir, &["commit", "-q", "--allow-empty", "-m", "one"]);
+        }
+    }
+    root
+}
+
+#[test]
+fn piped_output_has_no_color_unless_asked_for() {
+    let root = workspace("piped", &[("a", "Ada")]);
+    let topics = ["filters", "placeholders", "gitterignore", "completions"];
+    let mut commands = vec![vec!["list"], vec!["exec", "true"], vec!["meta", "dump", "-n"]];
+    commands.extend(topics.map(|topic| vec!["help", topic]));
+
+    for args in commands {
+        assert!(!stdout(&root, &args).contains(ESCAPE), "{args:?}");
+
+        let colored = [&["--color", "always"], &args[..]].concat();
+        assert!(stdout(&root, &colored).contains(ESCAPE), "{colored:?}");
+    }
+
+    for (when, colored) in [("auto", false), ("always", true), ("never", false)] {
+        let output = gitter(&root, &["--color", when, "list", "-f", "no:such"]).output().unwrap();
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains("Error parsing filter expression"), "{stderr}");
+        assert_eq!(stderr.contains(ESCAPE), colored, "{when}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn environment_and_option_decide_on_color() {
+    let root = workspace("env", &[("a", "Ada")]);
+    let colored = |variable: &str, args: &[&str]| {
+        let output = gitter(&root, args).env(variable, "1").output().unwrap();
+        String::from_utf8(output.stdout).unwrap().contains(ESCAPE)
+    };
+
+    assert!(colored("CLICOLOR_FORCE", &["list"]));
+    assert!(!colored("NO_COLOR", &["list"]));
+    assert!(!colored("CLICOLOR_FORCE", &["list", "--color", "never"]));
+    assert!(colored("NO_COLOR", &["list", "--color", "always"]));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn color_option_after_a_git_command_belongs_to_git() {
+    let root = workspace("gitcolor", &[("a", "Ada")]);
+    let args = ["-i", "never", "-c", "never", "log", "--color=always", "--format=%Cred%s"];
+    assert!(stdout(&root, &args).contains("\x1b[31mone"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn each_stream_is_colored_only_if_it_is_a_terminal() {
+    use std::fs::File;
+    use std::io::Read;
+    use std::os::fd::FromRawFd;
+    use std::ptr::null_mut;
+
+    fn terminal() -> (File, File) {
+        let (mut screen, mut program) = (0, 0);
+        // SAFETY: both descriptors are new, and each is owned by one `File` only.
+        unsafe {
+            let result =
+                libc::openpty(&mut screen, &mut program, null_mut(), null_mut(), null_mut());
+            assert_eq!(result, 0);
+            (File::from_raw_fd(screen), File::from_raw_fd(program))
+        }
+    }
+    // The program's end stays open until here, or some systems drop what was written to it.
+    fn shown((mut screen, _program): (File, File)) -> String {
+        let mut buffer = [0; 4096];
+        let length = screen.read(&mut buffer).unwrap();
+        String::from_utf8_lossy(&buffer[..length]).into_owned()
+    }
+
+    let root = workspace("tty", &[("a", "Ada")]);
+
+    let tty = terminal();
+    let mut command = gitter(&root, &["list"]);
+    assert!(command.stdout(tty.1.try_clone().unwrap()).status().unwrap().success());
+    assert!(shown(tty).contains(ESCAPE));
+
+    let invalid = ["list", "-f", "no:such"];
+    let tty = terminal();
+    let mut command = gitter(&root, &invalid);
+    command.stdout(tty.1.try_clone().unwrap()).stderr(std::process::Stdio::piped());
+    let output = command.spawn().unwrap().wait_with_output().unwrap();
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.starts_with("ERR:  "), "{stderr:?}");
+
+    let tty = terminal();
+    let output = gitter(&root, &invalid).stderr(tty.1.try_clone().unwrap()).output().unwrap();
+    assert!(output.stdout.is_empty());
+    assert!(shown(tty).contains(ESCAPE));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn columns_line_up_for_accents_and_wide_characters() {
+    let root = workspace("wide", &[("plain", "Ada Lovelace"), ("zoé", "Zoë Å"), ("日本", "山田")]);
+
+    let list = stdout(&root, &["list", "-s", "{_name_}", "-t", "{_name_}|{_author:n_}|"]);
+    assert_eq!(list, "plain|Ada Lovelace|\nzoé  |Zoë Å       |\n日本 |山田        |\n");
+
+    let rows = stdout(&root, &["meta", "dump", "-n"]);
+    assert_eq!(rows, "add     plain  main  u\nadd     zoé    main  u\nadd     日本   main  u\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn info_lines_do_not_end_in_spaces() {
+    let root = workspace("trailing", &[("a", "Ada Lovelace"), ("b", "Zoë"), ("empty", "")]);
+
+    for align in ["always", "never"] {
+        let args = ["--align", align, "list", "-t", "{_name_} {_time:r_} {_author:n_} {_dirty_}"];
+        for line in stdout(&root, &args).lines() {
+            assert_eq!(line, line.trim_end());
+        }
+        let colored = stdout(&root, &[&args[..], &["--color", "always"]].concat());
+        assert!(!colored.lines().any(|line| line.ends_with(' ')), "{colored:?}");
+    }
+    // Forced spaces are wanted.
+    let list = stdout(&root, &["list", "-f", "name:a", "-t", "{_name_}\\s"]);
+    assert_eq!(list, "a \n");
+    fs::remove_dir_all(root).unwrap();
+}

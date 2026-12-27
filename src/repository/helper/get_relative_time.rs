@@ -65,11 +65,7 @@ fn format_relative_time(commit_time_epoch: i64) -> (String, String) {
             parts.push(format!("{} {}", total_days, DAYS));
         }
 
-        if parts.is_empty() {
-            format!("1 {}", DAYS)
-        } else {
-            parts.join(" ").replace("  ", " ")
-        }
+        if parts.is_empty() { format!("1 {}", DAYS) } else { parts.join(" ") }
     };
 
     (non_combined, combined)

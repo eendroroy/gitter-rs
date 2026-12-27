@@ -1,4 +1,5 @@
 mod bool_choice;
+mod color_choice;
 mod completion_args;
 mod help_args;
 mod list_args;
@@ -16,6 +17,7 @@ use clap::builder::styling::Style;
 use clap::{Parser, Subcommand};
 
 pub use bool_choice::BoolChoice;
+pub use color_choice::ColorChoice;
 pub use completion_args::CompletionArgs;
 pub use help_args::{HelpArgs, HelpTopic};
 pub use list_args::ListArgs;

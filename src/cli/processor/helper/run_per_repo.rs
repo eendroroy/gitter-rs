@@ -2,6 +2,7 @@ use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
 use crate::print_error;
 use crate::repository::print_info::print_info_line;
 use crate::repository::repositories::{Properties, Repositories};
+use anstream::println;
 use std::process::{Command, Stdio};
 
 /// Shared execution loop for commands that run once per discovered repository.

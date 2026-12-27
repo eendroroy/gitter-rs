@@ -1,6 +1,7 @@
 use crate::cli::gitter::BoolChoice;
 use crate::placeholder::processor::{evaluate_placeholders_styled, replace_placeholders};
 use crate::repository::repositories::{Properties, PropertyLengths};
+use anstream::println;
 
 pub fn print_info_line(
     template: &str,
@@ -33,5 +34,6 @@ pub fn get_info_line(
         }
         line.push_str(&rendered);
     }
-    line.replace("\\s", " ")
+    // Before the forced spaces, which may be wanted at the end too.
+    line.trim_end().replace("\\s", " ")
 }

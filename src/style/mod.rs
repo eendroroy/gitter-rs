@@ -2,10 +2,22 @@ use colored::{Color, ColoredString, Colorize, Styles};
 use lazy_static::lazy_static;
 use std::string::ToString;
 use std::vec;
+use unicode_width::UnicodeWidthStr;
 
 lazy_static! {
     pub static ref ERROR: ColoredString = "ERR:  ".red().bold();
     pub static ref WARN: ColoredString = "WARN: ".yellow().bold();
+}
+
+/// Columns that `text`, without escape codes, takes up in a terminal: two for a character such as
+/// `日`, none for a combining accent.
+pub fn display_width(text: &str) -> usize {
+    text.width()
+}
+
+/// The spaces that `text` lacks to be `width` columns wide.
+pub fn padding(text: &str, width: usize) -> String {
+    " ".repeat(width.saturating_sub(display_width(text)))
 }
 
 macro_rules! new_style {

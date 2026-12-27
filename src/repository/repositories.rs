@@ -9,6 +9,8 @@ use crate::repository::helper::{
     get_tag_count, get_top_language, get_tracking, get_user, get_worktree_count,
 };
 use crate::repository::needed::Needed;
+use crate::style::display_width;
+use anstream::eprintln;
 use std::cmp::max;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -288,35 +290,36 @@ impl Repositories {
         };
 
         self.props.iter().for_each(|s| {
-            self.lens.absolute_path = max(self.lens.absolute_path, s.absolute_path.len());
-            self.lens.relative_path = max(self.lens.relative_path, s.relative_path.len());
+            self.lens.absolute_path = max(self.lens.absolute_path, display_width(&s.absolute_path));
+            self.lens.relative_path = max(self.lens.relative_path, display_width(&s.relative_path));
             self.lens.nesting = max(self.lens.nesting, digit_len(s.nesting));
-            self.lens.repo_size = max(self.lens.repo_size, s.repo_size.len());
-            self.lens.remote_name = max(self.lens.remote_name, s.remote_name.len());
-            self.lens.remote_fetch = max(self.lens.remote_fetch, s.remote_fetch.len());
-            self.lens.remote_push = max(self.lens.remote_push, s.remote_push.len());
-            self.lens.name = max(self.lens.name, s.name.len());
-            self.lens.branch = max(self.lens.branch, s.branch.len());
+            self.lens.repo_size = max(self.lens.repo_size, display_width(&s.repo_size));
+            self.lens.remote_name = max(self.lens.remote_name, display_width(&s.remote_name));
+            self.lens.remote_fetch = max(self.lens.remote_fetch, display_width(&s.remote_fetch));
+            self.lens.remote_push = max(self.lens.remote_push, display_width(&s.remote_push));
+            self.lens.name = max(self.lens.name, display_width(&s.name));
+            self.lens.branch = max(self.lens.branch, display_width(&s.branch));
             self.lens.branch_count = max(self.lens.branch_count, digit_len(s.branch_count));
-            self.lens.commit_hash = max(self.lens.commit_hash, s.commit_hash.len());
+            self.lens.commit_hash = max(self.lens.commit_hash, display_width(&s.commit_hash));
             self.lens.commit_count = max(self.lens.commit_count, digit_len(s.commit_count));
-            self.lens.author_name = max(self.lens.author_name, s.author_name.len());
-            self.lens.author_email = max(self.lens.author_email, s.author_email.len());
-            self.lens.relative_time = max(self.lens.relative_time, s.relative_time.len());
+            self.lens.author_name = max(self.lens.author_name, display_width(&s.author_name));
+            self.lens.author_email = max(self.lens.author_email, display_width(&s.author_email));
+            self.lens.relative_time = max(self.lens.relative_time, display_width(&s.relative_time));
             self.lens.relative_time_combined =
-                max(self.lens.relative_time_combined, s.relative_time_combined.len());
-            self.lens.absolute_time = max(self.lens.absolute_time, s.absolute_time.len());
-            self.lens.dirty = max(self.lens.dirty, s.dirty_marker().len());
-            self.lens.bare = max(self.lens.bare, s.bare_marker().len());
-            self.lens.top_lang = max(self.lens.top_lang, s.top_lang.len());
-            self.lens.upstream = max(self.lens.upstream, s.upstream.len());
-            self.lens.ahead = max(self.lens.ahead, s.ahead.len());
-            self.lens.behind = max(self.lens.behind, s.behind.len());
-            self.lens.repo_state = max(self.lens.repo_state, s.repo_state.len());
-            self.lens.shallow = max(self.lens.shallow, s.shallow_marker().len());
-            self.lens.user_name = max(self.lens.user_name, s.user_name.len());
-            self.lens.user_email = max(self.lens.user_email, s.user_email.len());
-            self.lens.commit_summary = max(self.lens.commit_summary, s.commit_summary.len());
+                max(self.lens.relative_time_combined, display_width(&s.relative_time_combined));
+            self.lens.absolute_time = max(self.lens.absolute_time, display_width(&s.absolute_time));
+            self.lens.dirty = max(self.lens.dirty, display_width(s.dirty_marker()));
+            self.lens.bare = max(self.lens.bare, display_width(s.bare_marker()));
+            self.lens.top_lang = max(self.lens.top_lang, display_width(&s.top_lang));
+            self.lens.upstream = max(self.lens.upstream, display_width(&s.upstream));
+            self.lens.ahead = max(self.lens.ahead, display_width(&s.ahead));
+            self.lens.behind = max(self.lens.behind, display_width(&s.behind));
+            self.lens.repo_state = max(self.lens.repo_state, display_width(&s.repo_state));
+            self.lens.shallow = max(self.lens.shallow, display_width(s.shallow_marker()));
+            self.lens.user_name = max(self.lens.user_name, display_width(&s.user_name));
+            self.lens.user_email = max(self.lens.user_email, display_width(&s.user_email));
+            self.lens.commit_summary =
+                max(self.lens.commit_summary, display_width(&s.commit_summary));
             self.lens.remote_count = max(self.lens.remote_count, digit_len(s.remote_count));
             self.lens.tag_count = max(self.lens.tag_count, digit_len(s.tag_count));
             self.lens.worktree_count = max(self.lens.worktree_count, digit_len(s.worktree_count));

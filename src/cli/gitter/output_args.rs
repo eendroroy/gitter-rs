@@ -1,4 +1,4 @@
-use crate::cli::gitter::BoolChoice;
+use crate::cli::gitter::{BoolChoice, ColorChoice};
 use clap::Args;
 
 /// Controls what is printed around each command's output
@@ -15,6 +15,10 @@ pub struct OutputArgs {
     /// Hide the command's stdout
     #[arg(short, long, global = true)]
     pub quiet: bool,
+
+    /// Color gitter's own output. `auto` colors only what goes to a terminal
+    #[arg(long, value_name = "WHEN", default_value = "auto", global = true)]
+    pub color: ColorChoice,
 
     /// Set from the `--dry-run` flag of the command being run
     #[arg(skip)]

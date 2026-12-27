@@ -3,6 +3,7 @@ use crate::cli::processor::helper::find_repos;
 use crate::repository::json::to_json;
 use crate::repository::needed::Needed;
 use crate::repository::print_info::print_info_line;
+use anstream::println;
 
 pub async fn list(repo: &RepoArgs, args: &ListArgs) {
     let needed = if args.json { Needed::ALL } else { Needed::NONE };

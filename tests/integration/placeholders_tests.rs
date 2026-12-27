@@ -68,7 +68,7 @@ fn list_renders_all_repository_placeholders() {
                 r"repo_bare_06____\.local/____.*/\.local/____1____detached",
                 r"____1____[0-9a-f]{40}____[0-9a-f]{8}____[0-9a-f]{40}____1____",
                 r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}____",
-                r"indrajit____7 d ____\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
+                r"indrajit____7 d____\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
                 r"________bare____\d+K________$"
             ),
         }

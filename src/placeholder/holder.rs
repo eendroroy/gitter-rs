@@ -1,6 +1,6 @@
 use crate::STYLE;
 use crate::repository::repositories::{Properties, PropertyLengths};
-use crate::style::ComponentStyle;
+use crate::style::{ComponentStyle, padding};
 use lazy_static::lazy_static;
 use regex::Captures;
 use std::cmp::min;
@@ -16,15 +16,16 @@ pub struct Holder {
 }
 
 fn apply_style(value: &str, width: Option<usize>, style: Option<&ComponentStyle>) -> String {
-    let val = match width {
-        Some(w) if style.is_some_and(|s| s.right_align) => format!("{:>w$}", value, w = w),
-        Some(w) => format!("{:<w$}", value, w = w),
-        None => value.to_string(),
-    };
-    if val.trim().is_empty() {
-        return val;
+    let padding = padding(value, width.unwrap_or(0));
+    if value.trim().is_empty() {
+        return format!("{value}{padding}");
     }
-    style.map_or(val.clone(), |s| s.apply(&val))
+    let styled = style.map_or(value.to_string(), |s| s.apply(value));
+    if style.is_some_and(|s| s.right_align) {
+        format!("{padding}{styled}")
+    } else {
+        format!("{styled}{padding}")
+    }
 }
 
 macro_rules! create_holder {
@@ -73,7 +74,7 @@ macro_rules! define_holders {
         #[macro_export]
         macro_rules! placeholder_template {
             ($header:expr, $usage:expr, $literal:expr, $placeholder:expr, $tag_width:expr) => {{
-                print!(
+                anstream::print!(
                     concat!(
                         "{header}Gitter Template Placeholders{header:#}\n\n",
                         "{usage}Usage:{usage:#}\n",
@@ -92,7 +93,7 @@ macro_rules! define_holders {
                         .replace("{literal}", &$literal.to_string())
                         .replace("{literal:#}", "\x1b[0m");
 
-                    println!(
+                    anstream::println!(
                         "  {literal}{tag_val:<width$}{literal:#} {desc}",
                         literal = $literal,
                         tag_val = $full_tag,

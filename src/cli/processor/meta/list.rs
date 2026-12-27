@@ -2,6 +2,7 @@ use super::report::Columns;
 use super::{NO_REPOS, load_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaListArgs, RepoArgs};
+use anstream::{eprintln, println};
 use serde_json::json;
 use std::path::Path;
 
