@@ -11,6 +11,7 @@ pub mod filter_repositories;
 pub mod helper;
 pub mod json;
 pub mod needed;
+pub mod print_details;
 pub mod print_info;
 pub mod repositories;
 pub mod sort;

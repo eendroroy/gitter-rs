@@ -86,7 +86,8 @@ gitter list                              # list repositories (aliases: ls, l)
 gitter ls -d 3 -f 'branch:master'        # deeper search, filtered
 gitter ls -f 'dirty: || ahead:'          # uncommitted or unpushed work
 gitter ls --sort time --reverse          # latest commit first
-gitter ls --json                         # every detail, for scripts
+gitter ls --long                         # every detail, on several lines
+gitter ls --json                         # the same for scripts
 
 gitter pull                              # $(git pull) in every repo
 gitter -j8 fetch                         # in 8 repositories at once

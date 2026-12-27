@@ -199,3 +199,219 @@ time, size, commits, ahead, behind, stash
         fs::remove_dir_all(root).unwrap();
     }
 }
+
+mod long {
+    use assert_cmd::prelude::*;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    fn git(dir: &Path, args: &[&str]) {
+        let date = "2020-02-03T04:05:06 +0000";
+        let output = Command::new("git")
+            .args(["-c", "user.name=Ada", "-c", "user.email=ada@example.com"])
+            .args(args)
+            .current_dir(dir)
+            .envs(crate::GIT_TEST_ENV)
+            .envs([("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    }
+
+    fn workspace(name: &str) -> PathBuf {
+        let root = std::env::temp_dir().join(format!("gitter-long-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).unwrap();
+        root.canonicalize().unwrap()
+    }
+
+    /// A repository with a commit and its own user.
+    fn repository(root: &Path, path: &str) -> PathBuf {
+        let dir = root.join(path);
+        fs::create_dir_all(&dir).unwrap();
+        git(&dir, &["init", "-q", "-b", "main"]);
+        git(&dir, &["config", "user.name", "Grace"]);
+        git(&dir, &["config", "user.email", "grace@example.com"]);
+        fs::write(dir.join("file"), "one\n").unwrap();
+        git(&dir, &["add", "."]);
+        git(&dir, &["commit", "-q", "-m", "first commit", "-m", "More about it."]);
+        dir
+    }
+
+    fn gitter(root: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+        let output = Command::cargo_bin("gitter")
+            .unwrap()
+            .current_dir(root)
+            .envs(crate::GIT_TEST_ENV)
+            .env("TZ", "UTC")
+            // Not the git configuration of whoever runs the tests.
+            .envs([("HOME", root), ("XDG_CONFIG_HOME", root)])
+            .env_remove("CLICOLOR_FORCE")
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    }
+
+    /// The output, with fixed text for the hash, the age and the size, which vary.
+    fn long(root: &Path, args: &[&str]) -> String {
+        let (status, out, err) = gitter(root, args);
+        assert_eq!((status, err.as_str()), (Some(0), ""), "{args:?}");
+        let replace = |text: &str, pattern: &str, with: &str| {
+            regex::Regex::new(pattern).unwrap().replace_all(text, with).into_owned()
+        };
+        let out = replace(&out, r"(?m)^  commit    [0-9a-f]{8}  ", "  commit    HASH  ");
+        let out = replace(&out, r"(?m)^(  date      .*)  \d+ y ago$", "$1  AGE ago");
+        replace(&out, r"(?m)^  size      [\d.]+[BKM]$", "  size      SIZE")
+    }
+
+    #[test]
+    fn list_long_prints_every_detail() {
+        let root = workspace("full");
+        let api = repository(&root, "libs/api");
+        git(&root, &["clone", "-q", "--bare", "libs/api", "origin.git"]);
+        git(&api, &["remote", "add", "origin", "../../origin.git"]);
+        git(&api, &["remote", "add", "up", "https://example.com/up.git"]);
+        git(&api, &["remote", "set-url", "--push", "up", "https://example.com/push.git"]);
+        git(&api, &["fetch", "-q", "origin", "main"]);
+        git(&api, &["update-ref", "refs/remotes/origin/main", "FETCH_HEAD"]);
+        git(&api, &["branch", "-q", "-u", "origin/main"]);
+        git(&api, &["commit", "-q", "--allow-empty", "-m", "second commit"]);
+        git(&api, &["tag", "v1"]);
+        git(&api, &["tag", "v2"]);
+        fs::write(api.join("file"), "stash me\n").unwrap();
+        git(&api, &["stash", "-q"]);
+        fs::write(api.join("new"), "").unwrap();
+        fs::write(root.join("not-a-repository"), "").unwrap();
+
+        let expected = format!(
+            "\
+libs/api
+  path      {}
+  branch    main
+  upstream  origin/main  1 ahead, 0 behind
+  status    uncommitted changes
+  commit    HASH  second commit
+  author    Ada <ada@example.com>
+  date      2020-02-03 04:05:06  AGE ago
+  remote    origin  ../../origin.git
+            up      https://example.com/up.git  (push: https://example.com/push.git)
+  counts    2 commits, 2 branches, 2 tags, 1 stash, 0 linked worktrees
+  language  -
+  size      SIZE
+  user      Grace <grace@example.com>
+",
+            api.display()
+        );
+        for args in [&["ls", "--long"][..], &["list", "-l"], &["-r", "l", "-l", "-t", "{_name_}"]] {
+            let args = [args, &["-f", "name:api"]].concat();
+            assert_eq!(long(&root, &args), expected, "{args:?}");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn list_long_says_what_a_repository_lacks() {
+        let root = workspace("less");
+        let detached = repository(&root, "a-detached");
+        git(&detached, &["checkout", "-q", "--detach"]);
+        git(&root, &["clone", "-q", "--bare", "a-detached", "b-bare"]);
+        git(&root.join("b-bare"), &["remote", "remove", "origin"]);
+        fs::create_dir(root.join("c-empty")).unwrap();
+        git(&root.join("c-empty"), &["init", "-q", "-b", "main"]);
+        git(&root.join("c-empty"), &["config", "user.name", "Grace"]);
+
+        let out = long(&root, &["ls", "-l"]);
+        let blocks: Vec<_> = out.split("\n\n").collect();
+        assert_eq!(blocks.len(), 3, "{out}");
+        let has = |block: &str, lines: &[&str]| {
+            for line in lines {
+                assert!(block.lines().any(|l| l == *line), "{line:?} in {block}");
+            }
+        };
+        assert!(blocks[0].starts_with("a-detached\n"), "{out}");
+        has(blocks[0], &["  branch    detached", "  upstream  -", "  status    clean"]);
+        assert!(blocks[1].starts_with("b-bare\n"), "{out}");
+        has(blocks[1], &["  status    bare", "  remote    -", "  commit    HASH  first commit"]);
+        let expected = format!(
+            "\
+c-empty
+  path      {}
+  branch    no commits
+  upstream  -
+  status    clean
+  commit    -
+  author    -
+  date      -
+  remote    -
+  counts    0 commits, 0 branches, 0 tags, 0 stashes, 0 linked worktrees
+  language  -
+  size      SIZE
+  user      Grace
+",
+            root.join("c-empty").display()
+        );
+        assert_eq!(blocks[2], expected);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn list_long_shows_operations_in_progress() {
+        let root = workspace("state");
+        let repo = repository(&root, "repo");
+        git(&repo, &["checkout", "-q", "-b", "other"]);
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "other"]);
+        git(&repo, &["checkout", "-q", "main"]);
+        git(&repo, &["commit", "-q", "--allow-empty", "-m", "main"]);
+        git(&repo, &["merge", "-q", "--no-commit", "--no-ff", "other"]);
+        git(
+            &root,
+            &["clone", "-q", "--depth", "1", &format!("file://{}", repo.display()), "shallow"],
+        );
+        let out = long(&root, &["ls", "-l"]);
+        let statuses: Vec<_> = out.lines().filter(|l| l.starts_with("  status")).collect();
+        assert_eq!(
+            statuses,
+            ["  status    clean, merge in progress", "  status    clean, shallow"]
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn list_long_with_other_options() {
+        let root = workspace("options");
+        repository(&root, "one");
+        repository(&root, "two");
+        // Sorted and filtered as the short list is.
+        let names = |args: &[&str]| {
+            let out = long(&root, args);
+            out.lines()
+                .filter(|l| !l.is_empty() && !l.starts_with(' '))
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        assert_eq!(names(&["ls", "-l"]), "one two");
+        assert_eq!(names(&["ls", "-l", "-r"]), "two one");
+        assert_eq!(names(&["ls", "-l", "-f", "name:two"]), "two");
+
+        let (status, out, err) = gitter(&root, &["ls", "-l", "-f", "name:none"]);
+        assert_eq!((status, out.as_str()), (Some(0), ""));
+        assert_eq!(err.lines().count(), 1, "{err}");
+
+        let (_, out, _) = gitter(&root, &["ls", "-l", "--color", "always"]);
+        assert!(out.starts_with("\u{1b}["), "{out:?}");
+
+        let (status, out, err) = gitter(&root, &["ls", "--long", "--json"]);
+        assert_eq!((status, out.as_str()), (Some(2), ""));
+        assert!(
+            err.starts_with("error: the argument '--long' cannot be used with '--json'"),
+            "{err}"
+        );
+        fs::remove_dir_all(root).unwrap();
+    }
+}
