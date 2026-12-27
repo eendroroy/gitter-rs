@@ -1,6 +1,7 @@
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::process::{Command, ExitStatus, Stdio};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, mpsc};
 use std::thread;
 
@@ -18,6 +19,10 @@ pub struct Finished {
 }
 
 impl Finished {
+    fn failed(&self) -> bool {
+        !self.status.as_ref().is_ok_and(ExitStatus::success)
+    }
+
     /// Passes the output on unchanged, each part to the stream it was written to.
     pub fn print(&self) -> io::Result<()> {
         for (stream, bytes) in &self.output {
@@ -35,10 +40,27 @@ impl Finished {
 }
 
 /// Runs `jobs` commands at a time. `done` gets them in their original order, each one as soon as
-/// it and all before it have ended.
-pub fn run_parallel(commands: Vec<Command>, jobs: usize, mut done: impl FnMut(usize, Finished)) {
+/// it and all before it have ended. With `fail_fast`, no more are started once one has failed.
+pub fn run_parallel(
+    commands: Vec<Command>,
+    jobs: usize,
+    fail_fast: bool,
+    mut done: impl FnMut(usize, Finished),
+) {
     let queue = Mutex::new(commands.into_iter().enumerate());
-    let next = || queue.lock().expect("a worker panicked").next();
+    let stop = AtomicBool::new(false);
+    let next = || {
+        let mut queue = queue.lock().expect("a worker panicked");
+        if stop.load(Ordering::SeqCst) { None } else { queue.next() }
+    };
+    let run = |command| {
+        let finished = run_captured(command);
+        if fail_fast && finished.failed() {
+            stop.store(true, Ordering::SeqCst);
+        }
+        finished
+    };
+    let (next, run) = (&next, &run);
     let (sender, receiver) = mpsc::channel();
 
     thread::scope(|scope| {
@@ -46,7 +68,7 @@ pub fn run_parallel(commands: Vec<Command>, jobs: usize, mut done: impl FnMut(us
             let sender = sender.clone();
             scope.spawn(move || {
                 while let Some((index, command)) = next() {
-                    let _ = sender.send((index, run_captured(command)));
+                    let _ = sender.send((index, run(command)));
                 }
             });
         }

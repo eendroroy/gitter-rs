@@ -63,6 +63,7 @@ async fn main() {
         _ if how.is_some() => None,
         HowArgs { dry_run: true, .. } => Some("--dry-run"),
         HowArgs { jobs: Some(_), .. } => Some("--jobs"),
+        HowArgs { fail_fast: true, .. } => Some("--fail-fast"),
         _ => None,
     };
     if let Some(option) = misplaced {
@@ -73,6 +74,7 @@ async fn main() {
     let how = how.unwrap_or_default();
     output.dry_run = cli.how.dry_run || how.dry_run;
     output.jobs = how.jobs.or(cli.how.jobs).unwrap_or(1).into();
+    output.fail_fast = cli.how.fail_fast || how.fail_fast;
     let output = &output;
 
     match command {

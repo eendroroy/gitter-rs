@@ -27,4 +27,8 @@ pub struct OutputArgs {
     /// Set from the `--jobs` option of the command being run
     #[arg(skip)]
     pub jobs: usize,
+
+    /// Set from the `--fail-fast` flag of the command being run
+    #[arg(skip)]
+    pub fail_fast: bool,
 }

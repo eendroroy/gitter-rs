@@ -279,3 +279,62 @@ fn jobs_go_before_the_command_or_right_after_it() {
     assert!(status == 2 && err.starts_with("error: invalid value '0' for '--jobs"), "{err}");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn fail_fast_skips_the_repositories_after_a_failure() {
+    let root = workspace("fail-fast");
+    let code = "touch ran; [ {_name_} != web ]";
+    let ran = |repo: &str| {
+        let file = root.join(repo).join("ran");
+        file.exists() && fs::remove_file(file).is_ok()
+    };
+    let quiet = ["-i", "never", "-c", "never"];
+    let failed = "failed  apps/web  exit status 1\n";
+
+    let all = run(&root, &[&quiet[..], &["bash", code]].concat());
+    assert_eq!(all, (1, String::new(), format!("{failed}2 ok, 1 failed\n")));
+    assert_eq!((ran("tool"), ran("apps/web"), ran("libs/api")), (true, true, true));
+
+    for args in [&["--fail-fast", "bash", code][..], &["bash", "--fail-fast", code]] {
+        let some = run(&root, &[&quiet[..], args].concat());
+        assert_eq!(some, (1, String::new(), format!("{failed}1 ok, 1 skipped, 1 failed\n")));
+        assert_eq!((ran("tool"), ran("apps/web"), ran("libs/api")), (true, true, false));
+    }
+
+    // The skipped ones are not shown either.
+    let (_, out, err) = run(&root, &["--fail-fast", "exec", "gitter-no-such-program"]);
+    assert_eq!(out, "tool\n$ gitter-no-such-program\n");
+    let expected = "\nfailed  tool  not started: No such file or directory\n2 skipped, 1 failed\n";
+    assert_eq!(err, expected);
+
+    // Without a failure, and in a dry run, it changes nothing.
+    for args in [&["exec", "echo", "hi"][..], &["-n", "exec", "false"]] {
+        assert_eq!(run(&root, &[&["--fail-fast"], args].concat()), run(&root, args));
+    }
+    // After the program, it belongs to the program.
+    let (_, out, _) = run(&root, &[&quiet[..], &["exec", "echo", "--fail-fast"]].concat());
+    assert_eq!(out, "--fail-fast\n".repeat(3));
+    let (status, _, err) = run(&root, &["--fail-fast", "list"]);
+    let expected = "error: --fail-fast before the command applies to git, exec, bash and script";
+    assert!(status == 2 && err.starts_with(expected), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn fail_fast_lets_running_jobs_finish() {
+    let root = workspace("fail-fast-jobs");
+    // `tool` fails while `web` is running, and `api` waits for one of them.
+    let code = "case {_name_} in \
+        tool) for i in $(seq 100); do [ -e ../apps/web/on ] && exit 1; sleep 0.1; done;; \
+        web) touch on; sleep 0.7; echo web is done;; \
+        api) echo api ran;; esac";
+    let quiet = ["-i", "never", "-c", "never", "bash"];
+    let (status, out, err) = run(&root, &[&quiet[..], &["-j2", "--fail-fast", code]].concat());
+    assert_eq!((status, out.as_str()), (1, "web is done\n"));
+    assert_eq!(err, "failed  tool  exit status 1\n1 ok, 1 skipped, 1 failed\n");
+
+    let (status, out, err) = run(&root, &[&quiet[..], &["-j2", code]].concat());
+    assert_eq!((status, out.as_str()), (1, "web is done\napi ran\n"));
+    assert_eq!(err, "failed  tool  exit status 1\n2 ok, 1 failed\n");
+    fs::remove_dir_all(root).unwrap();
+}

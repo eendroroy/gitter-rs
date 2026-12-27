@@ -13,8 +13,8 @@ use std::process::{Command, ExitStatus, Stdio};
 /// Shared execution of commands that run once per discovered repository. `build` returns the
 /// command as it is shown, and the one to run.
 ///
-/// A failure does not stop the others. Failures are listed at the end, and the process then exits
-/// with status 1.
+/// A failure stops the others only with `--fail-fast`. Failures are listed at the end, and the
+/// process then exits with status 1.
 pub fn run_per_repo<F>(repo: &RepoArgs, output: &OutputArgs, repos: &Repositories, mut build: F)
 where
     F: FnMut(&Properties) -> (String, Command),
@@ -44,15 +44,19 @@ where
         }
     };
 
+    let mut ended = 0;
     let mut failures = Vec::new();
+    // Returns whether the command succeeded.
     let mut check = |index: usize, status: io::Result<ExitStatus>| {
+        ended += 1;
         let problem = match status {
-            Ok(status) if status.success() => return,
+            Ok(status) if status.success() => return true,
             // `exit status: 1` or `signal: 9 (SIGKILL)`
             Ok(status) => status.to_string().replacen(": ", " ", 1),
             Err(e) => format!("not started: {}", reason(&e)),
         };
         failures.push((repos.props[index].repo(), problem));
+        false
     };
 
     let mut build = |props| {
@@ -71,7 +75,7 @@ where
             });
         }
         let jobs = output.jobs.min(commands.len());
-        run_parallel(commands, jobs, |index, finished| {
+        run_parallel(commands, jobs, output.fail_fast, |index, finished| {
             print_header(index, &shown[index]);
             finished.print().expect("failed printing the output of a command");
             check(index, finished.status);
@@ -81,8 +85,8 @@ where
         for (index, props) in repos.props.iter().enumerate() {
             let (shown, mut command) = build(props);
             print_header(index, &shown);
-            if !output.dry_run {
-                check(index, command.status());
+            if !output.dry_run && !check(index, command.status()) && output.fail_fast {
+                break;
             }
         }
     }
@@ -99,7 +103,8 @@ where
         }
         let columns = Columns::new(repo, failures.iter().map(|(path, _)| (path.as_str(), "")));
         let mut report = Report::new(repo, columns, &[Mark::Failed], false).on_stderr();
-        report.count(Mark::Ok, count - failures.len());
+        report.count(Mark::Ok, ended - failures.len());
+        report.count(Mark::Skip, count - ended);
         for (path, problem) in &failures {
             report.path(Mark::Failed, path, problem);
         }

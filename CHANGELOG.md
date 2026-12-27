@@ -17,6 +17,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - `{_repo_}` stands for a project's folder and name together, such as `libs/api`.
 - `--jobs` runs a command in several projects at once, which saves time with slow ones: `gitter -j8 fetch`. The results still come in the same order, and are not mixed up.
 - `gitter script` can pass arguments to the script. Put them after `--`: `gitter script task.sh -- first second`. This also means that `--` can no longer stand before the name of the script.
+- `--fail-fast` stops after the first project where a command fails, and says how many were skipped.
 - `--sort` takes short names such as `time`, `size` or `commits`: `gitter ls --sort time --reverse` shows the latest work first.
 - `--color` turns the colors of `gitter`'s own text on (`always`) or off (`never`).
 

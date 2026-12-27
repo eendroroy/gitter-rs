@@ -11,4 +11,8 @@ pub struct HowArgs {
     /// Number of repositories to run in at once. Above 1, commands get no input [default: 1]
     #[arg(short, long, value_parser = clap::value_parser!(u16).range(1..))]
     pub jobs: Option<u16>,
+
+    /// Skip the remaining repositories after a failure. Commands that already run may finish
+    #[arg(long)]
+    pub fail_fast: bool,
 }
