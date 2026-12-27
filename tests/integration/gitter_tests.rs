@@ -68,3 +68,25 @@ fn cwd_alias_matches_pwd_option() {
 
     assert_eq!(with_pwd, with_cwd);
 }
+
+#[test]
+#[cfg(unix)]
+fn stops_quietly_when_the_reader_of_its_output_is_gone() {
+    use std::os::unix::process::ExitStatusExt;
+    const SIGPIPE: i32 = 13;
+
+    for args in [&["list"][..], &["help", "filters"], &["completion", "bash"], &["--help"]] {
+        // As in `gitter list | head`, once `head` has exited.
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_gitter"))
+            .args(args)
+            .stdout(writer)
+            .output()
+            .unwrap();
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(stderr, "", "{args:?}");
+        assert_eq!(output.status.signal(), Some(SIGPIPE), "{args:?}");
+    }
+}

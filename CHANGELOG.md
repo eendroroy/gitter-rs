@@ -23,6 +23,7 @@ These changes are finished but not in a released version yet. They are all about
 ### Fixed
 
 - If `gitter meta add --clone` refuses to download a project because the location is unsafe, it no longer adds that project to the list anyway.
+- On Mac and Linux, `gitter` no longer crashes when you send its results to a program that stops reading early, such as `gitter list | head`.
 
 ## [0.3.4] - 2026-12-27
 

@@ -19,8 +19,21 @@ pub static STYLE: LazyLock<Palette> = LazyLock::new(Palette::default);
 pub static IGNORE_FILE: &str = ".gitterignore";
 pub static META_FILE: &str = ".gitter.meta.toml";
 
+/// Stops quietly once nothing reads the output any more, as in `gitter list | head`. Rust ignores
+/// the signal for that by default, and `println!` then panics.
+#[cfg(unix)]
+fn stop_on_closed_pipe() {
+    // SAFETY: restores a default action, before any other thread or signal handler exists.
+    unsafe {
+        libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+    }
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
+    #[cfg(unix)]
+    stop_on_closed_pipe();
+
     let cli = Gitter::parse();
     let (repo, mut output) = (&cli.repo, cli.output.clone());
     let command = match (cli.command, cli.git_args) {
