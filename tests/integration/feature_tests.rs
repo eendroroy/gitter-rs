@@ -351,3 +351,47 @@ fn script_runs_in_the_default_shell_unless_one_is_given() {
     assert_eq!(shell(None, &[]), "bash");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn a_failing_command_runs_everywhere_and_exits_with_1() {
+    let root = workspace("status");
+    let script = root.join("s.sh");
+    // Only `work` has the branch `base`, so the command fails in `plain` alone.
+    let check = "git rev-parse -q --verify refs/heads/base";
+    fs::write(&script, format!("{check}\n")).unwrap();
+    let script = script.to_str().unwrap();
+
+    for args in [
+        &["rev-parse", "-q", "--verify", "refs/heads/base"][..],
+        &["git", "rev-parse", "-q", "--verify", "refs/heads/base"],
+        &["exec", "git", "rev-parse", "-q", "--verify", "refs/heads/base"],
+        &["bash", check],
+        &["script", "--shell", "bash", script],
+        &["script", "--shell", "bash", "-P", script],
+    ] {
+        // `plain` runs first, so the hash shows that `work` still ran after the failure.
+        let o =
+            gitter(&root, &[&["-i", "never", "-c", "never", "-s", "{_name_}"][..], args].concat());
+        let err = String::from_utf8_lossy(&o.stderr);
+        assert_eq!(o.status.code(), Some(1), "{args:?}: {err}");
+        assert_eq!(stdout(&o).lines().count(), 1, "{args:?}");
+        assert_eq!(err.matches("Command failed in").count(), 1, "{args:?}: {err}");
+        assert!(err.contains("plain"), "{args:?}: {err}");
+
+        let o = gitter(&root, &[&["-f", "name:work"][..], args].concat());
+        assert_eq!(o.status.code(), Some(0), "{args:?}");
+        let o = gitter(&root, &[&["-n"][..], args].concat());
+        assert_eq!(o.status.code(), Some(0), "{args:?}");
+    }
+
+    // The status of the command itself is reported, not used as the exit status.
+    let o = gitter(&root, &["bash", "exit 3"]);
+    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(String::from_utf8_lossy(&o.stderr).matches("Command failed in").count(), 2);
+
+    let o = gitter(&root, &["exec", "gitter-no-such-program"]);
+    assert_eq!(o.status.code(), Some(1));
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert_eq!(err.matches("Unable to execute command in").count(), 2, "{err}");
+    fs::remove_dir_all(root).unwrap();
+}

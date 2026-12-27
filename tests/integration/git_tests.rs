@@ -17,6 +17,7 @@ fn git_reports_current_head_in_each_repository() {
             "fatal: ambiguous argument 'HEAD': unknown revision or path not in the working tree.",
             "Use '--' to separate paths from revisions, like this:",
             r"'git <command> \[<revision>...\] -- \[<file>...\]'",
+            r"Command failed in .*repo_07: exit (status|code): 128",
         }
     );
 }

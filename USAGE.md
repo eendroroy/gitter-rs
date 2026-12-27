@@ -29,6 +29,10 @@ These options can be used with repository commands and may appear before or afte
 
 Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it.
 
+### Exit status
+
+`git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures.
+
 `-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.
 
 ## Commands
