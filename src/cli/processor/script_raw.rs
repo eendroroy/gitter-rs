@@ -1,16 +1,27 @@
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{command, command_line, find_repos, find_script, run_per_repo};
-use crate::repository::needed::Needed;
+use crate::cli::processor::helper::{
+    command, command_line, find_repos, find_script, render_template_args, run_per_repo,
+};
+use crate::placeholder::processor::needed_for;
+use std::ffi::OsStr;
 
 pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArgs) {
     let script = find_script(&scripting.path);
-    let repos = find_repos(repo, Needed::NONE).await;
+    let repos = find_repos(repo, needed_for(&scripting.args.join(" "))).await;
 
     let bin = shell_bin(resolve_shell(scripting.shell));
 
     run_per_repo(repo, cmd, &repos, |status| {
-        let shown = command_line(bin, &[script.to_string_lossy()]);
-        let command = command(bin, [script.as_os_str()], &status.repo_path);
+        let args = render_template_args(&scripting.args, status);
+        let shown =
+            command_line(bin, &[&[script.to_string_lossy().into_owned()], &args[..]].concat());
+        // Windows PowerShell takes what follows for code, and would run the arguments with it.
+        let as_file = (bin == "powershell" && !args.is_empty()).then_some(OsStr::new("-File"));
+        let args = as_file
+            .into_iter()
+            .chain([script.as_os_str()])
+            .chain(args.iter().map(OsStr::new));
+        let command = command(bin, args, &status.repo_path);
 
         (shown, command)
     });

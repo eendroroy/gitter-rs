@@ -1,19 +1,36 @@
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{command, command_line, find_repos, read_script, run_per_repo};
+use crate::cli::processor::helper::{
+    command, command_line, find_repos, read_script, render_template_args, run_per_repo,
+};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::{quote_powershell, render_shell};
 use crate::print_error;
 use colored::Colorize;
 
-fn shell_eval_args(bin: &str, script: &str) -> Vec<String> {
-    match bin {
+/// Arguments that make the shell run the code in `script`, which was read from `path`, with `args`.
+fn shell_eval_args(bin: &str, script: &str, path: &str, args: &[String]) -> Vec<String> {
+    let (code, before_args) = match bin {
         "powershell" | "pwsh" => {
-            vec!["-Command".to_string(), format!("Invoke-Expression {}", quote_powershell(script))]
+            // Anything after the code would be run as part of it.
+            let quoted = quote_powershell(script);
+            let code = if args.is_empty() {
+                format!("Invoke-Expression {quoted}")
+            } else {
+                let args: Vec<_> = args.iter().map(|arg| quote_powershell(arg)).collect();
+                format!("& ([scriptblock]::Create({quoted})) {}", args.join(" "))
+            };
+            return vec!["-Command".to_string(), code];
         }
-        "elvish" => vec!["-c".to_string(), format!("eval '{}'", script.replace("'", "''"))],
-        "bash" | "zsh" | "fish" => vec!["-c".to_string(), script.to_string()],
-        _ => vec!["-c".to_string(), script.to_string()],
+        "elvish" => (format!("eval '{}'", script.replace("'", "''")), None),
+        "fish" => (script.to_string(), Some("--")),
+        _ => (script.to_string(), Some(path)), // `$0`
+    };
+    let mut all = vec!["-c".to_string(), code];
+    if !args.is_empty() {
+        all.extend(before_args.map(str::to_string));
+        all.extend_from_slice(args);
     }
+    all
 }
 
 pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptArgs) {
@@ -25,15 +42,17 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
         print_error!("script {} is not valid UTF-8", scpt.path.display());
         std::process::exit(1);
     };
-    let repos = find_repos(repo, needed_for(&original)).await;
+    let repos = find_repos(repo, needed_for(&original) | needed_for(&scpt.args.join(" "))).await;
 
     run_per_repo(repo, cmd, &repos, |status| {
         let (code, env) = render_shell(&original, shell, status);
-        let bin_args = shell_eval_args(bin, &code);
+        let path = script_path.to_string_lossy().into_owned();
+        let args = render_template_args(&scpt.args, status);
+        let bin_args = shell_eval_args(bin, &code, &path, &args);
 
         let shown = format!(
             "{} {}",
-            command_line(bin, &[script_path.to_string_lossy()]),
+            command_line(bin, &[&[path], &args[..]].concat()),
             "# with placeholders filled in".dimmed()
         );
         let mut command = command(bin, &bin_args, &status.repo_path);

@@ -499,3 +499,125 @@ fn script_execution_without_placeholders_quiet() {
         stderr: { }
     );
 }
+
+#[cfg(unix)]
+mod arguments {
+    use assert_cmd::prelude::*;
+    use std::fs;
+    use std::path::{Path, PathBuf};
+    use std::process::Command;
+
+    /// Would create a file if any shell ran it.
+    const HOSTILE: &str = "'; touch ran; $(touch ran) `touch ran` \u{2019}; touch ran #";
+
+    /// A workspace with the repository `repo`, whose commit has the message `HOSTILE`.
+    fn workspace(name: &str) -> PathBuf {
+        let root =
+            std::env::temp_dir().join(format!("gitter-script-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(root.join("repo")).unwrap();
+        for args in [&["init", "-q"][..], &["commit", "-q", "--allow-empty", "-m", HOSTILE]] {
+            let status = Command::new("git")
+                .args(args)
+                .current_dir(root.join("repo"))
+                .envs(crate::GIT_TEST_ENV)
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+        root
+    }
+
+    fn gitter(root: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+        let output = Command::cargo_bin("gitter")
+            .unwrap()
+            .current_dir(root)
+            .envs(crate::GIT_TEST_ENV)
+            .args(["-i", "never"])
+            .args(args)
+            .output()
+            .unwrap();
+        (
+            output.status.code(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    }
+
+    #[test]
+    fn script_arguments_arrive_unchanged_in_every_shell() {
+        let root = workspace("arguments");
+        let loops = "for a in \"$@\"; do echo \"[$a]\"; done\n";
+        for (shell, bin, file, code) in [
+            ("bash", "bash", "s.sh", loops),
+            ("zsh", "zsh", "s.sh", loops),
+            ("fish", "fish", "s.fish", "for a in $argv; echo \"[$a]\"; end\n"),
+            ("elvish", "elvish", "s.elv", "for a $args { echo '['$a']' }\n"),
+            ("powershell", "pwsh", "s.ps1", "foreach ($a in $args) { \"[$a]\" }\n"),
+        ] {
+            if !crate::installed(bin) {
+                continue;
+            }
+            fs::write(root.join(file), code).unwrap();
+            for placeholders in [&[][..], &["-P"]] {
+                let before = [&["-c", "never", "script", file, "-S", shell], placeholders].concat();
+                let args = ["--", "-q", "two words", "{_name_}", "{_commit:s_}", "*", "--", "-c"];
+                let (status, out, err) = gitter(&root, &[&before[..], &args].concat());
+                let expected = format!("[-q]\n[two words]\n[repo]\n[{HOSTILE}]\n[*]\n[--]\n[-c]\n");
+                assert_eq!((status, out), (Some(0), expected), "{shell} {placeholders:?}: {err}");
+                assert!(!root.join("repo/ran").exists(), "{shell} {placeholders:?}");
+
+                // No arguments, or nothing after `--`.
+                assert_eq!(gitter(&root, &before).1, "", "{shell} {placeholders:?}");
+                let (status, out, _) = gitter(&root, &[&before[..], &["--"]].concat());
+                assert_eq!((status, out.as_str()), (Some(0), ""), "{shell} {placeholders:?}");
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn script_with_arguments_knows_its_name_and_keeps_its_status() {
+        let root = workspace("status");
+        fs::write(root.join("s.sh"), "echo \"${0##*/} $#\"; exit 3\n").unwrap();
+        fs::write(root.join("s.ps1"), "param($first, $second)\n\"$second $first\"\nexit 3\n")
+            .unwrap();
+        for (shell, bin, file, expected) in [
+            ("bash", "bash", "s.sh", "s.sh 2\n"),
+            ("zsh", "zsh", "s.sh", "s.sh 2\n"),
+            ("powershell", "pwsh", "s.ps1", "b a\n"),
+        ] {
+            if !crate::installed(bin) {
+                continue;
+            }
+            for placeholders in [&[][..], &["-P"]] {
+                let args = ["-c", "never", "script", file, "-S", shell];
+                let args = [&args[..], placeholders, &["--", "a", "b"]].concat();
+                let (status, out, err) = gitter(&root, &args);
+                assert_eq!((status, out.as_str()), (Some(1), expected), "{args:?}: {err}");
+                assert!(err.contains("exit status 3"), "{args:?}: {err}");
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn script_arguments_are_shown_and_need_two_hyphens() {
+        let root = workspace("shown");
+        fs::write(root.join("s.sh"), "echo \"$1\" > made\n").unwrap();
+        let (_, out, _) =
+            gitter(&root, &["-n", "script", "s.sh", "-S", "bash", "--", "{_name_}", "it's"]);
+        assert!(out.starts_with("$ bash /") && out.ends_with("/s.sh repo \"it's\"\n"), "{out}");
+        let (_, out, _) =
+            gitter(&root, &["script", "-n", "-P", "-S", "bash", "s.sh", "--", "{_name_}"]);
+        assert!(out.ends_with("/s.sh repo # with placeholders filled in\n"), "{out}");
+        assert!(!root.join("repo/made").exists());
+
+        // Without `--`, an option would be ambiguous: it could be for `gitter` or for the script.
+        let (status, _, err) = gitter(&root, &["script", "s.sh", "a"]);
+        assert_eq!(status, Some(2));
+        assert!(err.starts_with("error: unexpected argument 'a' found"), "{err}");
+        assert!(err.contains("gitter script [OPTIONS] <PATH> [-- <ARGS>...]"), "{err}");
+        fs::remove_dir_all(root).unwrap();
+    }
+}

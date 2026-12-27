@@ -11,6 +11,11 @@ pub struct ScriptArgs {
     #[arg(value_hint = ValueHint::FilePath)]
     pub path: PathBuf,
 
+    // Only after `--`, as options after the path are for gitter: `script task.sh -P`.
+    /// Arguments for the script (placeholders allowed)
+    #[arg(last = true, value_hint = ValueHint::Other)]
+    pub args: Vec<String>,
+
     /// Shell to run the script with (defaults to $SHELL)
     #[arg(short = 'S', long, value_enum)]
     pub shell: Option<Shell>,

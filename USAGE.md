@@ -197,9 +197,12 @@ gitter script ./maintenance.sh
 gitter s ./maintenance.sh --shell zsh
 gitter script ./show-repo.sh --placeholder
 gitter script ./show-repo.sh --shell fish --placeholder --quiet
+gitter script ./release.sh --shell bash -- 1.2.0 '{_name_}' --force
 ```
 
-Use `-P` or `--placeholder` to evaluate placeholders in the script contents before running the script. Without it, the script file is run as-is. The script runs in the directory of each repository, and gets no arguments.
+Arguments for the script go after `--`, so that they are not mistaken for options of `gitter`. They can contain placeholders, with or without `--placeholder`. The script gets the values as plain text: in `$1`, `$2` and so on for Bash and Zsh, `$argv` for Fish, and `$args` for Elvish and PowerShell. With `--placeholder`, PowerShell takes arguments only by position, not by name (`-Name value`).
+
+Use `-P` or `--placeholder` to evaluate placeholders in the script contents before running the script. Without it, the script file is run as-is. The script runs in the directory of each repository.
 
 ### Manage the workspace metafile
 

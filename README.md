@@ -101,6 +101,7 @@ gitter bash 'ls | wc -l'                 # bash -c
 
 gitter script ./task.sh                  # run a script (uses $SHELL)
 gitter script ./task.sh --shell zsh -P   # pick shell, process placeholders
+gitter script ./task.sh -- '{_name_}' -v # arguments for the script
 
 gitter meta init                         # create .gitter.meta.toml
 gitter meta add https://host/repo.git -b main --clone
