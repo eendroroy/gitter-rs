@@ -8,11 +8,11 @@ mod meta;
 mod repository;
 mod style;
 
-use crate::cli::gitter::{GitArgs, Gitter, GitterCommand, HowArgs, expand_attached_values};
+use crate::cli::gitter::{GitArgs, Gitter, GitterCommand, HowArgs, parse_args};
 use crate::cli::processor::{bash, completion, exec, git, help, list, meta, script};
 use crate::style::Palette;
+use clap::CommandFactory;
 use clap::error::ErrorKind;
-use clap::{CommandFactory, Parser};
 use std::sync::LazyLock;
 
 pub static STYLE: LazyLock<Palette> = LazyLock::new(Palette::default);
@@ -34,7 +34,7 @@ async fn main() {
     #[cfg(unix)]
     stop_on_closed_pipe();
 
-    let mut cli = Gitter::parse_from(expand_attached_values(std::env::args_os()));
+    let mut cli = parse_args(std::env::args_os());
     // Text is always built with color. Printing it through `anstream` takes the color out again,
     // separately for stdout and stderr, where it is not wanted.
     colored::control::set_override(true);

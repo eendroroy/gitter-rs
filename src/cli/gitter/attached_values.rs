@@ -1,13 +1,72 @@
 use super::Gitter;
-use clap::{Arg, Command, CommandFactory};
+use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
+use clap::{Arg, Command, CommandFactory, Parser};
+use std::any::TypeId;
 use std::ffi::OsString;
+use std::path::PathBuf;
+
+/// Parses the command line, or exits with a message.
+pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
+    let args: Vec<OsString> = args.into_iter().collect();
+    let parse = |args: &[OsString]| Gitter::try_parse_from(expand_attached_values(args.to_vec()));
+    parse(&args).unwrap_or_else(|error| {
+        if error.use_stderr()
+            && let Some((index, option)) = command_as_value(&args)
+            // The value was taken for a command, whose own errors would hide that it is missing.
+            && let Err(mut error) = parse(&args[..index])
+        {
+            if is_missing_value(&error) {
+                add_tip(&mut error, &option, &args[index].to_string_lossy());
+            }
+            error.exit()
+        }
+        error.exit()
+    })
+}
+
+/// Before the command, clap takes a value that is the name of a command for that command, and the
+/// option is left without one: `gitter -C script ls`. Returns the option and where its value is.
+fn command_as_value(args: &[OsString]) -> Option<(usize, Arg)> {
+    let mut command = Gitter::command();
+    command.build();
+    let mut index = 1;
+    loop {
+        match read(&command, args.get(index)?.to_str()?) {
+            Next::Option | Next::Expanded(_) => index += 1,
+            Next::OptionAndValue(option) => {
+                let value = args.get(index + 1)?;
+                if command.find_subcommand(value).is_some() {
+                    return Some((index + 1, *option));
+                }
+                index += 2;
+            }
+            Next::Subcommand(_) | Next::Rest => return None,
+        }
+    }
+}
+
+fn is_missing_value(error: &Error) -> bool {
+    error.kind() == ErrorKind::InvalidValue
+        && matches!(error.get(ContextKind::InvalidValue), Some(ContextValue::String(value)) if value.is_empty())
+}
+
+/// Says how to write the value, unless it is for a number or a choice, which no command is.
+fn add_tip(error: &mut Error, option: &Arg, value: &str) {
+    let kind = option.get_value_parser().type_id();
+    let free = kind == TypeId::of::<String>() || kind == TypeId::of::<PathBuf>();
+    if let Some(long) = option.get_long().filter(|_| free) {
+        let tip =
+            format!("`{value}` is a command; to use it as the value, write `--{long}={value}`");
+        error.insert(ContextKind::Suggested, ContextValue::StyledStrs(vec![tip.into()]));
+    }
+}
 
 /// Writes short options with an attached value in their long form: `-d1` as `--max-depth=1`.
 ///
 /// Where arguments may start with a hyphen, clap takes a group of short options for one of them if
 /// it contains an unknown letter, which most values do. `gitter -d1 pull` would run `git -d1 pull`.
 /// Everything from the first word of a git command, program or snippet on is left as it is.
-pub fn expand_attached_values(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
+fn expand_attached_values(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
     let mut command = Gitter::command();
     command.build(); // gives the subcommands the common options
 
@@ -21,7 +80,7 @@ pub fn expand_attached_values(args: impl IntoIterator<Item = OsString>) -> Vec<O
                 expanded.push(arg);
             }
             Next::Option => expanded.push(arg),
-            Next::OptionAndValue => {
+            Next::OptionAndValue(_) => {
                 expanded.push(arg);
                 expanded.extend(args.next());
             }
@@ -40,7 +99,7 @@ pub fn expand_attached_values(args: impl IntoIterator<Item = OsString>) -> Vec<O
 enum Next {
     Subcommand(Box<Command>),
     Option,
-    OptionAndValue,
+    OptionAndValue(Box<Arg>),
     Expanded(Vec<String>),
     /// Not an option of `gitter`, and nothing after it needs a change.
     Rest,
@@ -50,7 +109,9 @@ fn read(command: &Command, text: &str) -> Next {
     if let Some(long) = text.strip_prefix("--") {
         let name = long.split('=').next().unwrap_or(long);
         return match command.get_arguments().find(|arg| has_long(arg, name)) {
-            Some(arg) if takes_value(arg) && !long.contains('=') => Next::OptionAndValue,
+            Some(arg) if takes_value(arg) && !long.contains('=') => {
+                Next::OptionAndValue(Box::new(arg.clone()))
+            }
             Some(_) => Next::Option,
             None => Next::Rest,
         };
@@ -75,7 +136,7 @@ fn read_group(command: &Command, group: &str) -> Next {
         }
         let value = &group[index + letter.len_utf8()..];
         if value.is_empty() {
-            return Next::OptionAndValue;
+            return Next::OptionAndValue(Box::new(arg.clone()));
         }
         let Some(long) = arg.get_long() else {
             return Next::Option;

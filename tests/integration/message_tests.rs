@@ -153,3 +153,51 @@ fn errors_name_the_problem_and_what_to_do() {
     assert!(!err.ends_with("\n\n"), "{err:?}");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn a_value_taken_for_a_command_is_explained() {
+    let root = workspace("value");
+    let help = "\n\nFor more information, try '--help'.\n";
+    let missing =
+        |option: &str| format!("error: a value is required for '{option}' but none was supplied");
+    let template = "--info-template <INFO_TEMPLATE>";
+    for (args, option, value, written) in [
+        // `b` is short for `bash`, which would take the rest.
+        (&["-t", "b", "ls"][..], template, "b", "--info-template=b"),
+        (&["--info-template", "b", "ls"], template, "b", "--info-template=b"),
+        (&["-t", "a", "-t", "b", "ls"], template, "b", "--info-template=b"),
+        // Without the explanation, these are errors of `list` and `script`.
+        (&["-t", "list", "status"], template, "list", "--info-template=list"),
+        (&["-rs", "list", "ls"], "--sort <SORT>", "list", "--sort=list"),
+        (&["-C", "script"], "--pwd <DIRECTORY>", "script", "--pwd=script"),
+    ] {
+        let (status, out, err) = run(&root, args);
+        let tip =
+            format!("\n\n  tip: `{value}` is a command; to use it as the value, write `{written}`");
+        assert_eq!((status, out.as_str()), (2, ""), "{args:?}");
+        assert_eq!(err, format!("{}{tip}{help}", missing(option)), "{args:?}");
+    }
+
+    // The way in the tip works, and so does the value after the command.
+    for args in [&["-t=b", "ls"][..], &["--info-template=b", "ls"], &["ls", "-t", "b"]] {
+        assert_eq!(run(&root, args), (0, "b\n".into(), String::new()), "{args:?}");
+    }
+
+    // No tip where the value cannot be meant.
+    for (args, error) in [
+        (&["-t"][..], missing(template)),
+        (&["-d", "ls"], missing("--max-depth <MAX_DEPTH>")),
+        (&["-a", "ls"], missing("--align <WHEN>")),
+        (&["-a", "no", "-t", "b", "ls"], "error: invalid value 'no' for '--align <WHEN>'".into()),
+        (
+            &["-t", "x", "-t", "y", "ls"],
+            format!("error: the argument '{template}' cannot be used multiple times"),
+        ),
+        (&["-t", "x", "list", "--nope"], "error: unexpected argument '--nope' found".into()),
+    ] {
+        let (status, out, err) = run(&root, args);
+        assert_eq!((status, out.as_str()), (2, ""), "{args:?}");
+        assert!(err.starts_with(&error) && !err.contains("is a command"), "{args:?}: {err}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
