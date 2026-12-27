@@ -12,7 +12,7 @@ Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the 
 Contents:
 
 - [Quick start](#quick-start)
-- [Common options](#common-options): [sorting and templates](#sorting-and-templates), [exit status](#exit-status)
+- [Common options](#common-options): [sorting and templates](#sorting-and-templates), [several at once](#several-at-once), [exit status](#exit-status)
 - [Commands](#commands): [list](#list-repositories), [git](#run-git-commands), [exec](#run-an-arbitrary-program), [bash](#evaluate-a-bash-snippet), [script](#run-a-script-file), [meta](#manage-the-workspace-metafile), [completion](#generate-shell-completions), [help](#show-help-topics)
 - [Filter expressions](#filter-expressions)
 - [Placeholders](#placeholders)
@@ -61,9 +61,10 @@ These options can be used with repository commands and may appear before or afte
 | `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. Defaults to `always`. |
 | `-q`, `--quiet` | Hide the child command's standard output. |
 | `--color <WHEN>` | Color `gitter`'s own output: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
+| `-j`, `--jobs <N>` | For `git`, `exec`, `bash` and `script`: run in `N` repositories at once. Defaults to `1`. See [several at once](#several-at-once). |
 | `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. |
 
-Put `--dry-run` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it. For `meta`, it goes after the subcommand (`gitter meta sync --dry-run`).
+Put `--dry-run` and `--jobs` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, they go after the subcommand (`gitter meta sync --dry-run`).
 
 ### Sorting and templates
 
@@ -79,6 +80,19 @@ gitter ls -t '{_name_}\son\s{_branch:n_}  {_dirty_}'
 scratch on main
 api     on dev   dirty
 ```
+
+### Several at once
+
+```sh
+gitter -j8 fetch
+gitter exec -j4 cargo test
+```
+
+With `--jobs`, commands run in several repositories at the same time. The results are printed in the usual order, and the output of each repository stays in one piece. So a repository is shown when its command and those of all repositories before it are done.
+
+- Commands do not write to the terminal directly, so most of them leave out colors and progress bars. To get Git's colors, use for example `gitter -j8 -- -c color.ui=always status`.
+- Commands get no input. Without `--jobs`, run those that may ask for something, such as a password.
+- Programs that use the whole computer by themselves, such as builds, may not get faster.
 
 ### Exit status
 

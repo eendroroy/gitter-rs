@@ -1,12 +1,11 @@
-use crate::cli::gitter::Shell;
+use crate::cli::gitter::{HowArgs, Shell};
 use clap::{Args, ValueHint};
 use std::path::PathBuf;
 
 #[derive(Args, Debug)]
 pub struct ScriptArgs {
-    /// Show what would run in each repository without running it
-    #[arg(short = 'n', long)]
-    pub dry_run: bool,
+    #[command(flatten)]
+    pub how: HowArgs,
 
     /// Path to the script
     #[arg(value_hint = ValueHint::FilePath)]

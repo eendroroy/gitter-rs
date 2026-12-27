@@ -158,3 +158,124 @@ fn shown_commands_can_be_pasted_into_a_shell() {
     assert!(shown.ends_with("/my script.sh' # with placeholders filled in\n"), "{shown}");
     fs::remove_dir_all(root).unwrap();
 }
+
+/// What `run` returns for `args` without and with `--jobs`.
+fn one_and_many(root: &Path, jobs: &str, args: &[&str]) -> [(i32, String, String); 2] {
+    [run(root, args), run(root, &[&["-j", jobs], args].concat())]
+}
+
+#[test]
+fn jobs_run_at_the_same_time_but_print_in_order() {
+    let root = workspace("jobs");
+    // Each one waits for the others to have started, and the first ends last.
+    let code = "touch $ROOT/{_name_}.on; for i in $(seq 100); do \
+        set -- $(find $ROOT -maxdepth 1 -name '*.on'); [ $# = 3 ] && break; sleep 0.1; done; \
+        [ {_name_} = tool ] && sleep 0.5; echo {_name_} saw $#";
+    let code = code.replace("$ROOT", &format!("'{}'", root.display()));
+    let args = ["-i", "never", "-c", "never", "-j3", "bash", &code];
+    let out = "tool saw 3\nweb saw 3\napi saw 3\n";
+    assert_eq!(run(&root, &args), (0, out.into(), String::new()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn no_more_than_the_given_number_of_jobs_run_at_once() {
+    let root = workspace("limit");
+    let code = format!(
+        "d='{}/{{_name_}}.on'; mkdir $d; sleep 0.3; ls -d '{0}'/*.on | wc -l; rmdir $d",
+        root.display()
+    );
+    let (status, out, _) = run(&root, &["-i", "never", "-c", "never", "-j2", "bash", &code]);
+    let counts: Vec<usize> = out.lines().map(|line| line.trim().parse().unwrap()).collect();
+    assert_eq!((status, counts.len()), (0, 3), "{out}");
+    assert!(counts.iter().all(|&count| count <= 2), "{counts:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn jobs_do_not_change_what_is_printed() {
+    let root = workspace("jobs-output");
+    fs::write(root.join("show.sh"), "echo '{_name_}'\n").unwrap();
+    let mixed = "echo out {_name_}; echo err {_name_} >&2; case {_name_} in web) exit 3;; esac";
+    for args in [
+        &["bash", mixed][..],
+        &["-q", "bash", mixed],
+        &["-i", "never", "-c", "never", "bash", mixed],
+        &["-c", "never", "exec", "printf", "no newline"],
+        &["exec", "gitter-no-such-program"],
+        &["status", "--short", "--branch"],
+        &["script", "-S", "bash", "-P", "show.sh"],
+        &["-n", "exec", "touch", "made"],
+        &["-f", "name:nothing", "exec", "echo"],
+    ] {
+        let [one, many] = one_and_many(&root, "3", args);
+        assert_eq!(one, many, "{args:?}");
+    }
+    assert!(!root.join("tool/made").exists());
+
+    // More than a pipe holds, on both streams at once.
+    let long = "yes out | head -c 300000; yes err | head -c 300000 >&2";
+    let [one, many] = one_and_many(&root, "2", &["bash", long]);
+    assert!(one == many && many.1.len() > 900_000 && many.2.len() == 900_000);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn jobs_keep_errors_next_to_the_output_they_belong_to() {
+    let root = workspace("jobs-streams");
+    let code = "echo 1 {_name_}; sleep 0.3; echo 2 {_name_} >&2; sleep 0.3; echo 3 {_name_}";
+    let log = fs::File::create(root.join("log")).unwrap();
+    let status = Command::cargo_bin("gitter")
+        .unwrap()
+        .current_dir(&root)
+        .args(["-i", "never", "-c", "never", "-j3", "bash", code])
+        .stdout(log.try_clone().unwrap())
+        .stderr(log)
+        .status()
+        .unwrap();
+    assert!(status.success());
+    let expected = ["tool", "web", "api"].map(|name| format!("1 {name}\n2 {name}\n3 {name}\n"));
+    assert_eq!(fs::read_to_string(root.join("log")).unwrap(), expected.concat());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn jobs_get_no_input() {
+    let root = workspace("jobs-input");
+    fs::write(root.join("input"), "typed\n").unwrap();
+    for (jobs, expected) in [("1", "typed\n"), ("2", "")] {
+        let output = Command::cargo_bin("gitter")
+            .unwrap()
+            .current_dir(&root)
+            .args(["-i", "never", "-c", "never", "-j", jobs, "exec", "cat"])
+            .stdin(fs::File::open(root.join("input")).unwrap())
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8(output.stdout).unwrap(), expected, "-j {jobs}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn jobs_go_before_the_command_or_right_after_it() {
+    let root = workspace("jobs-place");
+    let only = ["-f", "name:tool", "-i", "never", "-c", "never"];
+    for (args, expected) in [
+        (&["-j2", "exec", "echo", "x"][..], "x\n"),
+        (&["exec", "--jobs", "2", "echo", "x"], "x\n"),
+        (&["exec", "echo", "-j2", "--jobs"], "-j2 --jobs\n"),
+        (&["-n", "fetch", "-j2"], "$ git fetch -j2\n"),
+        (&["-n", "git", "-j2", "fetch", "-j3"], "$ git fetch -j3\n"),
+        (&["-n", "bash", "-j2", "make -j3"], "$ bash -c 'make -j3'\n"),
+    ] {
+        let (status, out, err) = run(&root, &[&only[..], args].concat());
+        assert_eq!((status, out.as_str()), (0, expected), "{args:?}: {err}");
+    }
+
+    let (status, _, err) = run(&root, &["-j2", "list"]);
+    let expected = "error: --jobs before the command applies to git, exec, bash and script only\n";
+    assert!(status == 2 && err.starts_with(expected), "{err}");
+    let (status, _, err) = run(&root, &["-j0", "pull"]);
+    assert!(status == 2 && err.starts_with("error: invalid value '0' for '--jobs"), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}

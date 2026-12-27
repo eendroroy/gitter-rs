@@ -3,6 +3,7 @@ mod bool_choice;
 mod color_choice;
 mod completion_args;
 mod help_args;
+mod how_args;
 mod list_args;
 mod meta_args;
 mod output_args;
@@ -22,6 +23,7 @@ pub use bool_choice::BoolChoice;
 pub use color_choice::ColorChoice;
 pub use completion_args::CompletionArgs;
 pub use help_args::{HelpArgs, HelpTopic};
+pub use how_args::HowArgs;
 pub use list_args::ListArgs;
 pub use meta_args::{
     MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs, MetaRemoveArgs,
@@ -61,9 +63,8 @@ pub struct Gitter {
     #[command(flatten, next_help_heading = "Common Options")]
     pub output: OutputArgs,
 
-    /// Show what would run in each repository without running it
-    #[arg(short = 'n', long, help_heading = "Common Options")]
-    pub dry_run: bool,
+    #[command(flatten, next_help_heading = "Common Options")]
+    pub how: HowArgs,
 
     #[command(subcommand)]
     pub command: Option<GitterCommand>,

@@ -9,7 +9,7 @@ It is designed for monorepo-adjacent workflows, workspace maintenance, and bulk 
 ## Features
 
 - Finds the Git repositories in a directory tree, and reads their details concurrently
-- Runs Git commands, programs, Bash snippets and script files in each of them
+- Runs Git commands, programs, Bash snippets and script files in each of them, one after another or several at once
 - Filters repositories by name, path, branch, language, age, uncommitted or unpushed work, and more
 - Placeholders for repository details in commands, scripts and templates
 - Previews commands with `--dry-run`
@@ -88,6 +88,7 @@ gitter ls -f 'dirty: || ahead:'          # uncommitted or unpushed work
 gitter ls --json                         # every detail, for scripts
 
 gitter pull                              # $(git pull) in every repo
+gitter -j8 fetch                         # in 8 repositories at once
 gitter --dry-run pull                    # show what would run, without running it
 gitter git checkout develop              # same as above, explicit
 gitter -f '! name:gitter-rs' status -s   # gitter options go before git args

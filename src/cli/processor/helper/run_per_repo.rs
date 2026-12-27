@@ -1,4 +1,5 @@
 use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
+use crate::cli::processor::helper::run_parallel::run_parallel;
 use crate::cli::processor::helper::{note_if_none, warn_unknown_placeholders};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::repository::print_info::print_info_line;
@@ -6,12 +7,13 @@ use crate::repository::repositories::{Properties, Repositories};
 use crate::style::reason;
 use anstream::{eprintln, println};
 use colored::Colorize;
-use std::process::{Command, Stdio};
+use std::io;
+use std::process::{Command, ExitStatus, Stdio};
 
-/// Shared execution loop for commands that run once per discovered repository. `build` returns the
+/// Shared execution of commands that run once per discovered repository. `build` returns the
 /// command as it is shown, and the one to run.
 ///
-/// A failure does not stop the loop. Failures are listed at the end, and the process then exits
+/// A failure does not stop the others. Failures are listed at the end, and the process then exits
 /// with status 1.
 pub fn run_per_repo<F>(repo: &RepoArgs, output: &OutputArgs, repos: &Repositories, mut build: F)
 where
@@ -26,41 +28,63 @@ where
 
     // Only between outputs of commands, and not when stdout is to hold nothing else.
     let separate = (show_info || show_command) && !output.quiet && !output.dry_run;
-    let mut failures = Vec::new();
-
-    for (index, props) in repos.props.iter().enumerate() {
+    let print_header = |index: usize, shown: &str| {
         if separate && index > 0 {
             println!();
         }
         print_info_line(
             &repo.info_template,
-            props,
+            &repos.props[index],
             Some(repos.lens),
             &repo.align,
             &output.show_info,
         );
-
-        let (shown, mut command) = build(props);
-
         if output.dry_run || show_command {
             println!("$ {}", shown);
         }
+    };
 
-        if output.dry_run {
-            continue;
-        }
-
-        if output.quiet {
-            command.stdout(Stdio::null());
-        }
-
-        let problem = match command.status() {
-            Ok(status) if status.success() => continue,
+    let mut failures = Vec::new();
+    let mut check = |index: usize, status: io::Result<ExitStatus>| {
+        let problem = match status {
+            Ok(status) if status.success() => return,
             // `exit status: 1` or `signal: 9 (SIGKILL)`
             Ok(status) => status.to_string().replacen(": ", " ", 1),
             Err(e) => format!("not started: {}", reason(&e)),
         };
-        failures.push((props.repo(), problem));
+        failures.push((repos.props[index].repo(), problem));
+    };
+
+    let mut build = |props| {
+        let (shown, mut command) = build(props);
+        if output.quiet {
+            command.stdout(Stdio::null());
+        }
+        (shown, command)
+    };
+
+    if output.jobs > 1 && !output.dry_run {
+        let (shown, mut commands): (Vec<_>, Vec<_>) = repos.props.iter().map(build).unzip();
+        if !output.quiet {
+            commands.iter_mut().for_each(|command| {
+                command.stdout(Stdio::piped());
+            });
+        }
+        let jobs = output.jobs.min(commands.len());
+        run_parallel(commands, jobs, |index, finished| {
+            print_header(index, &shown[index]);
+            finished.print().expect("failed printing the output of a command");
+            check(index, finished.status);
+        });
+    } else {
+        // Directly on the terminal, where commands can also ask for input.
+        for (index, props) in repos.props.iter().enumerate() {
+            let (shown, mut command) = build(props);
+            print_header(index, &shown);
+            if !output.dry_run {
+                check(index, command.status());
+            }
+        }
     }
 
     let count = repos.props.len();

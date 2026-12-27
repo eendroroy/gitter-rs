@@ -8,7 +8,7 @@ mod meta;
 mod repository;
 mod style;
 
-use crate::cli::gitter::{GitArgs, Gitter, GitterCommand, expand_attached_values};
+use crate::cli::gitter::{GitArgs, Gitter, GitterCommand, HowArgs, expand_attached_values};
 use crate::cli::processor::{bash, completion, exec, git, help, list, meta, script};
 use crate::style::Palette;
 use clap::error::ErrorKind;
@@ -43,29 +43,36 @@ async fn main() {
     let (repo, mut output) = (&cli.repo, cli.output.clone());
     let command = match (cli.command, cli.git_args) {
         (Some(command), _) => command,
-        (None, args) if !args.is_empty() => GitterCommand::Git(GitArgs { dry_run: false, args }),
+        (None, args) if !args.is_empty() => {
+            GitterCommand::Git(GitArgs { how: HowArgs::default(), args })
+        }
         (None, _) => Gitter::command()
             .error(ErrorKind::MissingSubcommand, "a command or git arguments are required")
             .exit(),
     };
 
-    let run_dry_run = match &command {
-        GitterCommand::Git(args) => Some(args.dry_run),
-        GitterCommand::Exec(args) => Some(args.dry_run),
-        GitterCommand::Bash(args) => Some(args.dry_run),
-        GitterCommand::Script(args) => Some(args.dry_run),
+    let how = match &command {
+        GitterCommand::Git(args) => Some(args.how),
+        GitterCommand::Exec(args) => Some(args.how),
+        GitterCommand::Bash(args) => Some(args.how),
+        GitterCommand::Script(args) => Some(args.how),
         _ => None,
     };
-    // Never ignore the flag silently: the command would run for real.
-    if cli.dry_run && run_dry_run.is_none() {
-        Gitter::command()
-            .error(
-                ErrorKind::ArgumentConflict,
-                "--dry-run before the command applies to git, exec, bash and script only",
-            )
-            .exit();
+    // Never ignore an option silently: without `--dry-run`, the command would run for real.
+    let misplaced = match cli.how {
+        _ if how.is_some() => None,
+        HowArgs { dry_run: true, .. } => Some("--dry-run"),
+        HowArgs { jobs: Some(_), .. } => Some("--jobs"),
+        _ => None,
+    };
+    if let Some(option) = misplaced {
+        let message =
+            format!("{option} before the command applies to git, exec, bash and script only");
+        Gitter::command().error(ErrorKind::ArgumentConflict, message).exit();
     }
-    output.dry_run = cli.dry_run || run_dry_run.unwrap_or(false);
+    let how = how.unwrap_or_default();
+    output.dry_run = cli.how.dry_run || how.dry_run;
+    output.jobs = how.jobs.or(cli.how.jobs).unwrap_or(1).into();
     let output = &output;
 
     match command {

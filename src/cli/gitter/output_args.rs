@@ -23,4 +23,8 @@ pub struct OutputArgs {
     /// Set from the `--dry-run` flag of the command being run
     #[arg(skip)]
     pub dry_run: bool,
+
+    /// Set from the `--jobs` option of the command being run
+    #[arg(skip)]
+    pub jobs: usize,
 }

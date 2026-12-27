@@ -1,11 +1,11 @@
+use crate::cli::gitter::HowArgs;
 use clap::{Args, ValueHint};
 
 /// Arguments passed to `git` in every repository
 #[derive(Args, Debug)]
 pub struct GitArgs {
-    /// Show what would run in each repository without running it
-    #[arg(short = 'n', long)]
-    pub dry_run: bool,
+    #[command(flatten)]
+    pub how: HowArgs,
 
     /// Arguments passed to git (placeholders allowed). Use `--` to pass flags that clash with gitter's
     #[arg(
@@ -21,9 +21,8 @@ pub struct GitArgs {
 /// An arbitrary program run in every repository
 #[derive(Args, Debug)]
 pub struct ExecArgs {
-    /// Show what would run in each repository without running it
-    #[arg(short = 'n', long)]
-    pub dry_run: bool,
+    #[command(flatten)]
+    pub how: HowArgs,
 
     // One list, because clap would still take flags between two positionals: `exec head -n 5`.
     /// Program to run and its arguments (placeholders allowed in the arguments). Flags after the
@@ -40,9 +39,8 @@ pub struct ExecArgs {
 /// A bash snippet evaluated in every repository
 #[derive(Args, Debug)]
 pub struct BashArgs {
-    /// Show what would run in each repository without running it
-    #[arg(short = 'n', long)]
-    pub dry_run: bool,
+    #[command(flatten)]
+    pub how: HowArgs,
 
     /// Bash code to evaluate (placeholders allowed). Use `--` to pass flags that clash with gitter's
     #[arg(
