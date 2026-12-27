@@ -39,6 +39,7 @@ These changes are finished but not in a released version yet. They are mostly ab
 - **Breaking:** When a command fails in some projects, the end of the output lists them in neat rows, with a total such as `4 ok, 2 failed`. Before, each had a long line starting with `ERR:  Command failed in`.
 - **Breaking:** An empty line separates the projects when you run a command in all of them. To get only what the commands print, use `-i never -c never`, as before.
 - **Breaking:** The command shown after `$` has quotes where they are needed, so you can copy it: `$ git commit -m 'two words'`.
+- `--dry-run` can also stand before `meta`, as in `gitter --dry-run meta sync`. Before, that was an error.
 - `--dry-run` says how many projects the command would run in.
 - **Breaking:** Lines about projects no longer end in spaces, and neither do ages such as `2 h`. This only matters if a script relies on them.
 

@@ -92,9 +92,6 @@ fn dry_run_prints_commands_without_running_them() {
         assert!(!root.join("work/MARK").exists(), "{args:?} ran");
         assert!(!root.join("work/.git/refs/heads/MARK").exists(), "{args:?} ran");
     }
-    let o = gitter(&root, &["--dry-run", "meta", "init"]);
-    assert!(!o.status.success());
-    assert!(!root.join(".gitter.meta.toml").exists());
     fs::remove_dir_all(root).unwrap();
 }
 

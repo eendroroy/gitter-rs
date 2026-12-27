@@ -651,3 +651,58 @@ fn meta_sync_clones_only_what_matches_the_filter() {
     assert_eq!((there("one"), there("three")), (false, false));
     assert_eq!(sb.metafile(), before);
 }
+
+#[test]
+fn meta_takes_dry_run_before_or_after_the_command() {
+    let sb = Sandbox::new("dry-run-place");
+    let run = |args: &[&str]| {
+        Command::cargo_bin("gitter")
+            .unwrap()
+            .envs(crate::GIT_TEST_ENV)
+            .args(args)
+            .current_dir(&sb.ws)
+            .output()
+            .unwrap()
+    };
+    // The same result wherever the flag is, and no changes to the workspace.
+    let same = |command: &[&str]| {
+        let files = || {
+            let mut names: Vec<_> =
+                fs::read_dir(&sb.ws).unwrap().map(|e| e.unwrap().file_name()).collect();
+            names.sort();
+            (names, fs::read_to_string(sb.ws.join(".gitter.meta.toml")).ok())
+        };
+        let before = files();
+        let after_command = run(&[&["meta"], command, &["-n"]].concat());
+        assert!(err(&after_command).ends_with("(dry run, nothing changed)\n"), "{command:?}");
+        for flag in ["-n", "--dry-run"] {
+            let o = run(&[&[flag, "meta"], command].concat());
+            assert_eq!(o, after_command, "{flag} {command:?}");
+        }
+        assert_eq!(run(&[&["-n", "meta"], command, &["-n"]].concat()), after_command);
+        assert_eq!(files(), before, "{command:?}");
+    };
+
+    same(&["init"]);
+    same(&["add", &sb.remote, "-N", "one", "--clone"]);
+    assert!(run(&["meta", "add", &sb.remote, "-N", "one"]).status.success());
+    same(&["init", "--force"]);
+    same(&["sync"]);
+    same(&["rm", "one"]);
+    assert!(sb.git(&["clone", "-q", &sb.remote, "two"]).status.success());
+    same(&["dump", "--replace"]);
+
+    // Commands that change nothing have no dry run.
+    for command in [&["meta"][..], &["meta", "status"], &["meta", "ls"], &["ls"]] {
+        let o = run(&[&["-n"], command].concat());
+        assert_eq!((o.status.code(), out(&o).as_str()), (Some(2), ""), "{command:?}");
+        let expected = "error: --dry-run before the command applies to git, exec, bash, script, \
+            and meta init, add, remove, dump and sync only\n";
+        assert!(err(&o).starts_with(expected), "{command:?}: {}", err(&o));
+    }
+    // The other options are still not for `meta`.
+    let o = run(&["-n", "-j2", "meta", "sync"]);
+    let expected = "error: --jobs before the command applies to git, exec, bash and script only\n";
+    assert!(o.status.code() == Some(2) && err(&o).starts_with(expected), "{}", err(&o));
+    assert!(!sb.ws.join("one").exists());
+}

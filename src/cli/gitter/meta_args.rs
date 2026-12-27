@@ -34,6 +34,20 @@ pub enum MetaCommand {
     List(MetaListArgs),
 }
 
+impl MetaArgs {
+    /// The `--dry-run` flag of the subcommand, if that changes anything.
+    pub fn dry_run_mut(&mut self) -> Option<&mut bool> {
+        match self.command.as_mut()? {
+            MetaCommand::Init(args) => Some(&mut args.dry_run),
+            MetaCommand::Add(args) => Some(&mut args.dry_run),
+            MetaCommand::Remove(args) => Some(&mut args.dry_run),
+            MetaCommand::Dump(args) => Some(&mut args.dry_run),
+            MetaCommand::Sync(args) => Some(&mut args.dry_run),
+            MetaCommand::Status(_) | MetaCommand::List(_) => None,
+        }
+    }
+}
+
 #[derive(Args, Debug)]
 pub struct MetaInitArgs {
     /// Overwrite an existing metafile
