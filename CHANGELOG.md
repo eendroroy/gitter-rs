@@ -6,7 +6,11 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
-These changes are finished but not in a released version yet. You can run commands in several projects at once, sort by time or size, and see every detail of a project. `gitter meta`, which keeps a list of your projects in a file so you can download them all again later, and the output are clearer too. If you use `gitter` in scripts, read the lines marked **Breaking** first.
+Nothing yet.
+
+## [0.4.0] - 2026-12-28
+
+You can now run commands in several projects at once, sort by time or size, and see every detail of a project. `gitter meta`, which keeps a list of your projects in a file so you can download them all again later, and the output are clearer too. If you use `gitter` in scripts, read the lines marked **Breaking** first.
 
 ### New
 
@@ -278,7 +282,8 @@ The first version. It can:
 - skip the projects you name in a `.gitterignore` file;
 - complete commands for you when you press Tab, and explain itself with built-in help.
 
-[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.3.4...development
+[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.4.0...development
+[0.4.0]: https://github.com/eendroroy/gitter-rs/compare/0.3.4...0.4.0
 [0.3.4]: https://github.com/eendroroy/gitter-rs/compare/0.3.3...0.3.4
 [0.3.3]: https://github.com/eendroroy/gitter-rs/compare/0.3.2...0.3.3
 [0.3.2]: https://github.com/eendroroy/gitter-rs/compare/0.3.1...0.3.2
