@@ -1,15 +1,22 @@
-use super::{load_or_fail, resolve_file, warn};
+use super::report::Columns;
+use super::{NO_REPOS, load_or_fail};
+use crate::STYLE;
 use crate::cli::gitter::{MetaListArgs, RepoArgs};
-use std::path::PathBuf;
+use serde_json::json;
+use std::path::Path;
 
-pub fn list(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaListArgs) {
-    let path = resolve_file(repo, root_file, &args.file.file);
-    let data = load_or_fail(&path);
-    if data.repos.is_empty() {
-        warn("No repositories recorded in the metafile.");
+pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
+    let repos = load_or_fail(file).repos;
+    if args.json {
+        println!("{:#}", json!(repos));
         return;
     }
-    for meta in &data.repos {
-        println!("{}", meta);
+    if repos.is_empty() {
+        eprintln!("{NO_REPOS}");
+        return;
+    }
+    let columns = Columns::of(repo, &repos);
+    for meta in &repos {
+        println!("{}", columns.line(meta, &STYLE.remote_fetch.apply(&meta.url)));
     }
 }

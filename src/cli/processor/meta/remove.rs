@@ -1,12 +1,12 @@
-use super::plan::Action;
-use super::{fail, load_or_fail, resolve_file, write_or_fail};
+use super::report::{Columns, Mark, Report};
+use super::{fail, load_or_fail, write_or_fail};
+use crate::STYLE;
 use crate::cli::gitter::{MetaRemoveArgs, RepoArgs};
 use crate::meta::normalize_path;
-use std::path::PathBuf;
+use std::path::Path;
 
-pub fn remove(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaRemoveArgs) {
-    let file = resolve_file(repo, root_file, &args.file.file);
-    let mut data = load_or_fail(&file);
+pub fn remove(repo: &RepoArgs, file: &Path, args: &MetaRemoveArgs) {
+    let mut data = load_or_fail(file);
 
     let mut doomed = Vec::new();
     for target in &args.repos {
@@ -25,15 +25,14 @@ pub fn remove(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaRemoveArg
     doomed.sort_unstable();
     doomed.dedup();
 
-    doomed
-        .iter()
-        .for_each(|&i| println!("{}", Action::Forget(data.repos[i].clone())));
-    if args.dry_run {
-        return;
+    let removed: Vec<_> = doomed.iter().rev().map(|&i| data.repos.remove(i)).collect();
+    if !args.dry_run {
+        write_or_fail(file, &data);
     }
 
-    for &i in doomed.iter().rev() {
-        data.repos.remove(i);
+    let mut report = Report::new(repo, Columns::of(repo, &removed), &[Mark::Remove], args.dry_run);
+    for meta in removed.iter().rev() {
+        report.repo(Mark::Remove, meta, &STYLE.remote_fetch.apply(&meta.url));
     }
-    write_or_fail(&file, &data);
+    report.summary("");
 }

@@ -120,26 +120,38 @@ Use `-P` or `--placeholder` to evaluate placeholders in the script contents befo
 
 ### Manage the workspace metafile
 
-`meta` commands maintain `.gitter.meta.toml` in the workspace. Use `--file <FILE>` either on `meta` itself or on a subcommand to select a different metafile. A subcommand `--file` overrides the root `meta --file`. `-C`/`--pwd` selects the workspace.
+`meta` commands maintain `.gitter.meta.toml` in the workspace. `--file <FILE>` selects a different metafile, before or after the subcommand. `-C`/`--pwd` selects the workspace. Without a subcommand, `gitter meta` shows the status.
 
 ```sh
-gitter meta [--file FILE] init [--force] [--dry-run] [--file FILE]
-gitter meta [--file FILE] add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--clone] [--dry-run] [--file FILE]
-gitter meta [--file FILE] remove <REPO>... [--dry-run] [--file FILE]
-gitter meta [--file FILE] dump [--merge] [--prune] [--dry-run] [--file FILE]
-gitter meta [--file FILE] sync [--no-checkout] [-j|--jobs N] [--dry-run] [--file FILE]
-gitter meta [--file FILE] status [--json] [--file FILE]
-gitter meta [--file FILE] list [--file FILE]
+gitter meta [status] [--json]
+gitter meta init [--force] [--dry-run]
+gitter meta add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--clone] [--dry-run]
+gitter meta remove <REPO>... [--dry-run]
+gitter meta dump [--prune|--replace] [--dry-run]
+gitter meta sync [--no-checkout] [-j|--jobs N] [--dry-run]
+gitter meta list [--json]
 ```
 
 - `init` creates an empty metafile. `--force` overwrites an existing file; `--dry-run` prints the target without writing.
 - `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided.
 - `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. Alias: `rm`.
-- `dump` records repositories found in the workspace. `--merge` keeps and updates existing records; `--prune` (requires `--merge`) removes entries whose directories no longer exist.
+- `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read.
 - `sync` clones recorded repositories. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`); `--no-checkout` skips checking out recorded branches. It never clones through a symbolic link or into a git directory.
 - `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. `--json` prints the same results as an array.
-- `list` prints recorded repositories. Alias: `ls`.
+- `list` prints recorded repositories. `--json` prints them as an array. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
+
+All of them print one row per repository: what happened, its path, its recorded branch (`-` if there is none), and details such as the URL. `list` has no first column.
+
+```text
+ok            apps/web   main
+wrong-branch  libs/api   main  on dev
+missing       tools/cli  -
+untracked     scratch
+1 ok, 1 wrong-branch, 1 missing, 1 untracked
+```
+
+Rows go to standard output and the totals to standard error, so the rows can be piped. A dry run says `clone` where a real one says `cloned`. `--align never` turns off the padding. `status` and `sync` exit with status 1 if there is a problem: a `missing`, `wrong-remote` or `wrong-branch` repository for `status`, a `wrong-remote` or `failed` one for `sync`. `dirty` and `untracked` are not problems.
 
 Examples:
 
@@ -148,7 +160,7 @@ gitter meta init
 gitter meta add https://example.com/team/api.git --branch main --clone
 gitter meta add https://example.com/team/web.git --path apps --name web
 gitter meta remove apps/web
-gitter meta dump --merge --prune
+gitter meta dump --prune
 gitter meta sync --jobs 8 --dry-run
 gitter meta status
 gitter meta list --file workspace-repos.toml

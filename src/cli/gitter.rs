@@ -97,7 +97,7 @@ pub enum GitterCommand {
     #[command(visible_alias = "s")]
     Script(ScriptArgs),
 
-    /// Create, dump and sync the workspace metafile
+    /// Record, sync and check the workspace repositories in a metafile
     Meta(MetaArgs),
 
     /// Generate shell completion

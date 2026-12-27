@@ -1,6 +1,7 @@
 use crate::META_FILE;
 use crate::meta::{META_VERSION, MetaFile};
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 pub fn resolve(directory: &Path, file: &Option<PathBuf>) -> PathBuf {
@@ -8,8 +9,13 @@ pub fn resolve(directory: &Path, file: &Option<PathBuf>) -> PathBuf {
 }
 
 pub fn load(path: &Path) -> Result<MetaFile, String> {
-    let content = fs::read_to_string(path)
-        .map_err(|e| format!("Unable to read metafile {}: {}", path.display(), e))?;
+    let content = fs::read_to_string(path).map_err(|e| {
+        let hint = match e.kind() {
+            ErrorKind::NotFound => " (create one with `gitter meta init` or `gitter meta dump`)",
+            _ => "",
+        };
+        format!("Unable to read metafile {}: {}{}", path.display(), e, hint)
+    })?;
     let data: MetaFile = toml::from_str(&content)
         .map_err(|e| format!("Invalid metafile {}: {}", path.display(), e))?;
     if data.version > META_VERSION {

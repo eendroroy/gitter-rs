@@ -1,0 +1,201 @@
+use crate::STYLE;
+use crate::cli::gitter::{BoolChoice, RepoArgs};
+use crate::meta::Metadata;
+use colored::{Color, Colorize};
+
+/// The first column of a row: what is, was or (in a dry run) would be the case for a repository.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Mark {
+    Ok,
+    Dirty,
+    Missing,
+    WrongRemote,
+    WrongBranch,
+    Untracked,
+    Create,
+    Replace,
+    Add,
+    Update,
+    Remove,
+    Clone,
+    Skip,
+    Failed,
+}
+
+impl Mark {
+    /// The word for a state, or the words for an action that is planned and done.
+    fn words(self) -> (&'static str, Option<&'static str>) {
+        match self {
+            Mark::Ok => ("ok", None),
+            Mark::Dirty => ("dirty", None),
+            Mark::Missing => ("missing", None),
+            Mark::WrongRemote => ("wrong-remote", None),
+            Mark::WrongBranch => ("wrong-branch", None),
+            Mark::Untracked => ("untracked", None),
+            Mark::Create => ("create", Some("created")),
+            Mark::Replace => ("replace", Some("replaced")),
+            Mark::Add => ("add", Some("added")),
+            Mark::Update => ("update", Some("updated")),
+            Mark::Remove => ("remove", Some("removed")),
+            Mark::Clone => ("clone", Some("cloned")),
+            Mark::Skip => ("skip", Some("skipped")),
+            Mark::Failed => ("failed", None),
+        }
+    }
+
+    pub fn text(self, dry_run: bool) -> &'static str {
+        match self.words() {
+            (_, Some(done)) if !dry_run => done,
+            (word, _) => word,
+        }
+    }
+
+    fn color(self) -> Color {
+        match self {
+            Mark::Ok | Mark::Create | Mark::Add | Mark::Clone => Color::Green,
+            Mark::Dirty | Mark::Replace | Mark::Update | Mark::Skip => Color::Yellow,
+            Mark::Untracked => Color::Cyan,
+            Mark::Missing | Mark::WrongRemote | Mark::WrongBranch | Mark::Remove | Mark::Failed => {
+                Color::Red
+            }
+        }
+    }
+
+    /// Whether the metafile and the workspace disagree, which makes the command exit with 1.
+    pub fn is_problem(self) -> bool {
+        matches!(self, Mark::Missing | Mark::WrongRemote | Mark::WrongBranch | Mark::Failed)
+    }
+}
+
+/// Widths of the path and branch columns.
+#[derive(Default)]
+pub struct Columns {
+    path: usize,
+    branch: usize,
+}
+
+impl Columns {
+    /// Columns that fit `rows` of a path and a branch, or unaligned ones with `--align never`.
+    pub fn new<'a>(repo: &RepoArgs, rows: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+        let mut columns = Columns::default();
+        if repo.align == BoolChoice::Always {
+            for (path, branch) in rows {
+                columns.path = columns.path.max(path.chars().count());
+                columns.branch = columns.branch.max(branch.chars().count());
+            }
+        }
+        columns
+    }
+
+    pub fn of(repo: &RepoArgs, repos: &[Metadata]) -> Self {
+        Self::new(repo, repos.iter().map(|m| (m.path.as_str(), branch_text(m))))
+    }
+
+    pub fn line(&self, meta: &Metadata, note: &str) -> String {
+        let branch = branch_text(meta);
+        let styled = match &meta.branch {
+            Some(_) => STYLE.branch.apply(branch),
+            None => branch.dimmed().to_string(),
+        };
+        let mut line = pad(styled_path(&meta.path), &meta.path, self.path);
+        line.push_str("  ");
+        if note.is_empty() {
+            line.push_str(&styled);
+        } else {
+            line.push_str(&pad(styled, branch, self.branch));
+            line.push_str("  ");
+            line.push_str(note);
+        }
+        line
+    }
+}
+
+fn branch_text(meta: &Metadata) -> &str {
+    meta.branch.as_deref().unwrap_or("-")
+}
+
+fn styled_path(path: &str) -> String {
+    let (parent, name) = path.split_at(path.rfind('/').map_or(0, |i| i + 1));
+    let parent = if parent.is_empty() { String::new() } else { STYLE.path.apply(parent) };
+    parent + &STYLE.name.apply(name)
+}
+
+/// Pads `styled` by the width of its plain text, which escape codes do not count towards.
+fn pad(mut styled: String, plain: &str, width: usize) -> String {
+    styled.extend(std::iter::repeat_n(' ', width.saturating_sub(plain.chars().count())));
+    styled
+}
+
+/// Prints one row per repository on stdout, and their totals on stderr.
+pub struct Report {
+    columns: Columns,
+    mark_width: usize,
+    dry_run: bool,
+    counts: Vec<(Mark, usize)>,
+}
+
+impl Report {
+    /// `marks` are the ones that may occur, to align the rows before all of them are known.
+    pub fn new(repo: &RepoArgs, columns: Columns, marks: &[Mark], dry_run: bool) -> Self {
+        let width = marks.iter().map(|m| m.text(dry_run).len()).max().unwrap_or(0);
+        Report {
+            columns,
+            mark_width: if repo.align == BoolChoice::Always { width } else { 0 },
+            dry_run,
+            counts: Vec::new(),
+        }
+    }
+
+    /// Any lines of `note` after the first are indented below the row.
+    pub fn repo(&mut self, mark: Mark, meta: &Metadata, note: &str) {
+        let mut lines = note.lines();
+        let line = self.columns.line(meta, lines.next().unwrap_or(""));
+        self.row(mark, &line);
+        for line in lines {
+            println!("{:width$}  {}", "", line, width = self.mark_width);
+        }
+    }
+
+    /// A repository that the metafile knows nothing about.
+    pub fn path(&mut self, mark: Mark, path: &str, note: &str) {
+        let styled = styled_path(path);
+        if note.is_empty() {
+            self.row(mark, &styled);
+        } else {
+            self.row(mark, &format!("{}  {}", pad(styled, path, self.columns.path), note));
+        }
+    }
+
+    pub fn row(&mut self, mark: Mark, text: &str) {
+        let word = mark.text(self.dry_run);
+        let styled = word.color(mark.color()).bold().to_string();
+        println!("{}  {}", pad(styled, word, self.mark_width), text);
+        match self.counts.iter_mut().find(|(m, _)| *m == mark) {
+            Some((_, count)) => *count += 1,
+            None => self.counts.push((mark, 1)),
+        }
+    }
+
+    pub fn has_problems(&self) -> bool {
+        self.counts.iter().any(|(mark, _)| mark.is_problem())
+    }
+
+    /// Prints the totals, or `empty` if there were no rows.
+    pub fn summary(&self, empty: &str) {
+        let counts: Vec<String> = self
+            .counts
+            .iter()
+            .map(|(mark, count)| {
+                let to = if self.dry_run && mark.words().1.is_some() { "to " } else { "" };
+                let text = format!("{} {}{}", count, to, mark.text(self.dry_run));
+                text.color(mark.color()).to_string()
+            })
+            .collect();
+        let text = if counts.is_empty() { empty.to_string() } else { counts.join(", ") };
+        if self.dry_run {
+            eprintln!("{} {}", text, "(dry run, nothing changed)".dimmed());
+        } else {
+            eprintln!("{}", text);
+        }
+    }
+}

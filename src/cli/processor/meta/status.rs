@@ -1,100 +1,95 @@
-use super::{fail, load_or_fail, resolve_file};
+use super::report::{Columns, Mark, Report};
+use super::{NO_REPOS, fail, load_or_fail, wrong_remote};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
 use crate::meta::{Metadata, same_url};
-use crate::repository::helper::{get_branch_name, get_current_branch, get_dirty, get_remote};
+use crate::repository::helper::{
+    DETACHED, get_branch_name, get_current_branch, get_dirty, get_remote,
+};
 use crate::repository::needed::Needed;
-use colored::Colorize;
 use serde_json::json;
 use std::collections::HashSet;
 use std::fs;
 use std::path::Path;
-use std::path::PathBuf;
 
-enum State {
-    Ok,
-    Dirty,
-    Missing,
-    WrongRemote(String),
-    WrongBranch(String),
-}
-
-pub async fn status(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaStatusArgs) {
-    let directory = &repo.directory;
-    let file = resolve_file(repo, root_file, &args.file.file);
-    let data = load_or_fail(&file);
-    let base = fs::canonicalize(directory).unwrap_or_else(|e| fail(e));
-
-    let mut problems = 0;
-    let mut report = Vec::new();
-    for meta in &data.repos {
-        let state = inspect(meta, &base);
-        if !matches!(state, State::Ok | State::Dirty) {
-            problems += 1;
-        }
-        let (word, actual) = match &state {
-            State::Ok => ("ok", None),
-            State::Dirty => ("dirty", None),
-            State::Missing => ("missing", None),
-            State::WrongRemote(r) => ("wrong-remote", Some(r)),
-            State::WrongBranch(b) => ("wrong-branch", Some(b)),
-        };
-        if args.json {
-            report.push(json!({
-                "path": meta.path,
-                "url": meta.url,
-                "branch": meta.branch,
-                "status": word,
-                "actual": actual,
-            }));
-            continue;
-        }
-        let text = actual.map_or_else(|| word.to_string(), |a| format!("{} ({})", word, a));
-        let label = match state {
-            State::Ok => text.green(),
-            State::Dirty => text.yellow(),
-            _ => text.red(),
-        };
-        println!("{:<10} {}", label.bold(), meta);
-    }
-
-    let known: HashSet<&str> = data.repos.iter().map(|m| m.path.as_str()).collect();
-    let found = find_repos(repo, Needed::NONE).await;
-    for repo in found.props.iter() {
-        let Ok(relative) = Path::new(&repo.repo_path).strip_prefix(&base) else {
-            continue;
-        };
-        let path = relative.to_string_lossy();
-        if !path.is_empty() && !known.contains(path.as_ref()) {
-            if args.json {
-                report.push(json!({ "path": path, "status": "untracked" }));
-            } else {
-                println!("{:<10} {}", "untracked".cyan().bold(), path);
-            }
-        }
-    }
+pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
+    let repos = load_or_fail(file).repos;
+    let base = fs::canonicalize(&repo.directory).unwrap_or_else(|e| fail(e));
+    let untracked = find_untracked(repo, &repos, &base).await;
 
     if args.json {
-        println!("{:#}", serde_json::Value::from(report));
+        print_json(&repos, &untracked, &base);
+        return;
     }
 
-    if problems > 0 {
+    let marks = [Mark::WrongBranch];
+    let mut report = Report::new(repo, Columns::of(repo, &repos), &marks, false);
+    for meta in &repos {
+        let (mark, actual) = inspect(meta, &base);
+        let note = match (mark, actual.as_deref()) {
+            (Mark::WrongRemote, Some(remote)) => wrong_remote(remote, &meta.url),
+            (Mark::WrongBranch, Some(DETACHED)) => "HEAD is detached".to_string(),
+            (Mark::WrongBranch, Some(branch)) => format!("on {branch}"),
+            _ => String::new(),
+        };
+        report.repo(mark, meta, &note);
+    }
+    untracked.iter().for_each(|path| report.path(Mark::Untracked, path, ""));
+
+    report.summary(NO_REPOS);
+    if report.has_problems() {
         std::process::exit(1);
     }
 }
 
-fn inspect(meta: &Metadata, base: &Path) -> State {
+fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
+    let mut problems = false;
+    let mut all = Vec::new();
+    for meta in repos {
+        let (mark, actual) = inspect(meta, base);
+        problems |= mark.is_problem();
+        all.push(json!({
+            "path": meta.path,
+            "url": meta.url,
+            "branch": meta.branch,
+            "status": mark.text(false),
+            "actual": actual,
+        }));
+    }
+    let word = Mark::Untracked.text(false);
+    all.extend(untracked.iter().map(|path| json!({ "path": path, "status": word })));
+    println!("{:#}", serde_json::Value::from(all));
+    if problems {
+        std::process::exit(1);
+    }
+}
+
+/// Paths of the repositories in the workspace that are not recorded.
+async fn find_untracked(repo: &RepoArgs, repos: &[Metadata], base: &Path) -> Vec<String> {
+    let known: HashSet<&str> = repos.iter().map(|m| m.path.as_str()).collect();
+    let found = find_repos(repo, Needed::NONE).await;
+    found
+        .props
+        .iter()
+        .filter_map(|repo| Path::new(&repo.repo_path).strip_prefix(base).ok())
+        .map(|path| path.to_string_lossy().into_owned())
+        .filter(|path| !path.is_empty() && !known.contains(path.as_str()))
+        .collect()
+}
+
+/// The state of a recorded repository, with the actual remote or branch if it is a wrong one.
+fn inspect(meta: &Metadata, base: &Path) -> (Mark, Option<String>) {
     let Ok(repository) = git2::Repository::open(base.join(&meta.path)) else {
-        return State::Missing;
+        return (Mark::Missing, None);
     };
     let (_, remote, _) = get_remote(&repository);
     if !same_url(&remote, &meta.url) {
-        return State::WrongRemote(remote);
+        return (Mark::WrongRemote, Some(remote));
     }
     if let Some(branch) = &meta.branch
         && get_branch_name(&repository).as_ref() != Some(branch)
     {
-        return State::WrongBranch(get_current_branch(&repository));
+        return (Mark::WrongBranch, Some(get_current_branch(&repository)));
     }
-    if get_dirty(&repository) { State::Dirty } else { State::Ok }
+    (if get_dirty(&repository) { Mark::Dirty } else { Mark::Ok }, None)
 }

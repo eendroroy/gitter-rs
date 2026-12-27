@@ -3,12 +3,13 @@ use std::path::PathBuf;
 
 #[derive(Args, Debug)]
 pub struct MetaArgs {
-    /// Metafile to use for all meta subcommands unless overridden by a subcommand `--file`
-    #[command(flatten)]
-    pub file: MetaFileArg,
+    /// Metafile to use (default: `.gitter.meta.toml` in the working directory)
+    #[arg(long, global = true, value_name = "FILE", value_hint = ValueHint::FilePath)]
+    pub file: Option<PathBuf>,
 
+    /// Without a subcommand, shows the status
     #[command(subcommand)]
-    pub command: MetaCommand,
+    pub command: Option<MetaCommand>,
 }
 
 #[derive(Subcommand, Debug)]
@@ -33,18 +34,8 @@ pub enum MetaCommand {
     List(MetaListArgs),
 }
 
-#[derive(Args, Debug, Clone)]
-pub struct MetaFileArg {
-    /// Metafile to use (default: `.gitter.meta.toml` in the working directory)
-    #[arg(long, value_name = "FILE", value_hint = ValueHint::FilePath)]
-    pub file: Option<PathBuf>,
-}
-
 #[derive(Args, Debug)]
 pub struct MetaInitArgs {
-    #[command(flatten)]
-    pub file: MetaFileArg,
-
     /// Overwrite an existing metafile
     #[arg(long)]
     pub force: bool,
@@ -56,9 +47,6 @@ pub struct MetaInitArgs {
 
 #[derive(Args, Debug)]
 pub struct MetaAddArgs {
-    #[command(flatten)]
-    pub file: MetaFileArg,
-
     /// Repository remote url
     #[arg(value_hint = ValueHint::Url)]
     pub url: String,
@@ -86,9 +74,6 @@ pub struct MetaAddArgs {
 
 #[derive(Args, Debug)]
 pub struct MetaRemoveArgs {
-    #[command(flatten)]
-    pub file: MetaFileArg,
-
     /// Repository paths or names to remove
     #[arg(required = true, value_name = "REPO")]
     pub repos: Vec<String>,
@@ -100,16 +85,17 @@ pub struct MetaRemoveArgs {
 
 #[derive(Args, Debug)]
 pub struct MetaDumpArgs {
-    #[command(flatten)]
-    pub file: MetaFileArg,
-
-    /// Keep existing entries and update the ones found, instead of replacing the file
+    /// Drop every entry that is not found, instead of keeping it
     #[arg(long)]
-    pub merge: bool,
+    pub replace: bool,
 
-    /// With --merge, also drop entries whose directory no longer exists
-    #[arg(long, requires = "merge")]
+    /// Drop entries whose directory no longer exists
+    #[arg(long, conflicts_with = "replace")]
     pub prune: bool,
+
+    /// The default; still accepted from when it was not
+    #[arg(long, hide = true, conflicts_with = "replace")]
+    pub merge: bool,
 
     /// Display actions without performing them
     #[arg(short = 'n', long)]
@@ -118,9 +104,6 @@ pub struct MetaDumpArgs {
 
 #[derive(Args, Debug)]
 pub struct MetaSyncArgs {
-    #[command(flatten)]
-    pub file: MetaFileArg,
-
     /// Skip checking out branches after cloning
     #[arg(long)]
     pub no_checkout: bool,
@@ -134,11 +117,8 @@ pub struct MetaSyncArgs {
     pub dry_run: bool,
 }
 
-#[derive(Args, Debug)]
+#[derive(Args, Debug, Default)]
 pub struct MetaStatusArgs {
-    #[command(flatten)]
-    pub file: MetaFileArg,
-
     /// Print the comparison as JSON
     #[arg(long)]
     pub json: bool,
@@ -146,6 +126,7 @@ pub struct MetaStatusArgs {
 
 #[derive(Args, Debug)]
 pub struct MetaListArgs {
-    #[command(flatten)]
-    pub file: MetaFileArg,
+    /// Print the recorded repositories as JSON
+    #[arg(long)]
+    pub json: bool,
 }

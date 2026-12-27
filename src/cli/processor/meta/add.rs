@@ -1,12 +1,13 @@
-use super::plan::{Action, check, run_git};
-use super::{fail, resolve_file, warn, write_or_fail};
+use super::clone::{check_target, clone};
+use super::report::{Columns, Mark, Report};
+use super::{fail, warn, write_or_fail};
+use crate::STYLE;
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::meta::{Metadata, normalize_path, same_url, store};
-use std::path::PathBuf;
+use std::path::Path;
 
-pub fn add(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaAddArgs) {
-    let file = resolve_file(repo, root_file, &args.file.file);
-    let mut data = store::load_or_default(&file).unwrap_or_else(|e| fail(e));
+pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
+    let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
 
     let url_name = args.url.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("");
     let name = args
@@ -28,34 +29,24 @@ pub fn add(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaAddArgs) {
         warn(format!("{} already records the same url", other.path));
     }
 
-    let mut actions = vec![Action::Record(meta.clone())];
+    // Checked up front, so that a refused clone leaves the metafile alone.
     if args.clone {
-        actions.push(Action::Clone {
-            url: meta.url.clone(),
-            dir: meta.path.clone(),
-        });
-        if let Some(branch) = &meta.branch {
-            actions.push(Action::Checkout {
-                dir: meta.path.clone(),
-                branch: branch.clone(),
-            });
-        }
+        check_target(&meta, &repo.directory).unwrap_or_else(|e| fail(e));
     }
-    actions.iter().for_each(|a| println!("{}", a));
+    if !args.dry_run {
+        data.repos.push(meta.clone());
+        write_or_fail(file, &data);
+    }
+
+    let marks = if args.clone { &[Mark::Add, Mark::Clone][..] } else { &[Mark::Add] };
+    let columns = Columns::of(repo, std::slice::from_ref(&meta));
+    let mut report = Report::new(repo, columns, marks, args.dry_run);
+    report.repo(Mark::Add, &meta, &STYLE.remote_fetch.apply(&meta.url));
+    if args.clone {
+        clone(&meta, &repo.directory, true, args.dry_run).unwrap_or_else(|e| fail(e));
+        report.repo(Mark::Clone, &meta, "");
+    }
     if args.dry_run {
-        actions
-            .iter()
-            .try_for_each(|a| check(a, &repo.directory))
-            .unwrap_or_else(|e| fail(e));
-        return;
-    }
-
-    data.repos.push(meta);
-    write_or_fail(&file, &data);
-
-    for action in actions.iter().skip(1) {
-        if let Err(e) = run_git(action, &repo.directory) {
-            fail(e);
-        }
+        report.summary("");
     }
 }

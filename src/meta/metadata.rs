@@ -1,6 +1,4 @@
-use crate::STYLE;
 use serde::{Deserialize, Serialize};
-use std::fmt::Display;
 use std::path::{Component, Path};
 
 pub const META_VERSION: u32 = 1;
@@ -69,27 +67,6 @@ impl Metadata {
 
     pub fn name(&self) -> &str {
         self.path.rsplit('/').next().unwrap_or(&self.path)
-    }
-
-    fn parent_prefix(&self) -> &str {
-        &self.path[..self.path.len() - self.name().len()]
-    }
-}
-
-impl Display for Metadata {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let branch_str = match &self.branch {
-            None => "".to_string(),
-            Some(b) => format!(":{}", STYLE.branch.apply(b)),
-        };
-        write!(
-            f,
-            "{}{}{} ({})",
-            STYLE.path.apply(self.parent_prefix()),
-            STYLE.name.apply(self.name()),
-            branch_str,
-            STYLE.remote_fetch.apply(&self.url)
-        )
     }
 }
 

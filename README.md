@@ -102,10 +102,10 @@ gitter script ./task.sh --shell zsh -P   # pick shell, process placeholders
 gitter meta init                         # create .gitter.meta.toml
 gitter meta add https://host/repo.git -b main --clone
 gitter meta remove repo                  # alias: rm (never deletes from disk)
-gitter meta dump --merge --prune         # record repos found in the workspace
+gitter meta dump --prune                 # record repos found in the workspace
 gitter meta sync -j 8 --dry-run          # preview parallel clones
-gitter meta status                       # ok / missing / wrong-remote / wrong-branch / untracked
-gitter meta list                         # alias: ls
+gitter meta                              # status: ok / dirty / missing / wrong-remote / wrong-branch / untracked
+gitter meta list                         # alias: ls (--json for scripts)
 gitter completion zsh > ~/.zfunc/_gitter # shell completion
 gitter help placeholders                 # topics: placeholders, gitterignore, filters, completions
 ```

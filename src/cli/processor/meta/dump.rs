@@ -1,37 +1,32 @@
-use super::plan::Action;
-use super::{fail, load_or_fail, resolve_file, warn, write_or_fail};
+use super::report::{Columns, Mark, Report};
+use super::{fail, write_or_fail};
+use crate::STYLE;
 use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
 use crate::cli::processor::helper::find_repos;
-use crate::meta::{MetaFile, Metadata};
+use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
 use std::fs;
-use std::path::PathBuf;
+use std::path::Path;
 
-pub async fn dump(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaDumpArgs) {
-    let directory = &repo.directory;
-    let file = resolve_file(repo, root_file, &args.file.file);
-    let base = fs::canonicalize(directory).unwrap_or_else(|e| fail(e));
+pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
+    let base = fs::canonicalize(&repo.directory).unwrap_or_else(|e| fail(e));
 
-    let mut data = if args.merge && file.exists() {
-        load_or_fail(&file)
+    let (old, mut data) = if args.replace {
+        // About to be replaced, so an unreadable file only means that there is nothing to compare.
+        let old = store::load(file).map(|data| data.repos).unwrap_or_default();
+        (old, MetaFile::default())
     } else {
-        MetaFile::default()
+        let data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
+        (data.repos.clone(), data)
     };
-    let mut actions = Vec::new();
-
     if args.prune {
-        data.repos.retain(|meta| {
-            let keep = base.join(&meta.path).exists();
-            if !keep {
-                actions.push(Action::Forget(meta.clone()));
-            }
-            keep
-        });
+        data.repos.retain(|meta| base.join(&meta.path).exists());
     }
 
-    let repos = find_repos(repo, Needed::REMOTE | Needed::BRANCH).await;
-    for status in repos.props.iter() {
-        let Ok(relative) = std::path::Path::new(&status.repo_path).strip_prefix(&base) else {
+    let mut skipped = Vec::new();
+    let found = find_repos(repo, Needed::REMOTE | Needed::BRANCH).await;
+    for status in found.props.iter() {
+        let Ok(relative) = Path::new(&status.repo_path).strip_prefix(&base) else {
             continue;
         };
         let path = relative.to_string_lossy().to_string();
@@ -39,24 +34,58 @@ pub async fn dump(repo: &RepoArgs, root_file: &Option<PathBuf>, args: &MetaDumpA
             continue;
         }
         if status.remote_fetch.is_empty() {
-            warn(format!("{} has no remote, skipped", path));
+            skipped.push(path);
             continue;
         }
 
         let branch = status.on_branch.then(|| status.branch.clone());
         let meta = Metadata::new(&path, &status.remote_fetch, branch);
-
         match data.repos.iter_mut().find(|m| m.path == meta.path) {
-            Some(existing) if *existing == meta => continue,
-            Some(existing) => *existing = meta.clone(),
-            None => data.repos.push(meta.clone()),
+            Some(existing) => *existing = meta,
+            None => data.repos.push(meta),
         }
-        actions.push(Action::Record(meta));
+    }
+    data.repos.sort_by(|a, b| a.path.cmp(&b.path));
+
+    if !args.dry_run {
+        write_or_fail(file, &data);
     }
 
-    actions.iter().for_each(|a| println!("{}", a));
-    if !args.dry_run {
-        data.repos.sort_by(|a, b| a.path.cmp(&b.path));
-        write_or_fail(&file, &data);
+    let changes = diff(&old, &data.repos);
+    let rows = changes
+        .iter()
+        .map(|(_, meta, _)| (meta.path.as_str(), meta.branch.as_deref().unwrap_or("-")))
+        .chain(skipped.iter().map(|path| (path.as_str(), "")));
+    let marks = [Mark::Add, Mark::Update, Mark::Remove, Mark::Skip];
+    let mut report = Report::new(repo, Columns::new(repo, rows), &marks, args.dry_run);
+    for (mark, meta, was) in &changes {
+        report.repo(*mark, meta, &format!("{}{}", STYLE.remote_fetch.apply(&meta.url), was));
     }
+    skipped.iter().for_each(|path| report.path(Mark::Skip, path, "no remote"));
+    report.summary("The metafile is up to date.");
+}
+
+/// What changed between two lists of repositories, by path. Updates tell the previous values.
+fn diff<'a>(old: &'a [Metadata], new: &'a [Metadata]) -> Vec<(Mark, &'a Metadata, String)> {
+    let mut changes = Vec::new();
+    for meta in new {
+        match old.iter().find(|m| m.path == meta.path) {
+            None => changes.push((Mark::Add, meta, String::new())),
+            Some(was) if was != meta => {
+                let mut note = Vec::new();
+                if was.branch != meta.branch {
+                    note.push(format!("branch was {}", was.branch.as_deref().unwrap_or("not set")));
+                }
+                if was.url != meta.url {
+                    note.push(format!("url was {}", was.url));
+                }
+                changes.push((Mark::Update, meta, format!("  ({})", note.join(", "))));
+            }
+            Some(_) => {}
+        }
+    }
+    let gone = old.iter().filter(|m| !new.iter().any(|n| n.path == m.path));
+    changes.extend(gone.map(|meta| (Mark::Remove, meta, String::new())));
+    changes.sort_by(|a, b| a.1.path.cmp(&b.1.path));
+    changes
 }

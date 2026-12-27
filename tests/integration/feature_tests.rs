@@ -193,7 +193,7 @@ fn a_branch_named_detached_is_not_a_detached_head() {
 
     git(&work, &["checkout", "-q", "--detach"]);
     let o = gitter(&root, &["meta", "status"]);
-    assert!(String::from_utf8_lossy(&o.stdout).contains("wrong-branch"));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("HEAD is detached"));
     assert!(!o.status.success());
     fs::remove_dir_all(root).unwrap();
 }

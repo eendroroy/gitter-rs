@@ -1,26 +1,31 @@
 mod add;
+mod clone;
 mod dump;
 mod init;
 mod list;
-mod plan;
 mod remove;
+mod report;
 mod status;
 mod sync;
 
-use crate::cli::gitter::{MetaArgs, MetaCommand, RepoArgs};
+use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::meta::{MetaFile, store};
 use crate::style::{ERROR, WARN};
-use std::path::{Path, PathBuf};
+use std::path::Path;
+
+const NO_REPOS: &str = "No repositories recorded in the metafile.";
 
 pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
+    let file = &store::resolve(&repo.directory, &args.file);
     match &args.command {
-        MetaCommand::Init(a) => init::init(repo, &args.file.file, a),
-        MetaCommand::Add(a) => add::add(repo, &args.file.file, a),
-        MetaCommand::Remove(a) => remove::remove(repo, &args.file.file, a),
-        MetaCommand::Dump(a) => dump::dump(repo, &args.file.file, a).await,
-        MetaCommand::Sync(a) => sync::sync(repo, &args.file.file, a).await,
-        MetaCommand::Status(a) => status::status(repo, &args.file.file, a).await,
-        MetaCommand::List(a) => list::list(repo, &args.file.file, a),
+        None => status::status(repo, file, &MetaStatusArgs::default()).await,
+        Some(MetaCommand::Init(a)) => init::init(repo, file, a),
+        Some(MetaCommand::Add(a)) => add::add(repo, file, a),
+        Some(MetaCommand::Remove(a)) => remove::remove(repo, file, a),
+        Some(MetaCommand::Dump(a)) => dump::dump(repo, file, a).await,
+        Some(MetaCommand::Sync(a)) => sync::sync(repo, file, a).await,
+        Some(MetaCommand::Status(a)) => status::status(repo, file, a).await,
+        Some(MetaCommand::List(a)) => list::list(repo, file, a),
     }
 }
 
@@ -41,7 +46,10 @@ fn write_or_fail(path: &Path, data: &MetaFile) {
     store::write(path, data).unwrap_or_else(|e| fail(e))
 }
 
-fn resolve_file(repo: &RepoArgs, root: &Option<PathBuf>, local: &Option<PathBuf>) -> PathBuf {
-    let file = local.clone().or_else(|| root.clone());
-    store::resolve(&repo.directory, &file)
+fn wrong_remote(actual: &str, expected: &str) -> String {
+    if actual.is_empty() {
+        format!("no remote, expected {expected}")
+    } else {
+        format!("remote is {actual}, expected {expected}")
+    }
 }
