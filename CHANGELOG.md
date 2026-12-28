@@ -20,6 +20,7 @@ What changed in each version of `gitter`, newest first.
 - **Breaking:** Options that a command does not use are errors, instead of being ignored. For example, `gitter -f name:api meta remove web` removed `web` anyway. If an alias passes such options, use the new `GITTER_` variables instead.
 - **Breaking:** An option before the command that neither `gitter` nor Git knows is an error. Git printed its usage text for each project. `gitter git --new-option log` still passes everything to Git.
 - **Breaking:** An unknown option after `gitter bash` is an error, as after `gitter exec`. `gitter bash --dryrun 'rm x'` gave `--dryrun rm x` to Bash.
+- **Breaking:** A word after a help topic, as in `gitter help filters foo`, is an error.
 - Filters and `.gitterignore` files also take paths that start with `./`, as they are shown.
 - `gitter meta --json` shows the status as JSON, and `gitter -j8 meta sync` works like `gitter meta sync -j8`.
 - `gitter -c color.ui=never log` tells you how to use `-c` of Git: `gitter -- -c color.ui=never log`.

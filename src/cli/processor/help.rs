@@ -7,6 +7,22 @@ use clap::ValueEnum;
 use clap::error::ErrorKind;
 
 pub fn help(args: &HelpArgs) {
+    let is_topic = matches!(
+        args.topic,
+        Some(
+            HelpTopic::Placeholders
+                | HelpTopic::Gitterignore
+                | HelpTopic::Filters
+                | HelpTopic::Completions
+        )
+    );
+    if let (true, Some(topic), Some(word)) = (is_topic, args.topic, &args.subcommand) {
+        let topic = topic.to_possible_value().expect("no topic is skipped");
+        let message = format!("`{}` is a topic, and `{word}` cannot follow it", topic.get_name());
+        let mut root = command();
+        let help = root.find_subcommand_mut("help").expect("a command of gitter");
+        help.error(ErrorKind::UnknownArgument, message).exit();
+    }
     match args.topic {
         Some(HelpTopic::Placeholders) => return print_placeholder_help(),
         Some(HelpTopic::Gitterignore) => return print_gitterignore_help(),

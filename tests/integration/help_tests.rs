@@ -193,6 +193,16 @@ mod commands {
     }
 
     #[test]
+    fn nothing_follows_a_topic() {
+        for topic in ["placeholders", "gitterignore", "filters", "completions"] {
+            let (status, out, err) = gitter(&["help", topic, "sync"]);
+            assert_eq!((status, out.as_str()), (Some(2), ""), "{topic}");
+            let expected = format!("error: `{topic}` is a topic, and `sync` cannot follow it\n");
+            assert!(err.starts_with(&expected), "{err}");
+        }
+    }
+
+    #[test]
     fn options_without_effect_are_errors() {
         let output = [&["-q"][..], &["-c", "never"], &["-i", "never"]];
         let template = [&["-t", "x"][..]];
