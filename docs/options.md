@@ -1,0 +1,97 @@
+[Usage guide](../USAGE.md)
+
+# Common options
+
+These options can be used with repository commands and may appear before or after the command name. A value can follow its short option directly: `-d3` is the same as `-d 3`.
+
+| Option | Explanation |
+| --- | --- |
+| `-C`, `--pwd <DIRECTORY>` | Search this workspace directory instead of the current directory. |
+| `-d`, `--max-depth <N>` | How deep to look for repositories: `1` finds those directly in the workspace, `2` also those one directory further down, and so on. Defaults to `2`. Repositories inside other repositories are found too. |
+| `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
+| `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}`. |
+| `-s`, `--sort <ORDER>` | Sort by a detail, such as `time` or `size`, or by a template. Defaults to `path`: the least nested first, then by path and name. See [sorting and templates](#sorting-and-templates). |
+| `-r`, `--reverse` | Reverse the selected sort order. |
+| `-a`, `--align <WHEN>` | Align output columns: `always` or `never`. Defaults to `always`. |
+| `-c`, `--show-command <WHEN>` | Show or hide the executed command: `always` or `never`. Defaults to `always`. |
+| `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. Defaults to `always`. |
+| `-q`, `--quiet` | Hide the child command's standard output. |
+| `--color <WHEN>` | Color `gitter`'s own output: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
+| `-j`, `--jobs <N>` | For `git`, `exec`, `bash` and `script`: run in `N` repositories at once. Defaults to `1`. See [several at once](#several-at-once). |
+| `--fail-fast` | For `git`, `exec`, `bash` and `script`: skip the remaining repositories after a failure. See [exit status](#exit-status). |
+| `--plain` | For `git`, `exec`, `bash` and `script`: print only what the commands print, without the repository and command lines. |
+| `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. For `meta init`, `add`, `remove`, `dump` and `sync`: show what would change, without changing it. |
+
+Put `--dry-run`, `--jobs`, `--fail-fast` and `--plain` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, `--dry-run` can go before `meta`, after it, or after its subcommand: `gitter --dry-run meta sync`, `gitter meta --dry-run sync` and `gitter meta sync --dry-run` are the same. `meta sync` has a `--jobs` of its own, which goes after `sync`.
+
+Before the command, write a value that is also the name of a command with `=`: `gitter --pwd=script list` for a directory called `script`. After the command, `gitter list -C script` works too.
+
+## Sorting and templates
+
+```sh
+gitter ls --sort time --reverse   # the latest commit first
+gitter ls -s size -t '{_repo_}  {_size_}'
+gitter ls -s '{_language_}{_commit:c_}'
+```
+
+`--sort` takes one of these names, or a template:
+
+| Name | Order | Same as the template |
+| --- | --- | --- |
+| `path` | Least nested first, then by path and name | `{_nesting_}{_path:r_}{_name_}` |
+| `name`, `branch`, `author`, `language`, `remote` | By text; `remote` is the fetch URL | `{_name_}`, `{_branch:n_}`, `{_author:n_}`, `{_language_}`, `{_remote:f_}` |
+| `time` | Oldest latest commit first | `{_time:a_}` |
+| `size` | Smallest first | `{_size_}` |
+| `commits`, `ahead`, `behind`, `stash` | Lowest number first | `{_commit:c_}`, `{_ahead_}`, `{_behind_}`, `{_stash:c_}` |
+
+A template is compared one placeholder after the other: numbers, sizes and times by their value, everything else as text. Any other text in it makes no difference. The ages `{_time:r_}` and `{_time:rc_}` put the latest commit first. Repositories without a value come first, and those with equal values are sorted by path. `--reverse` turns all of this around.
+
+In `--info-template`, spaces separate the columns. For a space that belongs to a column, write `\s`:
+
+```sh
+gitter ls -t '{_name_}\son\s{_branch:n_}  {_dirty_}'
+```
+
+```text
+scratch on main
+api     on dev   dirty
+```
+
+## Several at once
+
+```sh
+gitter -j8 fetch
+gitter exec -j4 cargo test
+```
+
+With `--jobs`, commands run in several repositories at the same time. The results are printed in the usual order, and the output of each repository stays in one piece. So a repository is shown when its command and those of all repositories before it are done.
+
+- Commands do not write to the terminal directly, so most of them leave out colors and progress bars. To get Git's colors, use for example `gitter -j8 -- -c color.ui=always status`.
+- Commands get no input. Without `--jobs`, run those that may ask for something, such as a password.
+- Programs that use the whole computer by themselves, such as builds, may not get faster.
+
+## Exit status
+
+| Status | Meaning |
+| --- | --- |
+| `0` | Everything worked, or there was nothing to do |
+| `1` | A command failed in a repository, `meta` found a problem, or `gitter` could not do its work, for example because of an invalid filter |
+| `2` | The options or arguments are wrong |
+
+`git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error with a total, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures, only how many repositories there are.
+
+```text
+failed  libs/api  exit status 1
+failed  tools/x   not started: No such file or directory
+4 ok, 2 failed
+```
+
+With `--fail-fast`, no further repositories are started after the first failure, and the total says how many were skipped: `2 ok, 3 skipped, 1 failed`. With `--jobs`, commands that are already running may finish, so there can be more than one failure.
+
+If no repository is found, or none matches the filter, `gitter` says so on standard error and exits with status 0. `list --json` prints `[]` instead.
+
+An empty line separates the repositories, except in a dry run and with `-q`. With `--plain`, standard output holds only what the commands print: `gitter --plain exec cat VERSION | sort -u`. It is short for `--show-info never --show-command never`. If you also give one of these options, that option decides: `--plain --show-info always` hides only the commands. A dry run still shows the commands.
+
+The command after `$` is quoted for POSIX shells such as `sh`, `bash` and `zsh`, so you can copy it. It shows the values of placeholders as plain text, even inside code for a shell, so check it before you paste it if a name may contain special characters.
+
+`-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.

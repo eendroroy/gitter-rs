@@ -12,4 +12,4 @@
 
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` pass
 - [ ] There is a test for the change
-- [ ] `USAGE.md` and `CHANGELOG.md` are updated, if users will notice the change
+- [ ] The usage guide (`docs`) and `CHANGELOG.md` are updated, if users will notice the change

@@ -6,7 +6,9 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
-Nothing yet.
+### New
+
+- The [usage guide](USAGE.md) has a page for each topic, and new ones with recipes for common tasks and help if something does not work.
 
 ## [0.4.0] - 2026-12-28
 

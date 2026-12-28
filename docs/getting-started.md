@@ -1,0 +1,38 @@
+[Usage guide](../USAGE.md)
+
+# Getting started
+
+[Install `gitter`](../README.md#installation), then go to a directory with repositories in it. There is nothing to set up.
+
+```sh
+cd ~/work                       # a directory with repositories in it
+gitter ls                       # which repositories are there?
+gitter ls -f 'dirty: || ahead:' # which have uncommitted or unpushed work?
+gitter --dry-run pull           # what would run?
+gitter pull                     # run `git pull` in each of them
+```
+
+`gitter ls` prints a line for each repository, with its path, branch, latest commit, the age of that commit and its author:
+
+```text
+scratch   main  8c5c2e75  2 h  Ada Lovelace
+apps/web  main  1d86c6ac  3 d  Ada Lovelace
+libs/api  dev   f2e91f8e  4 d  Ada Lovelace
+```
+
+Commands print that line, the command, and then what the command prints:
+
+```text
+libs/api  dev  f2e91f8e  4 d  Ada Lovelace
+$ git status -s
+?? notes.txt
+```
+
+Try a command that changes something with `--dry-run` first, as above.
+
+## Next steps
+
+- [Common options](options.md): choose the directory, the order, and how many repositories to run in at once.
+- [Commands](commands.md): run other programs and scripts, not only Git.
+- [Filter expressions](filters.md): choose the repositories.
+- [Recipes](recipes.md): commands for common tasks.

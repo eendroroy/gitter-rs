@@ -80,7 +80,9 @@ gitter meta sync                     # clone the ones that are missing
 
 ## Documentation
 
+- [Getting started](docs/getting-started.md) shows the first commands and what they print.
 - The [usage guide](USAGE.md) explains every command, option, filter and placeholder.
+- The [recipes](docs/recipes.md) have commands for common tasks, and [troubleshooting](docs/troubleshooting.md) helps if something does not work.
 - `gitter help` shows the commands, `gitter help list` explains one of them, and `gitter help filters` explains a topic.
 - The [changelog](CHANGELOG.md) lists what changed in each release.
 

@@ -1,0 +1,84 @@
+[Usage guide](../USAGE.md)
+
+# Architecture
+
+How the code of `gitter` is organized, for people who want to change it. For setting up and for the checks to run, see the [contributing guide](../CONTRIBUTING.md).
+
+## From the command line to the output
+
+```text
+command line
+   │  cli/gitter          parse options; suggest a fix for mistyped commands
+   ▼
+main.rs                   merge options given before and after the command, choose a processor
+   ▼
+cli/processor             one function per command
+   │
+   ├─ directory           find repositories, follow .gitterignore
+   ├─ repository          read details, filter, sort, measure the columns
+   ├─ placeholder         fill in {_name_} and the others
+   ▼
+run_per_repo              run the command in each repository, list failures
+```
+
+`git`, `exec`, `bash` and `script` differ only in the command they build. Each passes a closure to `run_per_repo`, which returns the command as it is shown and the one to run. `list` prints the details directly, and `meta` works with the metafile.
+
+## Modules
+
+| Directory in `src` | What it does |
+| --- | --- |
+| `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, and `command.rs` hides options that make no difference to a command from its help. |
+| `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. |
+| `directory` | Finds repositories, and reads `.gitterignore`. |
+| `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters, sort orders, and the output of `list`. `helper` reads each detail with [git2](https://docs.rs/git2). |
+| `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |
+| `meta` | The metafile: its format, checks, reading and writing. |
+| `help` | The topics of `gitter help`. |
+| `style`, `macros` | Colors, column widths, and the macros `print_error!` and `print_warn!`. |
+
+## Things to know
+
+### Only what is needed is read
+
+Some details are slow to get: the size, the languages, or whether there are uncommitted changes. `Needed` is a set of flags for such groups. The templates, the filter and the command say which they use, and only those are read. The filter comes first: what it needs is read for all repositories, and the rest only for those that match. `list --long` and `list --json` read everything.
+
+Up to 20 repositories are read at once, on the thread pool of Tokio. `--jobs` has nothing to do with this: it sets how many commands run at once.
+
+### Commands run directly or captured
+
+Without `--jobs`, a command gets the terminal itself, so it can use colors and ask for input. With it, `run_parallel` captures the output, and prints it in the order of the repositories, as soon as all before it are done.
+
+### Values never become code
+
+Names, branches and commit messages come from other people, so they must not end up in shell code. `placeholder/shell` replaces each placeholder in code with a reference to an environment variable, `GITTER_PH_<n>`, and follows the quotes around it. Each family of shells has its own file, because their quoting differs. Only plain numbers are pasted. `helper/shell_code.rs` finds the code in `gitter exec sh -c '...'`, which is treated the same way.
+
+A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace and values that Git would read as options, and `check_target` refuses to clone through a symbolic link or into a Git directory.
+
+`tests/integration/security_tests.rs` tests these. Add to it if you change how placeholders are filled in, or what is cloned.
+
+### Output
+
+Results go to standard output; notes, totals, warnings and errors to standard error. The exception is `run_per_repo`, which prints the line about each repository to standard output, next to the output of its command.
+
+Text is always built with colors. `anstream` removes them when printing, for each stream on its own, if they are not wanted. So print with `anstream::println!`, and measure text with `display_width`, not `len`.
+
+## Common changes
+
+**Add a placeholder**
+
+1. Add a field to `Properties` in `repository/repositories.rs`, and fill it in `fill`, with a function in `repository/helper`. If the column can be aligned, add its width to `PropertyLengths`.
+2. Add an entry to the table in `placeholder/holder.rs`. `gitter help placeholders` lists it from there.
+3. If it needs work to read, add its tag to `Needed::for_tag` in `repository/needed.rs`. Without that, the value stays empty.
+4. Add it to [placeholders](placeholders.md) and to `tests/integration/placeholders_tests.rs`.
+
+**Add a filter**
+
+1. Add it to `FilterType` in `repository/filter_repositories.rs`, and follow the compiler to where it is parsed and compared.
+2. Name the details it reads, so that they are there when the filter runs.
+3. Add it to `help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`.
+
+**Add an option**
+
+1. Add it to the arguments in `cli/gitter`. The text of its doc comment is its help.
+2. Common options appear in the help of every command. If yours makes no difference to some, hide it there in `command.rs`.
+3. Add it to [options](options.md) or [commands](commands.md).

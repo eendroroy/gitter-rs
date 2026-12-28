@@ -1,0 +1,148 @@
+[Usage guide](../USAGE.md)
+
+# Commands
+
+## List repositories
+
+```sh
+gitter list
+gitter ls
+gitter l
+```
+
+Lists discovered repositories and their information. The aliases are `ls` and `l`.
+
+```sh
+gitter list --pwd ~/work --max-depth 4
+gitter list --filter 'branch:main && ! dirty:'
+gitter list --sort time --reverse
+gitter list --info-template '{_path:r_}{_name_} ({_branch:n_})'
+gitter list --align never
+```
+
+```sh
+gitter list --long
+```
+
+`-l` or `--long` prints all details of each repository, on a line each:
+
+```text
+libs/api
+  path      /home/ada/work/libs/api
+  branch    dev
+  upstream  origin/dev  2 ahead, 0 behind
+  status    uncommitted changes
+  commit    f2e91f8e  Read the port from the settings
+  author    Ada Lovelace <ada@example.com>
+  date      2026-12-24 09:30:12  4 d ago
+  remote    origin  git@example.com:libs/api.git
+  counts    182 commits, 4 contributors, 5 branches, 12 tags, 1 stash, 0 linked worktrees
+  code      5120 lines  Rust 4800, TOML 200, Shell 120
+  size      4.2M
+  user      Ada Lovelace <ada@example.com>
+```
+
+`commit`, `author` and `date` describe the latest commit, and `user` is the name and email that Git would use for a new one. Every remote has a line, with its push URL if that is another one. Contributors are the authors of the commits in the current branch, told apart by email; a `.mailmap` file joins the addresses of one person. `code` counts the lines of code per language in the working tree, without empty lines, comments and ignored files. `status` also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone. A value that the repository does not have is shown as `-`. `--sort` and `--filter` work as usual, while `--info-template` and `--align` make no difference.
+
+```sh
+gitter list --json
+```
+
+`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. `commit.time` is in the local time zone, and `commit.timestamp` has the same time in seconds since 1970. `size` is a text for people, and `size_bytes` the same as a number. `languages` lists every language with its lines of code, and `language` is the first of them. `--json` and `--long` also read all files and the whole history to count lines, commits and contributors, so they can be slower than a plain list.
+
+## Run Git commands
+
+The `git` command runs Git once in each discovered repository. It has the alias `g`.
+
+```sh
+gitter git status --short
+gitter g log -1 --oneline
+gitter -- status --short
+gitter -f 'branch:main' git pull
+```
+
+Git arguments can also be provided without a subcommand; they are treated as `git` arguments:
+
+```sh
+gitter status --short
+gitter -C ~/work -d 4 log -1
+```
+
+If the first word is neither a command of `gitter` nor of Git, but looks like one of `gitter`, such as `gitter lst`, nothing runs and `gitter` suggests the right one. This also applies to options such as `--dryrun`. `gitter git lst` and `gitter -- lst` pass everything to Git in any case.
+
+Use `--` when a Git option conflicts with a `gitter` option or should be passed literally:
+
+```sh
+gitter -- -c color.ui=never log -1
+```
+
+## Run an arbitrary program
+
+`exec` runs a program in each repository. The alias is `e`. Placeholders may be used in the program arguments. Everything after the program name goes to the program, including flags that `gitter` also has: `gitter exec head -n 5 README.md`.
+
+```sh
+gitter exec cargo test
+gitter e echo '{_name_} is in {_path:a_}'
+gitter exec --filter 'name:service+' cargo test --workspace
+```
+
+## Evaluate a Bash snippet
+
+`bash` evaluates a command string using `bash -c` in each repository. The alias is `b`. Use `script` for larger scripts or other shells.
+
+```sh
+gitter bash 'git status --short'
+gitter b 'printf "%s\n" "{_name_}"'
+gitter bash 'git status --short | head -5'
+```
+
+## Run a script file
+
+`script` runs a script file in each repository using the selected shell. The alias is `s`. By default, the shell is taken from `$SHELL`, falling back to Bash. Supported shells are `bash`, `elvish`, `fish`, `powershell`, and `zsh`.
+
+```sh
+gitter script ./maintenance.sh
+gitter s ./maintenance.sh --shell zsh
+gitter script ./show-repo.sh --placeholder
+gitter script ./show-repo.sh --shell fish --placeholder --quiet
+gitter script ./release.sh --shell bash -- 1.2.0 '{_name_}' --force
+```
+
+Arguments for the script go after `--`, so that they are not mistaken for options of `gitter`. They can contain placeholders, with or without `--placeholder`. The script gets the values as plain text: in `$1`, `$2` and so on for Bash and Zsh, `$argv` for Fish, and `$args` for Elvish and PowerShell. With `--placeholder`, PowerShell takes arguments only by position, not by name (`-Name value`).
+
+Use `-P` or `--placeholder` to evaluate placeholders in the script contents before running the script. Without it, the script file is run as-is. The script runs in the directory of each repository.
+
+## Generate shell completions
+
+```sh
+gitter completion [SHELL]
+```
+
+Generates completion definitions for `bash`, `elvish`, `fish`, `powershell`, or `zsh`. If no shell is specified, `gitter` uses `$SHELL` and falls back to Bash.
+
+```sh
+gitter completion zsh > ~/.zfunc/_gitter
+gitter completion bash > ~/.local/share/bash-completion/completions/gitter
+gitter completion fish > ~/.config/fish/completions/gitter.fish
+```
+
+For Zsh, `~/.zfunc` must be in `fpath` before `compinit` runs in `~/.zshrc`. For the other shells, load the completions in the startup file:
+
+| Shell | Line for the startup file |
+| --- | --- |
+| Elvish | `eval (gitter completion elvish \| slurp)` |
+| PowerShell | `gitter completion powershell \| Out-String \| Invoke-Expression` |
+
+## Show help
+
+```sh
+gitter help
+gitter help placeholders
+gitter help gitterignore
+gitter help filters
+gitter help completions
+gitter help list
+gitter help meta sync
+```
+
+`gitter help` followed by a command explains that command, as `gitter list -h` does. The help of a command leaves out the common options that make no difference to it, such as `--quiet` for `list`. The topics describe placeholders, `.gitterignore` files, filter expressions, and shell completion setup.
