@@ -52,60 +52,24 @@ To complete commands, options and your saved commands with the Tab key, follow t
 
 ## Examples
 
-Look at your repositories:
-
 ```bash
+gitter ls                            # list your repositories
 gitter ls -f 'dirty: || unpushed:'   # only those with uncommitted or unpushed work
-gitter ls --sort time --reverse      # latest commit first
-gitter ls --long                     # every detail
-gitter ls --tree                     # as a tree of directories
-gitter ls --json                     # for scripts
-```
-
-Run something in each of them. Without a command of its own, `gitter` runs `git`:
-
-```bash
 gitter --dry-run pull                # show what would run, without running it
-gitter -j8 fetch                     # in 8 repositories at once
-gitter -f 'branch:main' status -s    # options of gitter go before the git command
-gitter exec cargo test               # any program
-gitter bash 'ls | wc -l'             # a Bash snippet
-gitter script ./task.sh              # a script file
+gitter -j8 pull                      # run `git pull`, in 8 repositories at once
+gitter exec cargo test               # run any program
+gitter meta dump                     # record your repositories in a file
+gitter run --init                    # create a file for your defaults and saved commands
 ```
 
-Keep a list of your repositories in a file, `.gitter.meta.toml`:
-
-```bash
-gitter meta dump                     # record the repositories found here
-gitter meta                          # compare them with the list
-gitter meta sync                     # clone the ones that are missing
-gitter meta label backend api web    # group some of them
-gitter -f 'label:backend' pull       # and use the group
-```
-
-Save your own defaults and commands in a [configuration file](docs/configuration.md):
-
-```bash
-gitter run --init                    # create it, with all defaults
-gitter run                           # list the commands that you saved in it
-gitter run -v                        # with what each of them runs
-gitter run update                    # run one of them, here `update`
-```
-
-Clean up and try again:
-
-```bash
-gitter --failed pull                 # only where the last command failed
-gitter tidy                          # show branches that are merged
-gitter tidy --delete                 # delete them
-```
+[Getting started](docs/getting-started.md) explains the first steps, and the [recipes](docs/recipes.md) have commands for common tasks.
 
 ## Documentation
 
 - [Getting started](docs/getting-started.md) shows the first commands and what they print.
 - The [usage guide](USAGE.md) explains every command, option, filter and placeholder.
 - The [configuration file](docs/configuration.md) sets your own defaults and saves commands, for you or for one workspace.
-- The [recipes](docs/recipes.md) have commands for common tasks, and [troubleshooting](docs/troubleshooting.md) helps if something does not work.
+- [Troubleshooting](docs/troubleshooting.md) helps if something does not work.
 - `gitter help` shows the commands, `gitter help list` explains one of them, and `gitter help filters` explains a topic.
 - The [changelog](CHANGELOG.md) lists what changed in each release.
 
