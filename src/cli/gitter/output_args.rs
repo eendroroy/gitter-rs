@@ -1,4 +1,4 @@
-use crate::cli::gitter::{BoolChoice, ColorChoice};
+use crate::cli::gitter::{BoolChoice, ColorChoice, Limit};
 use clap::Args;
 
 /// Controls what is printed around each command's output
@@ -34,6 +34,10 @@ pub struct OutputArgs {
     /// Set from the `--fail-fast` flag of the command being run
     #[arg(skip)]
     pub fail_fast: bool,
+
+    /// Set from the `--timeout` option of the command being run
+    #[arg(skip)]
+    pub timeout: Option<Limit>,
 
     /// Set from the `--plain` flag of the command being run
     #[arg(skip)]

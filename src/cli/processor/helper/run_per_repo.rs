@@ -17,6 +17,7 @@ pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
         Ok(status) if status.success() => None,
         // `exit status: 1` or `signal: 9 (SIGKILL)`
         Ok(status) => Some(status.to_string().replacen(": ", " ", 1)),
+        Err(e) if e.kind() == io::ErrorKind::TimedOut => Some(e.to_string()),
         Err(e) => Some(format!("not started: {}", reason(e))),
     }
 }
@@ -80,7 +81,8 @@ where
         (shown, command)
     };
 
-    if output.jobs > 1 && !output.dry_run {
+    // Also with a time limit: a command that waits for input, or a pager, would only run into it.
+    if (output.jobs > 1 || output.timeout.is_some()) && !output.dry_run {
         let (shown, mut commands): (Vec<_>, Vec<_>) = repos.props.iter().map(build).unzip();
         if !output.quiet {
             commands.iter_mut().for_each(|command| {
@@ -88,7 +90,7 @@ where
             });
         }
         let jobs = output.jobs.min(commands.len());
-        run_parallel(commands, jobs, output.fail_fast, |index, finished| {
+        run_parallel(commands, jobs, output.fail_fast, output.timeout, |index, finished| {
             print_header(index, &shown[index]);
             finished.print().expect("failed printing the output of a command");
             check(index, finished.status);

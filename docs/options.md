@@ -21,11 +21,12 @@ A command stops with an error if you give it an option that it does not use, suc
 | `--color <WHEN>` | Color `gitter`'s own output, including help and errors: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
 | `-j`, `--jobs <N>` | For `git`, `exec`, `bash` and `script`: run in `N` repositories at once. Defaults to `1`. For `meta sync`: clone `N` at once. See [several at once](#several-at-once). |
 | `--fail-fast` | For `git`, `exec`, `bash` and `script`: skip the remaining repositories after a failure. See [exit status](#exit-status). |
+| `--timeout <TIME>` | For `git`, `exec`, `bash` and `script`: stop a command that takes longer, such as `30s` or `5mi`. See [time limit](#time-limit). |
 | `--plain` | For `git`, `exec`, `bash` and `script`: print only what the commands print, without the repository and command lines. |
 | `--json` | For `git`, `exec`, `bash` and `script`: print the [results as JSON](commands.md#get-the-results-as-json). Before `list` and `meta`, the same as after them. |
 | `-n`, `--dry-run` | For `git`, `exec`, `bash` and `script`: print each repository and command without running it. For `meta init`, `add`, `remove`, `dump` and `sync`: show what would change, without changing it. |
 
-Put `--dry-run`, `--jobs`, `--fail-fast`, `--plain` and `--json` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, `--dry-run` can go before `meta`, after it, or after its subcommand: `gitter --dry-run meta sync`, `gitter meta --dry-run sync` and `gitter meta sync --dry-run` are the same. `--jobs` can go before `meta` or after `sync`.
+Put `--dry-run`, `--jobs`, `--fail-fast`, `--timeout`, `--plain` and `--json` before the command or Git arguments (`gitter --dry-run pull`) or right after the subcommand (`gitter exec --dry-run cargo test`). Anything after the Git arguments or program name is passed through to it: `gitter -j4 fetch` fetches in four repositories at once, while `gitter fetch -j4` gives `-j4` to Git. For `meta`, `--dry-run` can go before `meta`, after it, or after its subcommand: `gitter --dry-run meta sync`, `gitter meta --dry-run sync` and `gitter meta sync --dry-run` are the same. `--jobs` can go before `meta` or after `sync`.
 
 Before the command, write a value that is also the name of a command with `=`: `gitter --pwd=script list` for a directory called `script`. After the command, `gitter list -C script` works too.
 
@@ -116,3 +117,21 @@ An empty line separates the repositories, except in a dry run and with `-q`. Wit
 The command after `$` is quoted for POSIX shells such as `sh`, `bash` and `zsh`, so you can copy it. It shows the values of placeholders as plain text, even inside code for a shell, so check it before you paste it if a name may contain special characters.
 
 `-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.
+
+## Time limit
+
+With `--timeout`, a command that takes too long is stopped, and the other repositories go on. There is no limit without it.
+
+```sh
+gitter --timeout 30s fetch
+gitter --timeout 5mi -j4 exec cargo test
+```
+
+```text
+failed  ./libs/api  stopped after 30s
+4 ok, 1 failed
+```
+
+The units are `s`, `mi`, `h`, `d`, `mo` and `y`, as in the filter `active:`, and can be combined: `1h30mi`. The limit is for each repository, not for the whole run. The programs that the command started are stopped too. On Linux and macOS, they are first asked to end, which lets Git remove its lock files, and are forced to after 2 seconds. On Windows, they are always forced to.
+
+As with `--jobs`, commands get no input, and their output appears once they have ended.

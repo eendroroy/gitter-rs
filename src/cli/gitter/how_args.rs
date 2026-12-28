@@ -1,3 +1,4 @@
+use super::Limit;
 use clap::{Args, ValueHint};
 
 /// How `git`, `exec`, `bash` and `script` go through the repositories. Not a common option: these
@@ -19,6 +20,13 @@ pub struct HowArgs {
     /// Commands that already run may finish.
     #[arg(long)]
     pub fail_fast: bool,
+
+    /// Stop a command that takes longer, such as 30s or 5mi
+    ///
+    /// It counts as failed, and the other repositories go on. The programs that the command started
+    /// are stopped too. Commands get no input, and their output appears once they have ended.
+    #[arg(long, value_name = "TIME", value_hint = ValueHint::Other, value_parser = Limit::parse)]
+    pub timeout: Option<Limit>,
 
     /// Print only what the commands print
     ///

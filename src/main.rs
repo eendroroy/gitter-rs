@@ -54,6 +54,7 @@ async fn main() {
     output.dry_run = cli.how.dry_run;
     output.jobs = cli.how.jobs.unwrap_or(1).into();
     output.fail_fast = cli.how.fail_fast;
+    output.timeout = cli.how.timeout;
     output.plain = cli.how.plain;
     output.json = cli.how.json;
     let output = &output;

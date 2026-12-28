@@ -37,7 +37,7 @@ pub fn run_json(
             command.stdout(if output.quiet { Stdio::null() } else { Stdio::piped() });
         });
         let jobs = output.jobs.min(commands.len());
-        run_parallel(commands, jobs, output.fail_fast, |index, finished| {
+        run_parallel(commands, jobs, output.fail_fast, output.timeout, |index, finished| {
             let problem = problem(&finished.status);
             let code = finished.status.as_ref().ok().and_then(|status| status.code());
             let (stdout, stderr) = finished.texts();

@@ -7,6 +7,7 @@ mod run_parallel;
 mod run_per_repo;
 mod script_file;
 mod shell_code;
+mod stop;
 
 pub use command::command;
 pub use command_line::command_line;

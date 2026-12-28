@@ -1,9 +1,13 @@
+use super::stop::{prepare, started, stop};
+use crate::cli::gitter::Limit;
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Mutex, mpsc};
 use std::thread;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy)]
 enum Stream {
@@ -58,18 +62,19 @@ pub fn run_parallel(
     commands: Vec<Command>,
     jobs: usize,
     fail_fast: bool,
+    limit: Option<Limit>,
     mut done: impl FnMut(usize, Finished),
 ) {
     let queue = Mutex::new(commands.into_iter().enumerate());
-    let stop = AtomicBool::new(false);
+    let stopped = AtomicBool::new(false);
     let next = || {
         let mut queue = queue.lock().expect("a worker panicked");
-        if stop.load(Ordering::SeqCst) { None } else { queue.next() }
+        if stopped.load(Ordering::SeqCst) { None } else { queue.next() }
     };
     let run = |command| {
-        let finished = run_captured(command);
+        let finished = run_captured(command, limit);
         if fail_fast && finished.failed() {
-            stop.store(true, Ordering::SeqCst);
+            stopped.store(true, Ordering::SeqCst);
         }
         finished
     };
@@ -99,8 +104,14 @@ pub fn run_parallel(
     });
 }
 
+/// How long a command that was asked to end has for it, and then its output to end.
+const GRACE: Duration = Duration::from_secs(2);
+
 /// Without input: several commands cannot share it.
-fn run_captured(mut command: Command) -> Finished {
+fn run_captured(mut command: Command, limit: Option<Limit>) -> Finished {
+    if limit.is_some() {
+        prepare(&mut command);
+    }
     let child = command.stdin(Stdio::null()).stderr(Stdio::piped()).spawn();
     let mut child = match child {
         Ok(child) => child,
@@ -111,16 +122,52 @@ fn run_captured(mut command: Command) -> Finished {
             };
         }
     };
+    let _running = limit.map(|_| started(&child));
     let (sender, receiver) = mpsc::channel();
     let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
-    // Both are read at the same time, as a command blocks when either pipe is full.
-    let output = thread::scope(|scope| {
-        let errors = sender.clone();
-        scope.spawn(move || forward(stdout, Stream::Stdout, sender));
-        scope.spawn(move || forward(stderr, Stream::Stderr, errors));
-        receiver.into_iter().collect()
-    });
-    Finished { status: child.wait(), output }
+    // Both are read at the same time, as a command blocks when either pipe is full. The threads end
+    // with the pipes, which a program in the background can keep open: not waited for after a limit.
+    let errors = sender.clone();
+    thread::spawn(move || forward(stdout, Stream::Stdout, sender));
+    thread::spawn(move || forward(stderr, Stream::Stderr, errors));
+
+    let mut output = Vec::new();
+    let Some(limit) = limit else {
+        output.extend(receiver);
+        return Finished { status: child.wait(), output };
+    };
+    let mut deadline = Instant::now() + limit.0;
+    // First asked to end, then forced to, and then given up.
+    let mut steps = [false, true].into_iter();
+    let mut stopped = false;
+    let mut open = true;
+    let status = loop {
+        if Instant::now() >= deadline {
+            stopped = true;
+            let Some(force) = steps.next() else { break child.try_wait() };
+            stop(&child, force);
+            deadline = Instant::now() + GRACE;
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if open {
+            match receiver.recv_timeout(left) {
+                Ok(part) => output.push(part),
+                Err(RecvTimeoutError::Timeout) => {}
+                Err(RecvTimeoutError::Disconnected) => open = false,
+            }
+            continue;
+        }
+        match child.try_wait() {
+            Ok(None) => thread::sleep(left.min(Duration::from_millis(10))),
+            ended => break ended,
+        }
+    };
+    let status = match status {
+        Ok(Some(status)) if !stopped => Ok(status),
+        Err(e) => Err(e),
+        _ => Err(io::Error::new(io::ErrorKind::TimedOut, format!("stopped after {limit}"))),
+    };
+    Finished { status, output }
 }
 
 fn forward(source: Option<impl Read>, stream: Stream, sender: mpsc::Sender<(Stream, Vec<u8>)>) {

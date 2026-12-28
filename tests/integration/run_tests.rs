@@ -505,3 +505,105 @@ fn json_goes_before_any_command_that_has_it() {
     assert!(command.output().unwrap().status.success());
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Whether a process ends within a few seconds. Signals take effect a little later.
+fn ends(pid: &str) -> bool {
+    (0..50).any(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let alive = Command::new("kill").args(["-0", pid.trim()]).output().unwrap();
+        !alive.status.success()
+    })
+}
+
+#[test]
+fn timeout_stops_only_what_takes_too_long() {
+    let root = workspace("timeout");
+    let quiet = ["-i", "never", "-c", "never", "--timeout", "1s"];
+    // It started another program, which has to end too.
+    let code = "echo {_name_}; [ {_name_} != web ] || { sleep 60 & echo $! > pid; wait; }";
+    let failed = "failed  ./apps/web  stopped after 1s\n2 ok, 1 failed\n";
+    for more in [&["bash", code][..], &["-j3", "bash", code]] {
+        let result = run(&root, &[&quiet[..], more].concat());
+        assert_eq!(result, (1, "tool\nweb\napi\n".into(), failed.into()));
+        assert!(ends(&fs::read_to_string(root.join("apps/web/pid")).unwrap()));
+    }
+    // Nothing changes for commands that are in time.
+    for args in [&["exec", "echo", "hi"][..], &["exec", "false"], &["exec", "no-such-program"]] {
+        assert_eq!(run(&root, &[&["--timeout", "1mi"], args].concat()), run(&root, args));
+    }
+    let output = Command::cargo_bin("gitter")
+        .unwrap()
+        .current_dir(&root)
+        .args(["--json", "--timeout=1s", "-f", "name:web", "bash", code])
+        .output()
+        .unwrap();
+    let list: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(list[0]["error"], "stopped after 1s");
+    assert_eq!(
+        (&list[0]["status"], &list[0]["stdout"]),
+        (&serde_json::json!(null), &"web\n".into())
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn timeout_stops_commands_that_resist() {
+    let root = workspace("timeout-resist");
+    let start = std::time::Instant::now();
+    let code = "case {_name_} in \
+        tool) trap '' TERM; echo $$ > pid; while :; do sleep 0.1; done;; \
+        web) yes;; \
+        api) trap 'echo cleaned up; exit 0' TERM; sleep 60 & wait;; esac";
+    let (status, out, err) =
+        run(&root, &["-j3", "--timeout", "1s", "-i", "never", "-c", "never", "bash", code]);
+    assert!(status == 1 && out.ends_with("cleaned up\n"), "{}", &out[out.len() - 30..]);
+    let rows =
+        ["./tool", "./apps/web", "./libs/api"].map(|p| format!("failed  {p}  stopped after 1s\n"));
+    assert_eq!(err, rows.concat() + "3 failed\n");
+    assert!(ends(&fs::read_to_string(root.join("tool/pid")).unwrap()));
+    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn interrupting_gitter_also_ends_commands_with_a_timeout() {
+    let root = workspace("timeout-interrupt");
+    let start = std::time::Instant::now();
+    let mut gitter = Command::cargo_bin("gitter")
+        .unwrap()
+        .current_dir(&root)
+        .args([
+            "--plain",
+            "--timeout",
+            "1mi",
+            "-f",
+            "name:tool",
+            "bash",
+            "echo $$ > pid; exec sleep 60",
+        ])
+        .spawn()
+        .unwrap();
+    let pid = (0..100).find_map(|_| {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        fs::read_to_string(root.join("tool/pid")).ok().filter(|pid| pid.ends_with('\n'))
+    });
+    // Not INT: it is ignored in jobs that a script runs in the background, and so in this test.
+    Command::new("kill").args(["-TERM", &gitter.id().to_string()]).status().unwrap();
+    assert!(!gitter.wait().unwrap().success());
+    assert!(ends(&pid.unwrap()));
+    assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn timeout_needs_a_time() {
+    let root = workspace("timeout-value");
+    for wrong in ["30", "5m", "0s"] {
+        let (status, out, err) = run(&root, &["--timeout", wrong, "status"]);
+        assert_eq!((status, out.as_str()), (2, ""));
+        assert!(err.contains("use a time such as 30s, 5mi or 1h30mi"), "{err}");
+    }
+    let (status, _, err) = run(&root, &["--timeout", "5s", "list"]);
+    assert!(status == 2 && err.contains("`gitter list` does not use --timeout"), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}

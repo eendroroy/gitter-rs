@@ -5,6 +5,7 @@ mod command;
 mod completion_args;
 mod help_args;
 mod how_args;
+mod limit;
 mod list_args;
 mod meta_args;
 mod mistyped;
@@ -29,6 +30,7 @@ pub use command::command;
 pub use completion_args::CompletionArgs;
 pub use help_args::{HelpArgs, HelpTopic};
 pub use how_args::HowArgs;
+pub use limit::Limit;
 pub use list_args::ListArgs;
 pub use meta_args::{
     MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs, MetaRemoveArgs,

@@ -11,7 +11,8 @@ lazy_static! {
     static ref DURATION_REGEX: Regex = Regex::new(r"(\d+)(s|mi|h|d|mo|y)").unwrap();
 }
 
-fn parse_duration_string(s: &str) -> Option<Duration> {
+/// A duration such as `1y3mo` or `30s`.
+pub fn parse_duration_string(s: &str) -> Option<Duration> {
     let mut total_duration = Duration::zero();
     let mut matched_any = false;
     let mut matched_len = 0usize;
@@ -23,12 +24,12 @@ fn parse_duration_string(s: &str) -> Option<Duration> {
         let unit = &cap[2];
 
         match unit {
-            v if v == YEARS => total_duration += Duration::days(value * 365),
-            v if v == MONTHS => total_duration += Duration::days(value * 30),
-            v if v == DAYS => total_duration += Duration::days(value),
-            v if v == HOURS => total_duration += Duration::hours(value),
-            v if v == MINUTES => total_duration += Duration::minutes(value),
-            v if v == SECONDS => total_duration += Duration::seconds(value),
+            v if v == YEARS => total_duration += Duration::try_days(value.checked_mul(365)?)?,
+            v if v == MONTHS => total_duration += Duration::try_days(value.checked_mul(30)?)?,
+            v if v == DAYS => total_duration += Duration::try_days(value)?,
+            v if v == HOURS => total_duration += Duration::try_hours(value)?,
+            v if v == MINUTES => total_duration += Duration::try_minutes(value)?,
+            v if v == SECONDS => total_duration += Duration::try_seconds(value)?,
             _ => return None,
         }
     }

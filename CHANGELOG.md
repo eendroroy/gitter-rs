@@ -12,6 +12,7 @@ What changed in each version of `gitter`, newest first.
 - `upstream:` finds projects by the upstream of the current branch. `upstream:gone` means that it was deleted, often after a merge.
 - Tags group projects in the metafile: `gitter meta tag backend libs/api apps/server`, and then `gitter -f 'tag:backend' pull`. `gitter meta untag` takes them away, `gitter meta add --tag` sets them at once, and `{_tags_}` shows them. Older versions of `gitter` cannot read a metafile with tags; without tags, nothing changes.
 - `gitter --json` prints the results of a command for other programs, with the output and exit status for each project: `gitter --json rev-parse HEAD`. It also works before `list` and `meta`.
+- `--timeout` stops a command that takes too long, with the programs it started, and goes on with the other projects: `gitter --timeout 30s fetch`.
 
 ### Changed
 
