@@ -2,6 +2,7 @@ mod command;
 mod command_line;
 mod find_repos;
 mod render_args;
+mod run_json;
 mod run_parallel;
 mod run_per_repo;
 mod script_file;

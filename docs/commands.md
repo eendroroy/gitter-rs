@@ -132,6 +132,32 @@ Arguments for the script go after `--`, so that they are not mistaken for option
 
 Use `-P` or `--placeholder` to evaluate placeholders in the script contents before running the script. Without it, the script file is run as-is. The script runs in the directory of each repository.
 
+## Get the results as JSON
+
+With `--json`, `git`, `exec`, `bash` and `script` print one array instead of text, once all commands have ended:
+
+```sh
+gitter --json rev-parse HEAD
+gitter exec --json cargo test
+```
+
+```json
+[
+  {
+    "command": "git rev-parse HEAD",
+    "error": null,
+    "path": "libs/api",
+    "status": 0,
+    "stderr": "",
+    "stdout": "f2e91f8e0c5b7f3f0a9d1c1b2a3948576a6b7c8d\n"
+  }
+]
+```
+
+There is an entry for each repository, in the usual order. `path` is the one of `list --json`. `status` is the exit status. It is `null` if there is none, and `error` then says why: `not started: …`, `signal 9 (SIGKILL)`, or `skipped` after a failure with `--fail-fast`. With `--dry-run`, both are `null`. With `--quiet`, `stdout` is `null`. Bytes that are not UTF-8 are replaced by `\ufffd`.
+
+Nothing else is printed, but `gitter` still exits with status 1 if a command failed. As with `--jobs`, commands get no input. `--info-template`, `--align`, `--show-info` and `--show-command` cannot be used with it.
+
 ## Generate shell completions
 
 ```sh

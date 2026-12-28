@@ -55,6 +55,7 @@ async fn main() {
     output.jobs = cli.how.jobs.unwrap_or(1).into();
     output.fail_fast = cli.how.fail_fast;
     output.plain = cli.how.plain;
+    output.json = cli.how.json;
     let output = &output;
 
     match command {

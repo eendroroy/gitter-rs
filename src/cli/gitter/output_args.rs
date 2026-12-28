@@ -38,11 +38,15 @@ pub struct OutputArgs {
     /// Set from the `--plain` flag of the command being run
     #[arg(skip)]
     pub plain: bool,
+
+    /// Set from the `--json` flag of the command being run
+    #[arg(skip)]
+    pub json: bool,
 }
 
 impl OutputArgs {
     pub fn shows_info(&self) -> bool {
-        self.shows(&self.show_info)
+        !self.json && self.shows(&self.show_info)
     }
 
     pub fn shows_command(&self) -> bool {

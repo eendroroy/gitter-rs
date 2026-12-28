@@ -51,6 +51,7 @@ impl MetaArgs {
     /// Gives the options that come before the subcommand to it, and takes those from `how` that it
     /// has too. Returns whether it has `--json`, if that was given.
     pub fn merge(&mut self, how: &mut HowArgs) -> bool {
+        self.json |= std::mem::take(&mut how.json);
         how.dry_run |= self.dry_run;
         if let Some(dry_run) = self.dry_run_mut() {
             *dry_run |= std::mem::take(&mut how.dry_run);

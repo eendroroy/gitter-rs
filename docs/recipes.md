@@ -120,6 +120,12 @@ gitter ls --json | jq -r '.[] | select(.dirty) | .path'
 gitter ls --json | jq -r '.[] | [.path, .commit_count, .size_bytes] | @tsv'
 ```
 
+`--json` before any other command gives its results. This lists the repositories in which the tests fail:
+
+```sh
+gitter --json -j4 exec cargo test | jq -r '.[] | select(.status != 0) | .path'
+```
+
 For a plain list of directories, use a template:
 
 ```sh

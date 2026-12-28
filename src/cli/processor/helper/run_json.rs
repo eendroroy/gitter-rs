@@ -1,0 +1,60 @@
+use super::run_parallel::run_parallel;
+use super::run_per_repo::problem;
+use crate::cli::gitter::OutputArgs;
+use crate::repository::repositories::{Properties, Repositories};
+use anstream::adapter::strip_str;
+use anstream::println;
+use serde_json::{Value, json};
+use std::process::{Command, Stdio};
+
+/// `run_per_repo` with `--json`: the results are one array, and nothing else is printed. It has an
+/// entry for each repository, also for those that `--fail-fast` skipped.
+pub fn run_json(
+    output: &OutputArgs,
+    repos: &Repositories,
+    build: impl FnMut(&Properties) -> (String, Command),
+) {
+    let (shown, mut commands): (Vec<_>, Vec<_>) = repos.props.iter().map(build).unzip();
+    let mut results: Vec<Value> = repos
+        .props
+        .iter()
+        .zip(&shown)
+        .map(|(props, shown)| {
+            json!({
+                "path": props.json_path(),
+                "command": strip_str(shown).to_string(), // it is in color
+                "status": null,
+                "error": if output.dry_run { Value::Null } else { "skipped".into() },
+                "stdout": null,
+                "stderr": null,
+            })
+        })
+        .collect();
+
+    let mut failed = false;
+    if !output.dry_run {
+        commands.iter_mut().for_each(|command| {
+            command.stdout(if output.quiet { Stdio::null() } else { Stdio::piped() });
+        });
+        let jobs = output.jobs.min(commands.len());
+        run_parallel(commands, jobs, output.fail_fast, |index, finished| {
+            let problem = problem(&finished.status);
+            let code = finished.status.as_ref().ok().and_then(|status| status.code());
+            let (stdout, stderr) = finished.texts();
+            failed |= problem.is_some();
+            let result = &mut results[index];
+            result["status"] = code.into();
+            // An exit status says enough by itself.
+            result["error"] = problem.filter(|_| code.is_none()).into();
+            if !output.quiet {
+                result["stdout"] = stdout.into();
+            }
+            result["stderr"] = stderr.into();
+        });
+    }
+
+    println!("{:#}", Value::from(results));
+    if failed {
+        std::process::exit(1);
+    }
+}

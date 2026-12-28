@@ -23,6 +23,19 @@ impl Finished {
         !self.status.as_ref().is_ok_and(ExitStatus::success)
     }
 
+    /// Standard output and standard error on their own. Bytes that are not UTF-8 are replaced.
+    pub fn texts(&self) -> (String, String) {
+        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
+        for (stream, bytes) in &self.output {
+            match stream {
+                Stream::Stdout => stdout.extend(bytes),
+                Stream::Stderr => stderr.extend(bytes),
+            }
+        }
+        let text = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
+        (text(stdout), text(stderr))
+    }
+
     /// Passes the output on unchanged, each part to the stream it was written to.
     pub fn print(&self) -> io::Result<()> {
         for (stream, bytes) in &self.output {

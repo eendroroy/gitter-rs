@@ -91,6 +91,11 @@ impl Properties {
         format!("{}{}", self.relative_path, self.name)
     }
 
+    /// `repo` for programs: the working directory itself is `.`.
+    pub fn json_path(&self) -> String {
+        if self.is_workspace { ".".into() } else { self.repo() }
+    }
+
     /// `repo` as people read it. Only the working directory itself has no `./` in front.
     pub fn shown_repo(&self) -> String {
         if self.is_workspace {

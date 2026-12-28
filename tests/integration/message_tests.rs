@@ -244,9 +244,9 @@ fn mistyped_commands_do_not_run_in_every_repository() {
         ),
         (&["--jbos=3", "pull"], "unknown option --jbos", "a similar option exists: `--jobs`"),
         (
-            &["--json"],
-            "--json does not go before the command",
-            "write it after the command: `gitter list --json`",
+            &["--long"],
+            "--long does not go before the command",
+            "write it after the command: `gitter list --long`",
         ),
         (
             &["--shell", "bash", "script", "x"],
@@ -324,7 +324,7 @@ fn git_commands_are_not_taken_for_mistakes() {
     // On purpose.
     assert_eq!(shown(&["git", "lst"]), "$ git lst\n");
     assert_eq!(shown(&["--", "lst"]), "$ git lst\n");
-    assert_eq!(shown(&["git", "--json"]), "$ git --json\n");
+    assert_eq!(shown(&["git", "--jsn"]), "$ git --jsn\n");
     assert_eq!(shown(&["git", "--new", "log"]), "$ git --new log\n");
     assert_eq!(shown(&["--", "-x"]), "$ git -x\n");
 
@@ -460,7 +460,7 @@ fn list_without_info_lines_rejects_their_options() {
         for (option, name) in [(["-t", "{_name_}"], "info-template"), (["-a", "never"], "align")] {
             let expected = format!(
                 "error: `gitter list {format}` does not use --{name}\n  \
-                 tip: it is for the line about each repository, which is not shown\n"
+                 tip: it is for the lines about each repository, which are not shown\n"
             );
             for args in
                 [[&["ls", format][..], &option].concat(), [&option, &["ls", format][..]].concat()]

@@ -14,6 +14,7 @@ const HARMLESS: [&str; 2] = ["directory", "color"];
 /// Returns the names of the command.
 pub fn reject_unused(matches: &ArgMatches) -> String {
     let root = command();
+    let json_before = matches.get_flag("json");
     let (mut command, mut matches) = (&root, matches);
     let mut path = String::new();
     while let Some((name, below)) = matches.subcommand() {
@@ -31,14 +32,25 @@ pub fn reject_unused(matches: &ArgMatches) -> String {
     if let Some(option) = unused.and_then(|arg| arg.get_long()) {
         stop(&path, option, &format!("see `gitter help{path}`"));
     }
-    if path == " list"
-        && let Some(format) = ["json", "long"].into_iter().find(|id| matches.get_flag(id))
-    {
-        // Only `list` in its usual form and as a tree has info lines. Not done with
-        // `conflicts_with`, for which a default from a variable would count too.
-        for (id, option) in [("info_template", "info-template"), ("align", "align")] {
+    let given = |id: &str| matches!(matches.try_get_one::<bool>(id), Ok(Some(true)));
+    let format = match path.as_str() {
+        " list" if given("long") => Some("long"),
+        "" | " list" | " git" | " exec" | " bash" | " script" if json_before || given("json") => {
+            Some("json")
+        }
+        _ => None,
+    };
+    if let Some(format) = format {
+        // Other formats have no info lines. Not done with `conflicts_with`, for which a default
+        // from a variable would count too.
+        for (id, option) in [
+            ("info_template", "info-template"),
+            ("align", "align"),
+            ("show_info", "show-info"),
+            ("show_command", "show-command"),
+        ] {
             if matches.value_source(id) == Some(ValueSource::CommandLine) {
-                let advice = "it is for the line about each repository, which is not shown";
+                let advice = "it is for the lines about each repository, which are not shown";
                 stop(&format!("{path} --{format}"), option, advice);
             }
         }
@@ -57,6 +69,15 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
         Some(GitterCommand::Exec(args)) => args.how,
         Some(GitterCommand::Bash(args)) => args.how,
         Some(GitterCommand::Script(args)) => args.how,
+        Some(GitterCommand::List(args)) if how.json => {
+            let other = [(args.long, "long"), (args.tree, "tree")];
+            if let Some((_, other)) = other.into_iter().find(|(given, _)| *given) {
+                stop(&format!("{path} --{other}"), "json", "they are different formats");
+            }
+            args.json = true;
+            how.json = false;
+            return merge_how(cli, path);
+        }
         Some(command) => {
             if let GitterCommand::Meta(args) = command
                 && !args.merge(how)
@@ -68,6 +89,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
                 (how.jobs.is_some(), "jobs", "it is for git, exec, bash, script and meta sync"),
                 (how.fail_fast, "fail-fast", RUNS),
                 (how.plain, "plain", RUNS),
+                (how.json, "json", "it is for commands that list or run something"),
             ];
             if let Some((_, option, advice)) = unused.into_iter().find(|(given, ..)| *given) {
                 stop(path, option, advice);
@@ -79,6 +101,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
     how.jobs = own.jobs.or(how.jobs);
     how.fail_fast |= own.fail_fast;
     how.plain |= own.plain;
+    how.json |= own.json;
 }
 
 const RUNS: &str = "it is for git, exec, bash and script";

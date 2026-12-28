@@ -25,4 +25,10 @@ pub struct HowArgs {
     /// If --show-info or --show-command is also given, that one decides.
     #[arg(long)]
     pub plain: bool,
+
+    /// Print the results as JSON: the output and exit status for each repository
+    ///
+    /// Nothing else is printed. Commands get no input.
+    #[arg(long)]
+    pub json: bool,
 }

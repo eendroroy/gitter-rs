@@ -394,3 +394,114 @@ fn plain_prints_only_what_the_commands_print() {
     assert_eq!((status, err.as_str()), (2, expected));
     fs::remove_dir_all(root).unwrap();
 }
+
+/// The parsed standard output, and the exit code. Standard error must be empty.
+fn json(root: &Path, args: &[&str]) -> (serde_json::Value, i32) {
+    let mut command = Command::cargo_bin("gitter").unwrap();
+    let output = command.current_dir(root).args(args).output().unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stderr), "", "{args:?}");
+    (serde_json::from_slice(&output.stdout).unwrap(), output.status.code().unwrap())
+}
+
+#[test]
+fn json_has_the_result_of_each_repository() {
+    use serde_json::json as value;
+    let root = workspace("json");
+    let code = "echo out {_name_}; echo err >&2; test {_name_} != api || exit 3; printf '\\377'";
+    let result = |path: &str, status: i32, tail: &str| {
+        let name = path.rsplit('/').next().unwrap();
+        value!({
+            "path": path,
+            "command": format!("sh -c '{}'", code.replace("{_name_}", name).replace('\'', r"'\''")),
+            "status": status,
+            "error": null,
+            "stdout": format!("out {name}\n{tail}"),
+            "stderr": "err\n",
+        })
+    };
+    let expected = value!([
+        result("tool", 0, "\u{fffd}"),
+        result("apps/web", 0, "\u{fffd}"),
+        result("libs/api", 3, ""),
+    ]);
+    for args in [
+        &["--json", "exec", "sh", "-c", code][..],
+        &["exec", "--json", "sh", "-c", code],
+        &["--json", "-j3", "exec", "sh", "-c", code],
+        &["--json", "--plain", "exec", "sh", "-c", code],
+    ] {
+        assert_eq!(json(&root, args), (expected.clone(), 1), "{args:?}");
+    }
+
+    // Without a command, for git; and what is after the program belongs to it.
+    let (list, status) = json(&root, &["--json", "symbolic-ref", "HEAD"]);
+    assert_eq!((&list[2]["stdout"], status), (&"refs/heads/main\n".into(), 0));
+    assert_eq!(run(&root, &["--plain", "-f", "name:api", "exec", "echo", "--json"]).1, "--json\n");
+    let (list, _) = json(&root, &["-q", "--json", "bash", "echo out; echo err >&2"]);
+    assert_eq!((&list[0]["stdout"], &list[0]["stderr"]), (&value!(null), &"err\n".into()));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn json_tells_why_there_is_no_status() {
+    let root = workspace("json-errors");
+    let errors = |args: &[&str]| {
+        let (list, code) = json(&root, args);
+        let list = list.as_array().unwrap().iter();
+        assert!(list.clone().all(|entry| entry["status"].is_null() || entry["status"] == 1));
+        (list.map(|entry| entry["error"].to_string()).collect::<Vec<_>>().join(" "), code)
+    };
+    let (error, code) = errors(&["--json", "-f", "name:api", "exec", "no-such-program"]);
+    assert!(error.starts_with("\"not started: ") && code == 1, "{error}");
+    let killed = errors(&["--json", "-f", "name:api", "exec", "sh", "-c", "kill -9 $$"]);
+    assert_eq!(killed, ("\"signal 9 (SIGKILL)\"".into(), 1));
+    let skipped = errors(&["--json", "--fail-fast", "exec", "false"]);
+    assert_eq!(skipped, ("null \"skipped\" \"skipped\"".into(), 1));
+    let planned = errors(&["--json", "--dry-run", "exec", "false"]);
+    assert_eq!(planned, ("null null null".into(), 0));
+    assert_eq!(json(&root, &["--json", "-f", "name:none", "status"]), (serde_json::json!([]), 0));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn json_goes_before_any_command_that_has_it() {
+    let root = workspace("json-place");
+    let ls = json(&root, &["--json", "ls"]);
+    assert_eq!(ls.0.as_array().unwrap().len(), 3);
+    assert_eq!(ls, json(&root, &["ls", "--json"]));
+    fs::write(root.join(".gitter.meta.toml"), "version = 1\n").unwrap();
+    for command in [&["meta"][..], &["meta", "status"], &["meta", "list"]] {
+        let before = json(&root, &[&["--json"], command].concat());
+        assert_eq!(before, json(&root, &[command, &["--json"]].concat()), "{command:?}");
+    }
+
+    for (args, error) in [
+        (&["--json", "ls", "--tree"][..], "`gitter list --tree` does not use --json"),
+        (&["--json", "ls", "-t", "x"], "`gitter list --json` does not use --info-template"),
+        (&["--json", "-a", "never", "status"], "`gitter --json` does not use --align"),
+        (
+            &["exec", "--json", "-i", "always", "true"],
+            "`gitter exec --json` does not use --show-info",
+        ),
+        (&["--json", "meta", "init"], "`gitter meta init` does not use --json"),
+        (&["--json", "help"], "`gitter help` does not use --json"),
+    ] {
+        let output = Command::cargo_bin("gitter")
+            .unwrap()
+            .current_dir(&root)
+            .args(args)
+            .output()
+            .unwrap();
+        let shown = String::from_utf8_lossy(&output.stderr).into_owned();
+        assert!(shown.starts_with(&format!("error: {error}\n")), "{args:?} {shown}");
+        assert_eq!((output.status.code(), output.stdout.len()), (Some(2), 0), "{args:?}");
+    }
+    // Defaults from variables are for other commands.
+    let mut command = Command::cargo_bin("gitter").unwrap();
+    command
+        .current_dir(&root)
+        .env("GITTER_ALIGN", "never")
+        .args(["--json", "version"]);
+    assert!(command.output().unwrap().status.success());
+    fs::remove_dir_all(root).unwrap();
+}

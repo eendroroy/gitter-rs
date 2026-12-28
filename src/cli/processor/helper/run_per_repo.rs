@@ -1,4 +1,5 @@
 use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
+use crate::cli::processor::helper::run_json::run_json;
 use crate::cli::processor::helper::run_parallel::run_parallel;
 use crate::cli::processor::helper::{note_if_none, warn_unknown_placeholders};
 use crate::cli::processor::report::{Columns, Mark, Report};
@@ -10,6 +11,16 @@ use colored::Colorize;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
 
+/// Why a command counts as failed, or `None` if it does not.
+pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
+    match status {
+        Ok(status) if status.success() => None,
+        // `exit status: 1` or `signal: 9 (SIGKILL)`
+        Ok(status) => Some(status.to_string().replacen(": ", " ", 1)),
+        Err(e) => Some(format!("not started: {}", reason(e))),
+    }
+}
+
 /// Shared execution of commands that run once per discovered repository. `build` returns the
 /// command as it is shown, and the one to run.
 ///
@@ -19,6 +30,9 @@ pub fn run_per_repo<F>(repo: &RepoArgs, output: &OutputArgs, repos: &Repositorie
 where
     F: FnMut(&Properties) -> (String, Command),
 {
+    if output.json {
+        return run_json(output, repos, build);
+    }
     note_if_none(repo, repos);
     let show_info = output.shows_info();
     let show_command = output.shows_command();
@@ -51,11 +65,8 @@ where
     // Returns whether the command succeeded.
     let mut check = |index: usize, status: io::Result<ExitStatus>| {
         ended += 1;
-        let problem = match status {
-            Ok(status) if status.success() => return true,
-            // `exit status: 1` or `signal: 9 (SIGKILL)`
-            Ok(status) => status.to_string().replacen(": ", " ", 1),
-            Err(e) => format!("not started: {}", reason(&e)),
+        let Some(problem) = problem(&status) else {
+            return true;
         };
         failures.push((repos.props[index].shown_repo(), problem));
         false
