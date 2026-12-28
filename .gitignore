@@ -8,3 +8,4 @@ Cargo.lock
 .local
 artifacts
 .gitter.meta.toml
+/plan/
