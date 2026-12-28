@@ -1,7 +1,9 @@
 use super::{load_or_fail, matching, no_rows};
 use crate::STYLE;
-use crate::cli::gitter::{MetaListArgs, RepoArgs};
+use crate::cli::gitter::{BoolChoice, MetaListArgs, RepoArgs};
 use crate::cli::processor::report::Columns;
+use crate::repository::repositories::or_missing;
+use crate::style::{display_width, padding};
 use anstream::{eprintln, println};
 use serde_json::json;
 use std::path::Path;
@@ -26,10 +28,19 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
         return;
     }
     let columns = Columns::of(repo, &repos);
+    // As in info lines, a column that is empty in every row is left out.
+    let has_labels = repos.iter().any(|meta| !meta.labels.is_empty());
+    let urls = repos.iter().map(|meta| display_width(&meta.url));
+    let width = if repo.align == BoolChoice::Always { urls.max().unwrap_or(0) } else { 0 };
     for meta in &repos {
         let mut note = STYLE.remote_fetch.apply(&meta.url);
-        if !meta.labels.is_empty() {
-            note += &format!("  {}", STYLE.labels.apply(&meta.labels_text()));
+        if has_labels {
+            let labels = if meta.labels.is_empty() {
+                STYLE.missing.apply(or_missing(""))
+            } else {
+                STYLE.labels.apply(&meta.labels_text())
+            };
+            note += &format!("{}  {labels}", padding(&meta.url, width));
         }
         println!("{}", columns.line(meta, &note));
     }

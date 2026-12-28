@@ -946,3 +946,30 @@ fn several_labels_are_separated_by_commas() {
     assert_eq!(sb.gitter(&["label", "ok,not ok", "web"]).status.code(), Some(1));
     assert_eq!(sb.metafile(), before);
 }
+
+#[test]
+fn labels_line_up_in_the_list() {
+    let sb = Sandbox::new("list-labels");
+    let entry = |path: &str, url: &str, labels: &str| {
+        format!("[[repos]]\npath = \"{path}\"\nurl = \"{url}\"\nlabels = [{labels}]\n")
+    };
+    let write = |labels: &str| {
+        let repos = entry("a", "https://x.y/a", labels) + &entry("long", "https://x.y/long", "");
+        fs::write(sb.ws.join(".gitter.meta.toml"), format!("version = 2\n{repos}")).unwrap();
+    };
+    write("\"one\", \"two\"");
+    assert_eq!(
+        out(&sb.gitter(&["list"])),
+        "./a     -  https://x.y/a     one,two\n./long  -  https://x.y/long  -\n"
+    );
+    assert_eq!(
+        out(&sb.gitter(&["list", "--align", "never"])),
+        "./a  -  https://x.y/a  one,two\n./long  -  https://x.y/long  -\n"
+    );
+    // Without labels, there is no column for them.
+    write("");
+    assert_eq!(
+        out(&sb.gitter(&["list"])),
+        "./a     -  https://x.y/a\n./long  -  https://x.y/long\n"
+    );
+}
