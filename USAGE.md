@@ -46,7 +46,7 @@ Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the 
 
 ## Configuration file
 
-The [configuration file](docs/configuration.md) sets defaults for options, and saves commands that you use often, for you or for one workspace.
+The [configuration file](docs/configuration.md) sets defaults for options, and saves commands that you use often, for you or for one workspace. `gitter run --init` creates it.
 
 ## More
 

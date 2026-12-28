@@ -16,7 +16,7 @@ Run a command in all your Git repositories, and see which ones have uncommitted 
 - Fills in details of the repository, such as its name or branch, in commands and scripts
 - Shows what would run with `--dry-run`
 - Records your repositories in a file, to check them, clone them again later, or group them with labels
-- Saves commands that you use often under a name
+- Saves commands that you use often under a name, for you or for one workspace
 - Runs a command again only where it failed, and deletes branches that are merged
 - Prints aligned, colored lines that you can change, or JSON for scripts
 
@@ -83,6 +83,14 @@ gitter meta label backend api web    # group some of them
 gitter -f 'label:backend' pull       # and use the group
 ```
 
+Save your own defaults and commands in a [configuration file](docs/configuration.md):
+
+```bash
+gitter run --init                    # create it, with all defaults
+gitter run                           # list the commands that you saved in it
+gitter run update                    # run one of them, here `update`
+```
+
 Clean up and try again:
 
 ```bash
@@ -95,7 +103,7 @@ gitter tidy --delete                 # delete them
 
 - [Getting started](docs/getting-started.md) shows the first commands and what they print.
 - The [usage guide](USAGE.md) explains every command, option, filter and placeholder.
-- The [configuration file](docs/configuration.md) sets your own defaults and saves commands.
+- The [configuration file](docs/configuration.md) sets your own defaults and saves commands, for you or for one workspace.
 - The [recipes](docs/recipes.md) have commands for common tasks, and [troubleshooting](docs/troubleshooting.md) helps if something does not work.
 - `gitter help` shows the commands, `gitter help list` explains one of them, and `gitter help filters` explains a topic.
 - The [changelog](CHANGELOG.md) lists what changed in each release.

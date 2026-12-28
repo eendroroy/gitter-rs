@@ -161,10 +161,12 @@ gitter run update
 gitter run update --dry-run
 gitter -f 'name:api' run update
 gitter run update -- --rebase
-gitter run
+gitter run                  # list them
+gitter run --init           # create the global file
+gitter run --init --local   # create one for this directory
 ```
 
-`gitter run` without a name lists them, with the text of `about`.
+`gitter run` without a name lists them, with the text of `about`, and marks those from the local file. `--init` [creates a file](configuration.md#create-them) to start with, and never overwrites one.
 
 `run` is what you would write after `gitter`, with each argument on its own: `["exec", "cargo", "test"]` for a program, `["bash", "..."]` for shell code, or `["list", "--tree"]`. It must start with a command of `gitter`, such as `git`. No shell takes the list apart, and placeholders work as usual.
 

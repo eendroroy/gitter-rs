@@ -387,3 +387,86 @@ fn the_local_file_can_ignore_the_global_one() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn init_creates_the_configuration_files() {
+    let root = workspace("init", "");
+    let global = root.join("config/gitter/config.toml");
+    let local = root.join("ws/.gitter/config.toml");
+    fs::remove_dir_all(root.join("config")).unwrap();
+    let before = gitter(&root, &["ls"]);
+
+    let advice = "\n  tip: `gitter run --init` creates a configuration file\n";
+    assert!(gitter(&root, &["run"]).2.ends_with(advice));
+    let (status, preview, err) = gitter(&root, &["run", "--init", "--dry-run"]);
+    assert_eq!(status, 0);
+    assert_eq!(err, format!("Would create {} (dry run, nothing changed)\n", global.display()));
+    assert!(!global.exists());
+    assert_eq!(gitter(&root, &["-n", "run", "--init", "--local"]).0, 0);
+    assert!(!local.exists());
+
+    // All defaults are in it, with the values that count without a file.
+    let created = format!("Created {}\n", global.display());
+    assert_eq!(gitter(&root, &["run", "--init"]), (0, created, String::new()));
+    let text = fs::read_to_string(&global).unwrap();
+    assert_eq!(text, preview);
+    for line in [
+        "max-depth = 2",
+        "sort = \"path\"",
+        "align = \"always\"",
+        "info-template = \"{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}\"",
+    ] {
+        assert!(text.lines().any(|other| other == line), "{line}: {text}");
+    }
+    assert_eq!(gitter(&root, &["ls"]), before);
+    let err = gitter(&root, &["run"]).2;
+    assert!(err.starts_with("No saved commands") && !err.contains("tip"), "{err}");
+
+    let created = "Created .gitter/config.toml\n".to_string();
+    assert_eq!(gitter(&root, &["run", "--init", "--local"]), (0, created, String::new()));
+    assert_eq!(gitter(&root, &["ls"]), before);
+
+    // The examples work once the `# ` is gone.
+    let examples = |text: &str| {
+        let is_example = |line: &&str| line.starts_with('[') || line.contains(" = ");
+        let lines = text.lines().map(|line| line.strip_prefix("# ").unwrap_or(line));
+        lines.filter(is_example).collect::<Vec<_>>().join("\n")
+    };
+    let text = fs::read_to_string(&local).unwrap();
+    // Only one of the two lines with `ignore-global` can be used.
+    fs::write(&local, examples(&text).replacen("ignore-global = true\n", "", 1)).unwrap();
+    let (status, list, err) = gitter(&root, &["run"]);
+    assert_eq!((status, err.as_str(), list.lines().count()), (0, "", 3), "{list}");
+    for name in ["update", "todo"] {
+        let (status, _, err) = gitter(&root, &["run", name, "-n"]);
+        assert_eq!(status, 0, "{name}: {err}");
+    }
+    // It needs a metafile for the label.
+    fs::write(root.join("ws/.gitter.meta.toml"), "version = 1\n").unwrap();
+    assert_eq!(gitter(&root, &["run", "test", "-n"]).0, 0);
+    fs::remove_file(&local).unwrap();
+    fs::write(&global, examples(&fs::read_to_string(&global).unwrap())).unwrap();
+    assert_eq!(gitter(&root, &["run", "update", "-n"]).0, 0);
+
+    // Nothing is overwritten.
+    let text = fs::read_to_string(&global).unwrap();
+    for args in [&["run", "--init"][..], &["run", "--init", "-n"]] {
+        let (status, out, err) = gitter(&root, args);
+        assert_eq!((status, out.as_str()), (1, ""));
+        assert!(err.contains("config.toml already exists\n  tip: "), "{err}");
+    }
+    assert_eq!(fs::read_to_string(&global).unwrap(), text);
+
+    for (args, expected) in [
+        (&["run", "--local"][..], "--init"),
+        (&["run", "--init", "update"], "cannot be used with"),
+        (&["run", "--init", "-j2"], "`gitter run --init` does not use --jobs"),
+        (&["-C", "api", "run", "--init", "--local"], "does not use --pwd"),
+    ] {
+        let (status, _, err) = gitter(&root, args);
+        assert_eq!(status, 2, "{args:?}");
+        assert!(err.contains(expected), "{args:?}: {err}");
+    }
+    assert!(!local.exists());
+    fs::remove_dir_all(root).unwrap();
+}

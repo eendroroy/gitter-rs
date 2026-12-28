@@ -23,8 +23,16 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
         .filter_map(|arg| Some((arg.get_long()?, given(arg, [run, matches])?)))
         .collect();
     let Some(name) = run.get_one::<String>("name") else {
-        let unused = given.iter().find(|(long, _)| !["color", "pwd"].contains(long));
+        let is_init = run.get_flag("init");
+        let used = if is_init { ["color", "dry-run"] } else { ["color", "pwd"] };
+        let unused = given.iter().find(|(long, _)| !used.contains(long));
         if let Some((option, _)) = unused {
+            if is_init {
+                fail(
+                    &format!("`gitter run --init` does not use --{option}"),
+                    "see `gitter help run`",
+                );
+            }
             fail(
                 &format!("`gitter run` needs a name with --{option}"),
                 "it lists them without one",

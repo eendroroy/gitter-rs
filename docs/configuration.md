@@ -9,7 +9,13 @@ You do not need a configuration file. It helps if you type the same options or c
 
 ## Start with an example
 
-Create the file `~/.config/gitter/config.toml` with this text. On Windows, it is `%APPDATA%\gitter\config.toml`.
+Create the file, and open it in an editor. The first command shows where it is, usually `~/.config/gitter/config.toml`, or `%APPDATA%\gitter\config.toml` on Windows:
+
+```sh
+gitter run --init
+```
+
+It has all [defaults](#defaults) with their usual values, so nothing changes yet. Change it to this:
 
 ```toml
 [defaults]
@@ -44,11 +50,22 @@ The format of the file is [TOML](https://toml.io): text needs quotes, numbers an
 | Global | everything you do | `~/.config/gitter/config.toml` |
 | Local | one workspace | `.gitter/config.toml` in the directory in which you run `gitter` |
 
-Both have the same format, and both are optional. `gitter` never creates or changes them. To see where they are on your computer, and whether they are there:
+Both have the same format, and both are optional.
+
+### Create them
 
 ```sh
-gitter help config
+gitter run --init           # create the global file, with all defaults
+gitter run --init --local   # create the local file, with examples
+gitter help config          # show where they are, and what they can have
 ```
+
+- **The global file** has all defaults with their usual values. They stay as they are, also if a later version of `gitter` has others, so delete the lines that you do not want to decide yourself.
+- **The local file** has only comments at first. Remove the `# ` in front of the lines that you want.
+
+`--init` never overwrites a file. With `--dry-run`, it only shows what it would write.
+
+### How they work together
 
 **The local file wins. What it does not set comes from the global file.** That is true for each setting on its own, in `[defaults]` and inside a saved command. With the global file from above, this local file looks less deep, and lets `update` pull only repositories with the [label](metafile.md#labels) `app`:
 

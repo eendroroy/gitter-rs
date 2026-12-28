@@ -69,7 +69,7 @@ async fn main() {
         GitterCommand::Script(args) => script(repo, output, &args).await,
         GitterCommand::Meta(args) => meta(repo, &args).await,
         GitterCommand::Tidy(args) => tidy(repo, &args).await,
-        GitterCommand::Run(_) => run(),
+        GitterCommand::Run(args) => run(&args, output.dry_run),
         GitterCommand::Completion(args) => completion(&args),
         GitterCommand::Help(args) => help(&args),
     }

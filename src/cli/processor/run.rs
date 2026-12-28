@@ -1,17 +1,32 @@
+use crate::cli::gitter::RunArgs;
 use crate::cli::processor::helper::command_line;
 use crate::config::{self, LOCAL_PATH};
-use crate::style::{display_width, padding};
+use crate::print_error;
+use crate::style::{display_width, padding, reason, tip};
 use anstream::{eprintln, println};
 use colored::Colorize;
+use std::fs::{self, OpenOptions};
+use std::io::{ErrorKind, Write};
+use std::path::{Path, PathBuf};
 
-/// Lists the saved commands. With a name, `parse_args` has already put in what it stands for.
-pub fn run() {
+/// Lists the saved commands, or creates a configuration file. With a name, `parse_args` has already
+/// put in what it stands for.
+pub fn run(args: &RunArgs, dry_run: bool) {
+    if args.init {
+        return create(args.local, dry_run);
+    }
     // A mistake in a file was reported before.
     let Ok(config) = config::config() else { return };
     let commands = &config.commands;
     if commands.is_empty() {
         let user = config.global_commands_file().map(|path| format!(" or {}", path.display()));
-        eprintln!("No saved commands in {LOCAL_PATH}{}.", user.unwrap_or_default());
+        let has_file = Path::new(LOCAL_PATH).exists() || config::path().is_some_and(|p| p.exists());
+        let advice = if has_file {
+            String::new()
+        } else {
+            tip("`gitter run --init` creates a configuration file").to_string()
+        };
+        eprintln!("No saved commands in {LOCAL_PATH}{}.{advice}", user.unwrap_or_default());
         return;
     }
     let width = commands.keys().map(|name| display_width(name)).max().unwrap_or(0);
@@ -28,4 +43,47 @@ pub fn run() {
         };
         println!("{}{}  {text}{place}", name.blue().bold(), padding(name, width));
     }
+}
+
+fn create(local: bool, dry_run: bool) {
+    let (path, content) = if local {
+        (PathBuf::from(LOCAL_PATH), config::local_example())
+    } else {
+        let path = config::path().unwrap_or_else(|| fail("there is no home directory to use"));
+        (path, config::global_example())
+    };
+    let shown = path.display();
+    // Also a link that leads nowhere.
+    if fs::symlink_metadata(&path).is_ok() {
+        fail(&format!("{shown} already exists{}", tip("open it in an editor to change it")));
+    }
+    if dry_run {
+        println!("{}", content.trim_end());
+        eprintln!("Would create {shown} (dry run, nothing changed)");
+        return;
+    }
+    if let Err(e) = write_new(&path, &content) {
+        fail(&format!("cannot create {shown}: {}", reason(&e)));
+    }
+    println!("Created {shown}");
+}
+
+/// Fails if the file is there, even if it was created in the meantime.
+fn write_new(path: &Path, content: &str) -> std::io::Result<()> {
+    if let Some(directory) = path.parent() {
+        fs::create_dir_all(directory).map_err(|e| match e.kind() {
+            ErrorKind::AlreadyExists => ErrorKind::NotADirectory.into(),
+            _ => e,
+        })?;
+    }
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)?
+        .write_all(content.as_bytes())
+}
+
+fn fail(problem: &str) -> ! {
+    print_error!("{problem}");
+    std::process::exit(1);
 }

@@ -11,8 +11,9 @@ macro_rules! config_template {
 {usage}Location:{usage:#}
   {literal}{LOCAL_PATH}{literal:#} in the current directory{local_state}
   {literal}{path}{literal:#}{state}
-  The first one wins, and what it does not set comes from the second. You create them
-  yourself; gitter never writes to them. The format is TOML.
+  The first one wins, and what it does not set comes from the second. The format is TOML.
+  {literal}gitter run --init{literal:#} creates the second one with all defaults, and
+  {literal}gitter run --init --local{literal:#} the first one with examples.
 
 {header}Without the second file:{header:#}
   {literal}ignore-global = true{literal:#}           at the top of the first file: ignore all of it

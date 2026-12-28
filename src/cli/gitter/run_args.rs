@@ -60,6 +60,16 @@ pub struct RunArgs {
     #[command(flatten)]
     pub how: HowArgs,
 
+    /// Create your configuration file, with all defaults in it
+    ///
+    /// It never overwrites a file. --dry-run shows what it would write.
+    #[arg(long, conflicts_with_all = ["name", "args"])]
+    pub init: bool,
+
+    /// With --init: create `.gitter/config.toml` in the current directory, with examples
+    #[arg(long, requires = "init")]
+    pub local: bool,
+
     /// Name of the saved command (omit to list them)
     #[arg(value_hint = ValueHint::Other)]
     pub name: Option<String>,

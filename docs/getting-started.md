@@ -32,10 +32,19 @@ $ git status -s
 
 Try a command that changes something with `--dry-run` first, as above.
 
+## Your own defaults
+
+If you always want another order, depth or line, you do not have to type the options each time:
+
+```sh
+gitter run --init   # create a configuration file, with all defaults
+```
+
+Change the values in it, or save commands there. See [configuration file](configuration.md).
+
 ## Next steps
 
 - [Common options](options.md): choose the directory, the order, and how many repositories to run in at once.
 - [Commands](commands.md): run other programs and scripts, not only Git.
 - [Filter expressions](filters.md): choose the repositories.
-- [Configuration file](configuration.md): set your own defaults, and save commands that you use often.
 - [Recipes](recipes.md): commands for common tasks.

@@ -222,3 +222,26 @@ pub fn as_argument(name: &str, value: &Value, is_flag: bool) -> Result<Option<Os
         },
     }
 }
+
+/// What `gitter run --init` writes. The defaults are the ones of the command line.
+pub fn global_example() -> String {
+    let root = command_without_config();
+    let mut defaults = String::new();
+    for name in DEFAULTS {
+        let option = root.get_arguments().find(|arg| arg.get_long() == Some(name));
+        let value = option.and_then(|arg| arg.get_default_values().first());
+        let value = value.expect("these options have a default").to_string_lossy();
+        // A number needs no quotes.
+        let value = match value.parse::<i64>() {
+            Ok(number) => Value::Integer(number),
+            Err(_) => Value::String(value.into_owned()),
+        };
+        defaults += &format!("{name} = {value}\n");
+    }
+    include_str!("config/global.toml").replace("{defaults}\n", &defaults)
+}
+
+/// What `gitter run --init --local` writes. Everything in it is a comment, so nothing changes yet.
+pub fn local_example() -> String {
+    include_str!("config/local.toml").to_string()
+}

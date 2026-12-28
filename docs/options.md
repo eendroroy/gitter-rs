@@ -34,7 +34,7 @@ Before the command, write a value that is also the name of a command with `=`: `
 
 ## Defaults
 
-To use other defaults for `max-depth`, `sort`, `info-template` or `align`, put them in the [configuration file](configuration.md#defaults), for example `~/.config/gitter/config.toml`:
+To use other defaults for `max-depth`, `sort`, `info-template` or `align`, change them in the [configuration file](configuration.md#defaults). `gitter run --init` creates it, with the usual values:
 
 ```toml
 [defaults]

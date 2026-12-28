@@ -67,9 +67,16 @@ The program does not exist, or is not in your `PATH`. Aliases and functions of y
 
 `gitter` does not know it. Look for the right spelling in `gitter help placeholders`. In a script file, placeholders are only filled in with `--placeholder`.
 
+## A setting in the configuration file does nothing
+
+- `gitter help config` shows which files `gitter` looks for, and whether they are there.
+- The local file only counts in its own directory, not in those below it, and not with `--pwd`.
+- In a new local file, everything is a comment. Remove the `# ` in front of the line, and of the `[...]` above it.
+- Something else comes first: an option, a saved command, or the local file. See [which value counts](configuration.md#which-value-counts).
+
 ## Every command says `invalid configuration`
 
-There is a mistake in a configuration file: your own, or `.gitter/config.toml` in the current directory. The message names the file and the problem. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
+There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the problem. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
 
 ## `gitter meta` finds no metafile
 
