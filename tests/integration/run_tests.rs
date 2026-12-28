@@ -277,8 +277,8 @@ fn jobs_go_before_the_command_or_right_after_it() {
     }
 
     let (status, _, err) = run(&root, &["-j2", "list"]);
-    let expected = "error: --jobs before the command applies to git, exec, bash and script only\n";
-    assert!(status == 2 && err.starts_with(expected), "{err}");
+    let expected = "error: `gitter list` does not use --jobs\n  tip: it is for git, exec, bash, script and meta sync\n";
+    assert_eq!((status, err.as_str()), (2, expected));
     let (status, _, err) = run(&root, &["-j0", "pull"]);
     assert!(status == 2 && err.starts_with("error: invalid value '0' for '--jobs"), "{err}");
     fs::remove_dir_all(root).unwrap();
@@ -320,8 +320,8 @@ fn fail_fast_skips_the_repositories_after_a_failure() {
     let (_, out, _) = run(&root, &[&quiet[..], &["exec", "echo", "--fail-fast"]].concat());
     assert_eq!(out, "--fail-fast\n".repeat(3));
     let (status, _, err) = run(&root, &["--fail-fast", "list"]);
-    let expected = "error: --fail-fast before the command applies to git, exec, bash and script";
-    assert!(status == 2 && err.starts_with(expected), "{err}");
+    let expected = "error: `gitter list` does not use --fail-fast\n  tip: it is for git, exec, bash and script\n";
+    assert_eq!((status, err.as_str()), (2, expected));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -389,7 +389,8 @@ fn plain_prints_only_what_the_commands_print() {
     let (_, out, _) = run(&root, &["--plain", "exec", "echo", "--plain"]);
     assert_eq!(out, "--plain\n".repeat(3));
     let (status, _, err) = run(&root, &["--plain", "list"]);
-    let expected = "error: --plain before the command applies to git, exec, bash and script only\n";
-    assert!(status == 2 && err.starts_with(expected), "{err}");
+    let expected =
+        "error: `gitter list` does not use --plain\n  tip: it is for git, exec, bash and script\n";
+    assert_eq!((status, err.as_str()), (2, expected));
     fs::remove_dir_all(root).unwrap();
 }

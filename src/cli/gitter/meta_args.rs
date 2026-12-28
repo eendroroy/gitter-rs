@@ -1,3 +1,4 @@
+use super::HowArgs;
 use clap::{Args, Subcommand, ValueHint};
 use std::path::PathBuf;
 
@@ -10,6 +11,10 @@ pub struct MetaArgs {
     /// Show what a command would change, without changing it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
+
+    /// Print the status as JSON
+    #[arg(long)]
+    pub json: bool,
 
     /// Without a subcommand, shows the status
     #[command(subcommand)]
@@ -39,8 +44,27 @@ pub enum MetaCommand {
 }
 
 impl MetaArgs {
+    /// Gives the options that come before the subcommand to it, and takes those from `how` that it
+    /// has too. Returns whether it has `--json`, if that was given.
+    pub fn merge(&mut self, how: &mut HowArgs) -> bool {
+        how.dry_run |= self.dry_run;
+        if let Some(dry_run) = self.dry_run_mut() {
+            *dry_run |= std::mem::take(&mut how.dry_run);
+        }
+        if let Some(MetaCommand::Sync(args)) = &mut self.command {
+            args.jobs = args.jobs.or(how.jobs.take());
+        }
+        match &mut self.command {
+            Some(MetaCommand::Status(args)) => args.json |= self.json,
+            Some(MetaCommand::List(args)) => args.json |= self.json,
+            Some(_) => return !self.json,
+            None => {}
+        }
+        true
+    }
+
     /// The `--dry-run` flag of the subcommand, if that changes anything.
-    pub fn dry_run_mut(&mut self) -> Option<&mut bool> {
+    fn dry_run_mut(&mut self) -> Option<&mut bool> {
         match self.command.as_mut()? {
             MetaCommand::Init(args) => Some(&mut args.dry_run),
             MetaCommand::Add(args) => Some(&mut args.dry_run),
@@ -126,9 +150,9 @@ pub struct MetaSyncArgs {
     #[arg(long)]
     pub no_checkout: bool,
 
-    /// Number of repositories to clone at once
-    #[arg(short, long, value_name = "N", value_hint = ValueHint::Other, default_value = "4", value_parser = clap::value_parser!(u16).range(1..))]
-    pub jobs: u16,
+    /// Number of repositories to clone at once [default: 4]
+    #[arg(short, long, value_name = "N", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u16).range(1..))]
+    pub jobs: Option<u16>,
 
     /// Show what would change, without changing it
     #[arg(short = 'n', long)]

@@ -18,7 +18,7 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
     let mut report = Report::new(repo, Columns::of(repo, &repos), &marks, dry_run);
 
     // Rows appear as clones finish. A dry run has nothing to wait for, so it keeps them in order.
-    let jobs = if dry_run { 1 } else { args.jobs as usize };
+    let jobs = if dry_run { 1 } else { args.jobs.unwrap_or(4).into() };
     let semaphore = Arc::new(Semaphore::new(jobs));
 
     // One level of directories at a time. A repository inside another one must wait for it: only

@@ -1,4 +1,4 @@
-use super::unused::reject_unused;
+use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
 use clap::{Arg, Command, FromArgMatches, ValueEnum};
@@ -31,8 +31,10 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
         }
         error.exit()
     });
-    reject_unused(&matches);
-    Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit())
+    let path = reject_unused(&matches);
+    let mut cli = Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit());
+    merge_how(&mut cli, &path);
+    cli
 }
 
 /// What can be read without clap, also if the arguments are not valid.

@@ -695,24 +695,59 @@ fn meta_takes_dry_run_before_or_after_the_command() {
     same(&["dump", "--replace"]);
 
     // Commands that change nothing have no dry run.
-    for command in [
-        &["-n", "meta"][..],
-        &["-n", "meta", "status"],
-        &["-n", "meta", "ls"],
-        &["-n", "ls"],
-        &["meta", "-n"],
-        &["meta", "-n", "status"],
-        &["meta", "-n", "ls"],
+    for (command, name) in [
+        (&["-n", "meta"][..], "meta"),
+        (&["-n", "meta", "status"], "meta status"),
+        (&["-n", "meta", "ls"], "meta list"),
+        (&["-n", "ls"], "list"),
+        (&["meta", "-n"], "meta"),
+        (&["meta", "-n", "status"], "meta status"),
+        (&["meta", "-n", "ls"], "meta list"),
     ] {
         let o = run(command);
         assert_eq!((o.status.code(), out(&o).as_str()), (Some(2), ""), "{command:?}");
-        let expected = "error: --dry-run before the command applies to git, exec, bash, script, \
-            and meta init, add, remove, dump and sync only\n";
-        assert!(err(&o).starts_with(expected), "{command:?}: {}", err(&o));
+        let expected = format!(
+            "error: `gitter {name}` does not use --dry-run\n  \
+             tip: it only shows something, and changes nothing\n"
+        );
+        assert_eq!(err(&o), expected, "{command:?}");
     }
-    // The other options are still not for `meta`.
-    let o = run(&["-n", "-j2", "meta", "sync"]);
-    let expected = "error: --jobs before the command applies to git, exec, bash and script only\n";
-    assert!(o.status.code() == Some(2) && err(&o).starts_with(expected), "{}", err(&o));
+    // Only `sync` has jobs too, before the command and after it.
+    for args in [&["-n", "-j2", "meta", "sync"][..], &["-j2", "meta", "sync", "-n", "-j3"]] {
+        assert!(run(args).status.success(), "{args:?}");
+    }
+    for (args, name, option, commands) in [
+        (&["-j2", "meta"][..], "meta", "jobs", "git, exec, bash, script and meta sync"),
+        (&["-j2", "meta", "dump"], "meta dump", "jobs", "git, exec, bash, script and meta sync"),
+        (&["--plain", "meta", "sync"], "meta sync", "plain", "git, exec, bash and script"),
+        (&["--fail-fast", "meta", "sync"], "meta sync", "fail-fast", "git, exec, bash and script"),
+    ] {
+        let o = run(args);
+        let expected = format!(
+            "error: `gitter {name}` does not use --{option}\n  tip: it is for {commands}\n"
+        );
+        assert_eq!((o.status.code(), err(&o)), (Some(2), expected), "{args:?}");
+    }
     assert!(!sb.ws.join("one").exists());
+}
+
+#[test]
+fn json_before_the_subcommand_is_for_the_subcommand() {
+    let sb = Sandbox::new("json-before");
+    assert!(sb.gitter(&["add", &sb.remote, "-N", "one"]).status.success());
+    for (args, same) in [
+        (&["--json"][..], &["status", "--json"][..]),
+        (&["--json", "status"], &["status", "--json"]),
+        (&["--json", "ls"], &["list", "--json"]),
+    ] {
+        let o = sb.gitter(args);
+        assert!(out(&o).starts_with("["), "{args:?}: {}", err(&o));
+        assert_eq!(o, sb.gitter(same), "{args:?}");
+    }
+    let before = sb.metafile();
+    let o = sb.gitter(&["--json", "rm", "one"]);
+    let expected = "error: `gitter meta remove` does not use --json\n  \
+                    tip: see `gitter help meta remove`\n";
+    assert_eq!((o.status.code(), err(&o).as_str()), (Some(2), expected));
+    assert_eq!(sb.metafile(), before);
 }

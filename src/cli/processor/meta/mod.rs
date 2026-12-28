@@ -20,7 +20,7 @@ use std::path::Path;
 pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
     let file = &store::resolve(&repo.directory, &args.file);
     match &args.command {
-        None => status::status(repo, file, &MetaStatusArgs::default()).await,
+        None => status::status(repo, file, &MetaStatusArgs { json: args.json }).await,
         Some(MetaCommand::Init(a)) => init::init(repo, file, a),
         Some(MetaCommand::Add(a)) => add::add(repo, file, a),
         Some(MetaCommand::Remove(a)) => remove::remove(repo, file, a),

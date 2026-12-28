@@ -38,10 +38,10 @@ async fn main() {
     // Text is always built with color. Printing it through `anstream` takes the color out again,
     // separately for stdout and stderr, where it is not wanted.
     colored::control::set_override(true);
-    let mut cli = parse_args(std::env::args_os());
+    let cli = parse_args(std::env::args_os());
 
     let (repo, mut output) = (&cli.repo, cli.output.clone());
-    let mut command = match (cli.command, cli.git_args) {
+    let command = match (cli.command, cli.git_args) {
         (Some(command), _) => command,
         (None, args) if !args.is_empty() => {
             reject_mistyped(&args);
@@ -51,43 +51,10 @@ async fn main() {
             .error(ErrorKind::MissingSubcommand, "a command or git arguments are required")
             .exit(),
     };
-
-    // Before or after `meta`, the flag means the same as after the subcommand.
-    if let GitterCommand::Meta(args) = &mut command {
-        cli.how.dry_run |= args.dry_run;
-        if let Some(dry_run) = args.dry_run_mut() {
-            *dry_run |= std::mem::take(&mut cli.how.dry_run);
-        }
-    }
-
-    let how = match &command {
-        GitterCommand::Git(args) => Some(args.how),
-        GitterCommand::Exec(args) => Some(args.how),
-        GitterCommand::Bash(args) => Some(args.how),
-        GitterCommand::Script(args) => Some(args.how),
-        _ => None,
-    };
-    // Never ignore an option silently: without `--dry-run`, the command would run for real.
-    let misplaced = match cli.how {
-        _ if how.is_some() => None,
-        HowArgs { dry_run: true, .. } => Some((
-            "--dry-run",
-            "git, exec, bash, script, and meta init, add, remove, dump and sync",
-        )),
-        HowArgs { jobs: Some(_), .. } => Some(("--jobs", "git, exec, bash and script")),
-        HowArgs { fail_fast: true, .. } => Some(("--fail-fast", "git, exec, bash and script")),
-        HowArgs { plain: true, .. } => Some(("--plain", "git, exec, bash and script")),
-        _ => None,
-    };
-    if let Some((option, commands)) = misplaced {
-        let message = format!("{option} before the command applies to {commands} only");
-        command_line().error(ErrorKind::ArgumentConflict, message).exit();
-    }
-    let how = how.unwrap_or_default();
-    output.dry_run = cli.how.dry_run || how.dry_run;
-    output.jobs = how.jobs.or(cli.how.jobs).unwrap_or(1).into();
-    output.fail_fast = cli.how.fail_fast || how.fail_fast;
-    output.plain = cli.how.plain || how.plain;
+    output.dry_run = cli.how.dry_run;
+    output.jobs = cli.how.jobs.unwrap_or(1).into();
+    output.fail_fast = cli.how.fail_fast;
+    output.plain = cli.how.plain;
     let output = &output;
 
     match command {
