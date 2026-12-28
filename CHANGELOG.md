@@ -34,6 +34,7 @@ You can now find work that you have not pushed, group your projects with labels,
 
 ### Fixed
 
+- In zsh, the Tab key also completes what comes after a command, such as `gitter meta la` or `gitter tidy --d`, and lists your saved commands after `gitter run`. Create the completion file again to get this: `gitter completion zsh > ~/.zfunc/_gitter`.
 - `--max-depth` also counts for bare repositories. They were found one level too deep: `gitter -d1 ls` listed `mirrors/api.git`.
 
 ## [0.5.0] - 2026-12-28

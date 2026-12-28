@@ -30,7 +30,7 @@ pub use attached_values::{argv, parse_args};
 pub use bool_choice::BoolChoice;
 pub use color_choice::ColorChoice;
 pub use command::{command, command_without_config};
-pub use completion_args::CompletionArgs;
+pub use completion_args::{Completion, CompletionArgs};
 pub use fetch_args::FetchArgs;
 pub use help_args::{HelpArgs, HelpTopic};
 pub use how_args::HowArgs;

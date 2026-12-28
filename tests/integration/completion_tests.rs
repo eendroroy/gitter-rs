@@ -132,3 +132,84 @@ fn completion_works_in_bash() {
             .ends_with("list git exec bash script run tidy meta completion help")
     );
 }
+
+/// Presses the Tab key in an interactive zsh, which needs a terminal.
+#[test]
+#[cfg(unix)]
+fn completion_works_in_zsh() {
+    use assert_cmd::prelude::*;
+    use std::fs;
+    if !crate::installed("zsh") {
+        return;
+    }
+    let cases = [
+        ("gitter ru", "gitter run"),
+        ("gitter run --v", "gitter run --verbose"),
+        ("gitter meta la", "gitter meta label"),
+        ("gitter meta sync --no", "gitter meta sync --no-checkout"),
+        ("gitter tidy --d", "gitter tidy --delete"),
+        // Names from the configuration file are plain text.
+        ("gitter run unp", "gitter run unpushed"),
+        ("gitter -q run -n a", "gitter -q run -n a:b"),
+        ("gitter run '$", "gitter run '$(touch bad)'"),
+        // By its path, also without a `gitter` in the PATH that knows them.
+        ("./gitter run unp", "./gitter run unpushed"),
+        ("~/gitter run unp", "~/gitter run unpushed"),
+        ("gitter -q ls --tr", "gitter -q ls --tree"),
+        ("gitter ls --sort au", "gitter ls --sort author"),
+        ("gitter help fil", "gitter help filters"),
+        ("gitter --work", "gitter --worktrees"),
+    ];
+    let root = std::env::temp_dir().join(format!("gitter-zsh-{}", std::process::id()));
+    fs::create_dir_all(root.join(".gitter")).unwrap();
+    let config = "[commands.unpushed]\nabout = \"$(touch bad) `touch bad`\"\nrun = [\"git\", \"log\"]\n\
+                  [commands.\"a:b\"]\nrun = [\"git\", \"log\"]\n\
+                  [commands.\"$(touch bad)\"]\nrun = [\"git\", \"log\"]\n";
+    fs::write(root.join(".gitter/config.toml"), config).unwrap();
+    let program = std::process::Command::cargo_bin("gitter").unwrap();
+    // The Tab key completes the line, notes the result, and clears the line for the next one. The
+    // shell ends by itself if nothing happens for a while.
+    let startup = r#"
+        TMOUT=20
+        path=("${GITTER:h}" $path)
+        ln -s "$GITTER" "$HOME/gitter"
+        autoload -Uz compinit && compinit -u -D
+        eval "$("$GITTER" completion zsh)"
+        note() {
+            local typed=$BUFFER
+            zle complete-word
+            # Where free text is possible too, zsh only lists the option at first.
+            [[ $BUFFER == $typed ]] && zle complete-word
+            print -r -- "$BUFFER" >> "$ZDOTDIR/results"
+            BUFFER=
+        }
+        zle -N note
+        bindkey '^I' note
+        : > "$ZDOTDIR/ready"
+    "#;
+    fs::write(root.join(".zshrc"), startup).unwrap();
+    let lines: String = cases.iter().map(|(typed, _)| format!("{typed}\t")).collect();
+    let code = r#"
+        zmodload zsh/zpty
+        zpty shell zsh -d -i
+        while [[ ! -e $ZDOTDIR/ready ]] && zpty -t shell; do sleep 0.05; done
+        zpty -w -n shell "$LINES_TO_TYPE"$'exit\n'
+        while zpty -r shell output; do :; done
+    "#;
+    let output = std::process::Command::new("zsh")
+        .args(["-f", "-c", code])
+        .current_dir(&root)
+        .env("XDG_CONFIG_HOME", root.join("config"))
+        .env("HOME", &root)
+        .env("ZDOTDIR", &root)
+        .env("GITTER", program.get_program())
+        .env("LINES_TO_TYPE", lines)
+        .env("TERM", "xterm")
+        .output()
+        .unwrap();
+    let results = fs::read_to_string(root.join("results")).unwrap_or_default();
+    let expected: Vec<_> = cases.iter().map(|(_, completed)| *completed).collect();
+    assert_eq!(results.lines().map(str::trim_end).collect::<Vec<_>>(), expected, "{output:?}");
+    assert!(!root.join("bad").exists());
+    fs::remove_dir_all(root).unwrap();
+}
