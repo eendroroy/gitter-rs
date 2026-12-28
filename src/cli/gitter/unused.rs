@@ -31,6 +31,18 @@ pub fn reject_unused(matches: &ArgMatches) -> String {
     if let Some(option) = unused.and_then(|arg| arg.get_long()) {
         stop(&path, option, &format!("see `gitter help{path}`"));
     }
+    if path == " list"
+        && let Some(format) = ["json", "long"].into_iter().find(|id| matches.get_flag(id))
+    {
+        // Only `list` in its usual form and as a tree has info lines. Not done with
+        // `conflicts_with`, for which a default from a variable would count too.
+        for (id, option) in [("info_template", "info-template"), ("align", "align")] {
+            if matches.value_source(id) == Some(ValueSource::CommandLine) {
+                let advice = "it is for the line about each repository, which is not shown";
+                stop(&format!("{path} --{format}"), option, advice);
+            }
+        }
+    }
     path
 }
 

@@ -309,7 +309,7 @@ mod long {
 ",
             api.display()
         );
-        for args in [&["ls", "--long"][..], &["list", "-l"], &["-r", "l", "-l", "-t", "{_name_}"]] {
+        for args in [&["ls", "--long"][..], &["list", "-l"], &["-r", "l", "-l"]] {
             let args = [args, &["-f", "name:api"]].concat();
             assert_eq!(long(&root, &args), expected, "{args:?}");
         }

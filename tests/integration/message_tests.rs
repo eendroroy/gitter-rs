@@ -115,8 +115,7 @@ fn unknown_placeholders_in_templates_are_warned_about() {
 
     // Not shown, or possibly meant as it is.
     for args in [
-        &["-t", "{_nme_}", "list", "--json"][..],
-        &["-t", "{_nme_}", "-i", "never", "exec", "true"],
+        &["-t", "{_nme_}", "-i", "never", "exec", "true"][..],
         &["exec", "echo", "{_nme_}"],
         &["list"],
     ] {
@@ -389,6 +388,22 @@ fn variables_set_defaults() {
     }
     let (_, _, err) = run(&[], &["-d", "deep", "ls"]);
     assert!(!err.contains("variable"), "{err}");
+
+    // A shell may load the completion when it starts, and help explains what is wrong.
+    let invalid = [("GITTER_MAX_DEPTH", "deep"), ("GITTER_ALIGN", "maybe"), ("GITTER_SORT", "no")];
+    for args in [
+        &["completion", "bash"][..],
+        &["--color", "never", "completion", "zsh"],
+        &["help"],
+        &["help", "list"],
+        &["help", "filters"],
+        &["ls", "--help"],
+        &["-h"],
+    ] {
+        let (status, out, err) = run(&invalid, args);
+        assert_eq!((status, err.as_str()), (0, ""), "{args:?}");
+        assert_eq!(out, run(&[], args).1, "{args:?}");
+    }
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -435,5 +450,31 @@ fn the_setting_option_of_git_gets_a_tip() {
     }
     let args = ["-n", "-i", "never", "--", "-c", "color.ui=never", "status"];
     assert_eq!(run(&root, &args).1, "$ git -c color.ui=never status\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn list_without_info_lines_rejects_their_options() {
+    let root = workspace("formats");
+    for format in ["--json", "--long"] {
+        for (option, name) in [(["-t", "{_name_}"], "info-template"), (["-a", "never"], "align")] {
+            let expected = format!(
+                "error: `gitter list {format}` does not use --{name}\n  \
+                 tip: it is for the line about each repository, which is not shown\n"
+            );
+            for args in
+                [[&["ls", format][..], &option].concat(), [&option, &["ls", format][..]].concat()]
+            {
+                assert_eq!(run(&root, &args), (2, String::new(), expected.clone()), "{args:?}");
+            }
+        }
+        // A default is for all commands, so it is not a mistake here.
+        let mut command = Command::cargo_bin("gitter").unwrap();
+        command.current_dir(&root).args(["ls", format]);
+        command.envs([("GITTER_INFO_TEMPLATE", "x"), ("GITTER_ALIGN", "never")]);
+        assert!(command.output().unwrap().status.success(), "{format}");
+    }
+    let tree = run(&root, &["ls", "--tree", "-t", "{_name_}", "-a", "never"]);
+    assert_eq!(tree, (0, ".\n└─ api  api\n".into(), String::new()));
     fs::remove_dir_all(root).unwrap();
 }

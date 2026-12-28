@@ -4,7 +4,7 @@
 
 These options can be used with repository commands and may appear before or after the command name. A value can follow its short option directly: `-d3` is the same as `-d 3`.
 
-A command stops with an error if you give it an option that it does not use, such as `--filter` for `meta remove`. The help of each command lists the options that it uses: `gitter help meta remove`. `--pwd` and `--color` are accepted everywhere.
+A command stops with an error if you give it an option that it does not use, such as `--filter` for `meta remove`. The help of each command lists the options that it uses: `gitter help meta remove`. `list --json` and `list --long` do not use `--info-template` and `--align`. `--pwd` and `--color` are accepted everywhere.
 
 | Option | Explanation |
 | --- | --- |
@@ -44,7 +44,7 @@ export GITTER_SORT=name
 | `GITTER_SORT` | `--sort` |
 | `GITTER_ALIGN` | `--align` |
 
-An option on the command line comes first. There is no variable for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
+An option on the command line comes first. An invalid value is an error, except for `help` and `completion`, which do not use the variables. There is no variable for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
 
 ## Sorting and templates
 

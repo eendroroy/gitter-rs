@@ -1,3 +1,4 @@
+use super::command::command_without_variables;
 use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
@@ -12,8 +13,10 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     // Not only once the arguments are parsed, as clap prints help and errors before that.
     let given = Given::read(&args);
     anstream::ColorChoice::from(given.color).write_global();
-    let parse =
-        |args: &[OsString]| command().try_get_matches_from(expand_attached_values(args.to_vec()));
+    let parse = |args: &[OsString]| {
+        let command = if given.no_repos { command_without_variables() } else { command() };
+        command.try_get_matches_from(expand_attached_values(args.to_vec()))
+    };
     let mut matches = parse(&args).unwrap_or_else(|mut error| {
         add_variable(&mut error);
         if given.for_git {
@@ -43,6 +46,8 @@ struct Given {
     color: ColorChoice,
     /// Everything before the first command goes to git too, if there is none.
     for_git: bool,
+    /// Whether the command does not look for repositories: `completion` or `help`.
+    no_repos: bool,
 }
 
 impl Given {
@@ -60,6 +65,7 @@ impl Given {
                 Next::Subcommand(subcommand) => {
                     command = *subcommand;
                     given.for_git = command.get_name() == "git";
+                    given.no_repos |= ["completion", "help"].contains(&command.get_name());
                     None
                 }
                 Next::OptionAndValue(option) => {

@@ -8,10 +8,20 @@ const OUTPUT: [&str; 4] = ["info_template", "show_command", "show_info", "quiet"
 /// The command line. Unlike `Gitter::command`, the help of a command leaves out the common options
 /// that it does not use, and `reject_unused` stops if one of them is given.
 pub fn command() -> Command {
+    build(true)
+}
+
+/// The command line without the defaults from environment variables. An invalid one must not stop
+/// a command that has no use for it, such as `completion` when a shell starts.
+pub fn command_without_variables() -> Command {
+    build(false)
+}
+
+fn build(variables: bool) -> Command {
     // As usual, a variable without a value is like one that is not set.
     let mut root = Gitter::command().mut_args(|arg| {
         let value = arg.get_env().and_then(std::env::var_os);
-        if value.is_some_and(|value| value.is_empty()) {
+        if !variables || value.is_some_and(|value| value.is_empty()) {
             arg.env(None)
         } else {
             arg

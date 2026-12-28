@@ -19,7 +19,7 @@ What changed in each version of `gitter`, newest first.
 - `gitter --plain`, `-i never` and `gitter meta` no longer collect details that they do not show.
 - If the current folder is a project itself, it comes first, and commands run in it first. With `--sort` or `--reverse`, it is sorted like the others.
 - **Breaking:** An empty filter or sort order is an error. `gitter -f "$FILTER" pull` ran in every project if `FILTER` had no value.
-- **Breaking:** Options that a command does not use are errors, instead of being ignored. For example, `gitter -f name:api meta remove web` removed `web` anyway. If an alias passes such options, use the new `GITTER_` variables instead.
+- **Breaking:** Options that a command does not use are errors, instead of being ignored. For example, `gitter -f name:api meta remove web` removed `web` anyway, and `gitter ls --json` ignored `--info-template` and `--align`. If an alias passes such options, use the new `GITTER_` variables instead.
 - **Breaking:** An option before the command that neither `gitter` nor Git knows is an error. Git printed its usage text for each project. `gitter git --new-option log` still passes everything to Git.
 - **Breaking:** An unknown option after `gitter bash` is an error, as after `gitter exec`. `gitter bash --dryrun 'rm x'` gave `--dryrun rm x` to Bash.
 - **Breaking:** A word after a help topic, as in `gitter help filters foo`, is an error.
