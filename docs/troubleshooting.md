@@ -13,7 +13,7 @@
 
 - `path:` compares the directory that contains the repository, not the whole path. For `services/api`, write `path:services/`, or `path:services/ && name:api`.
 - Text must match completely, unless it has a `+`: `name:api` does not match `api-client`, but `name:api+` does.
-- `ahead:` and `behind:` never match a branch without an upstream (`unpushed:` does), and `behind:` only knows what was fetched last. Run `gitter fetch` first.
+- `ahead:` and `behind:` never match a branch without an upstream (`unpushed:` does), and `behind:` only knows what was fetched last. Run `gitter fetch` first, or `gitter ls --fetch`.
 - `active:` never matches a repository without commits, and `gitter` warns about those.
 
 In a shell, put the filter in single quotes. Otherwise the shell takes `|`, `&`, `!`, `<` and `>` for itself. See [filter expressions](filters.md).

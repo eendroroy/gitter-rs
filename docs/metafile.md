@@ -14,6 +14,7 @@ gitter meta tag <TAG> [REPO...] [--dry-run]
 gitter meta untag <TAG> [REPO...] [--dry-run]
 gitter meta dump [--prune|--replace] [--dry-run]
 gitter meta sync [--no-checkout] [-j|--jobs N] [--dry-run]
+gitter meta status [--json] [--fetch]
 gitter meta list [--json]
 ```
 
@@ -48,7 +49,7 @@ url = "https://example.com/team/cli.git"
 - `tag` gives recorded repositories a [tag](#tags), and `untag` takes it away. Name the repositories as for `remove`, or select them with `--filter`.
 - `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read. Repositories without a remote are skipped, as there is nothing to clone them from.
 - `sync` clones the recorded repositories that are missing. It does not update the others; use `gitter pull` for that. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`), and can also go before `meta`: `gitter -j8 meta sync`; `--no-checkout` skips checking out recorded branches. It never clones through a symbolic link or into a git directory.
-- `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. A `wrong-branch` row says what is checked out instead: `on <branch>`, `HEAD is detached`, or `no commits yet`. `--json` prints the same results as an array, with the remote or branch it found in `actual` if that is a wrong one. If there is none, `actual` is `null` and `reason` says why: `no-remote`, `detached` or `no-commits`. Every entry has the keys `path`, `url`, `branch`, `status`, `actual` and `reason`; `url` and `branch` are `null` for an untracked repository. Totals always come in the same order.
+- `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. A `wrong-branch` row says what is checked out instead: `on <branch>`, `HEAD is detached`, or `no commits yet`. `--json` prints the same results as an array, with the remote or branch it found in `actual` if that is a wrong one. If there is none, `actual` is `null` and `reason` says why: `no-remote`, `detached` or `no-commits`. Every entry has the keys `path`, `url`, `branch`, `status`, `actual` and `reason`; `url` and `branch` are `null` for an untracked repository. Totals always come in the same order. `--fetch` runs `git fetch` in all repositories first, for filters such as `behind:`; see [`gitter list --fetch`](commands.md#list-repositories).
 - `list` prints recorded repositories, with their tags. `--json` prints them as an array. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
 
@@ -102,5 +103,6 @@ gitter meta remove apps/web
 gitter meta dump --prune
 gitter meta sync --jobs 8 --dry-run
 gitter meta status
+gitter meta --fetch -f 'behind:'
 gitter meta list --file workspace-repos.toml
 ```

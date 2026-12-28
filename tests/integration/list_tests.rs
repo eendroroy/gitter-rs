@@ -492,4 +492,80 @@ mod long {
         assert!(out.contains("\n  code      1 line  Rust 1\n"), "{out}");
         fs::remove_dir_all(root).unwrap();
     }
+
+    /// `work` and `other` are clones of `remote.git`, which has a commit more than `work` knows of.
+    fn behind(name: &str) -> PathBuf {
+        let root = workspace(name);
+        repository(&root, "first");
+        git(&root.join("first"), &["commit", "-q", "--allow-empty", "-m", "one"]);
+        git(&root, &["clone", "-q", "--bare", "first", "remote.git"]);
+        for clone in ["work", "other"] {
+            git(&root, &["clone", "-q", "remote.git", clone]);
+        }
+        git(&root.join("other"), &["commit", "-q", "--allow-empty", "-m", "two"]);
+        git(&root.join("other"), &["push", "-q", "origin", "HEAD"]);
+        root
+    }
+
+    #[test]
+    fn list_fetches_only_if_asked_to() {
+        let root = behind("fetch");
+        let list = ["ls", "-f", "behind:", "-t", "{_repo_} {_behind_}"];
+        let (_, out, _) = gitter(&root, &list);
+        assert_eq!(out, "");
+        // Fetched before the filter looks.
+        let (status, out, err) = gitter(&root, &[&list[..], &["--fetch"]].concat());
+        assert_eq!((status, out.trim(), err.as_str()), (Some(0), "./work 1", ""));
+
+        let (status, _, err) = gitter(&root, &["-j2", "--timeout", "1mi", "ls", "--fetch"]);
+        assert_eq!((status, err.as_str()), (Some(0), ""));
+        let (status, _, err) = gitter(&root, &["-j2", "ls"]);
+        assert!(status == Some(2) && err.contains("meta sync and --fetch"), "{err}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_failed_fetch_is_a_warning() {
+        let root = behind("fetch-fails");
+        git(&root.join("other"), &["remote", "set-url", "origin", "../gone.git"]);
+        let warning =
+            "warning: ./other not fetched: '../gone.git' does not appear to be a git repository\n";
+        let (status, out, err) = gitter(&root, &["ls", "--fetch", "--json"]);
+        let list: serde_json::Value = serde_json::from_str(&out).unwrap();
+        assert_eq!((status, list.as_array().unwrap().len(), err.as_str()), (Some(0), 4, warning));
+
+        // With a remote that does not answer, it takes no longer than the limit.
+        git(&root.join("other"), &["config", "remote.origin.uploadpack", "sleep 60;"]);
+        git(&root.join("other"), &["remote", "set-url", "origin", "../remote.git"]);
+        let (status, _, err) = gitter(&root, &["--timeout", "1s", "ls", "--fetch"]);
+        assert_eq!(
+            (status, err.as_str()),
+            (Some(0), "warning: ./other not fetched: stopped after 1s\n")
+        );
+
+        // An invalid filter stops before anything is fetched.
+        let (status, _, err) = gitter(&root, &["ls", "--fetch", "-f", "nothing:x"]);
+        assert!(status == Some(2) && !err.contains("fetched"), "{err}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn meta_status_can_fetch_first() {
+        for args in [
+            &["meta", "--fetch"][..],
+            &["meta", "status", "--fetch"],
+            &["meta", "--fetch", "status"],
+        ] {
+            let root = behind("fetch-meta");
+            assert_eq!(gitter(&root, &["meta", "dump"]).0, Some(0));
+            let filter = ["-f", "behind:"];
+            assert!(!gitter(&root, &[&filter[..], &["meta"]].concat()).1.contains("./work"));
+            let (_, out, err) = gitter(&root, &[&filter[..], args].concat());
+            assert!(out.contains("./work") && !err.contains("warning"), "{args:?} {out} {err}");
+            // It has nothing to compare with a remote.
+            let (status, _, err) = gitter(&root, &["meta", "--fetch", "list"]);
+            assert!(status == Some(2) && err.contains("does not use --fetch"), "{err}");
+            fs::remove_dir_all(root).unwrap();
+        }
+    }
 }

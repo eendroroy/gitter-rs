@@ -26,12 +26,11 @@ gitter ls -f 'upstream:gone'
 ## Update everything
 
 ```sh
-gitter -j8 fetch --prune
-gitter ls -f 'behind:' -t '{_repo_}  {_behind_}'
+gitter ls --fetch -f 'behind:' -t '{_repo_}  {_behind_}'
 gitter -f 'behind: && !dirty:' pull --ff-only
 ```
 
-`behind:` compares with what was fetched last, so fetch first. The filter also leaves out repositories without an upstream, in which `git pull` would fail.
+`behind:` compares with what was fetched last, and `--fetch` fetches first. The filter also leaves out repositories without an upstream, in which `git pull` would fail.
 
 ## Work with a group of repositories
 

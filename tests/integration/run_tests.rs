@@ -277,7 +277,7 @@ fn jobs_go_before_the_command_or_right_after_it() {
     }
 
     let (status, _, err) = run(&root, &["-j2", "list"]);
-    let expected = "error: `gitter list` does not use --jobs\n  tip: it is for git, exec, bash, script and meta sync\n";
+    let expected = "error: `gitter list` does not use --jobs\n  tip: it is for git, exec, bash, script, meta sync and --fetch\n";
     assert_eq!((status, err.as_str()), (2, expected));
     let (status, _, err) = run(&root, &["-j0", "pull"]);
     assert!(status == 2 && err.starts_with("error: invalid value '0' for '--jobs"), "{err}");

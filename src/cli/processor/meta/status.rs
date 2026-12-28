@@ -1,6 +1,6 @@
 use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
-use crate::cli::processor::helper::find_repos_with;
+use crate::cli::processor::helper::{fetch, find_repos_with};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{Metadata, same_url};
@@ -14,8 +14,10 @@ use std::path::Path;
 
 pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     let recorded = load_or_fail(file).repos;
-    let repos = matching(repo, &recorded);
     let base = open_directory(&repo.directory);
+    let recorded_dirs = recorded.iter().map(|meta| base.join(&meta.path));
+    fetch(repo, &args.fetch, recorded_dirs);
+    let repos = matching(repo, &recorded);
     let untracked = find_untracked(repo, file, &recorded, &base).await;
 
     if args.json {

@@ -62,6 +62,12 @@ gitter list --tree
 The first line is the workspace, with its details if it is a repository itself. Directories without a repository are left out. Each directory lists its repositories first and then its directories, both by name. With another `--sort`, they follow that order, and a directory comes where its first repository does. The tree takes the place of `{_repo_}` in `--info-template`, and is always the first column. `--tree` cannot be used with `--long` or `--json`.
 
 ```sh
+gitter list --fetch --filter 'behind:'
+```
+
+`--fetch` runs `git fetch` in all repositories that have a remote before it reads anything, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network. It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. `gitter meta status` has the same option.
+
+```sh
 gitter list --json
 ```
 

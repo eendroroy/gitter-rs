@@ -79,16 +79,24 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
             return merge_how(cli, path);
         }
         Some(command) => {
-            if let GitterCommand::Meta(args) = command
-                && !args.merge(how)
-            {
-                stop(path, "json", &format!("see `gitter help{path}`"));
+            match command {
+                GitterCommand::List(args) => args.fetch.merge(how),
+                GitterCommand::Meta(args) => {
+                    if let Err(option) = args.merge(how) {
+                        stop(path, option, &format!("see `gitter help{path}`"));
+                    }
+                }
+                _ => {}
             }
             let unused = [
                 (how.dry_run, "dry-run", "it only shows something, and changes nothing"),
-                (how.jobs.is_some(), "jobs", "it is for git, exec, bash, script and meta sync"),
+                (
+                    how.jobs.is_some(),
+                    "jobs",
+                    "it is for git, exec, bash, script, meta sync and --fetch",
+                ),
                 (how.fail_fast, "fail-fast", RUNS),
-                (how.timeout.is_some(), "timeout", RUNS),
+                (how.timeout.is_some(), "timeout", "it is for git, exec, bash, script and --fetch"),
                 (how.plain, "plain", RUNS),
                 (how.json, "json", "it is for commands that list or run something"),
             ];

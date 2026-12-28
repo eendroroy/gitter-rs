@@ -717,8 +717,13 @@ fn meta_takes_dry_run_before_or_after_the_command() {
         assert!(run(args).status.success(), "{args:?}");
     }
     for (args, name, option, commands) in [
-        (&["-j2", "meta"][..], "meta", "jobs", "git, exec, bash, script and meta sync"),
-        (&["-j2", "meta", "dump"], "meta dump", "jobs", "git, exec, bash, script and meta sync"),
+        (&["-j2", "meta"][..], "meta", "jobs", "git, exec, bash, script, meta sync and --fetch"),
+        (
+            &["-j2", "meta", "dump"],
+            "meta dump",
+            "jobs",
+            "git, exec, bash, script, meta sync and --fetch",
+        ),
         (&["--plain", "meta", "sync"], "meta sync", "plain", "git, exec, bash and script"),
         (&["--fail-fast", "meta", "sync"], "meta sync", "fail-fast", "git, exec, bash and script"),
     ] {

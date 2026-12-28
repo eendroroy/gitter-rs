@@ -13,10 +13,11 @@ What changed in each version of `gitter`, newest first.
 - Tags group projects in the metafile: `gitter meta tag backend libs/api apps/server`, and then `gitter -f 'tag:backend' pull`. `gitter meta untag` takes them away, `gitter meta add --tag` sets them at once, and `{_tags_}` shows them. Older versions of `gitter` cannot read a metafile with tags; without tags, nothing changes.
 - `gitter --json` prints the results of a command for other programs, with the output and exit status for each project: `gitter --json rev-parse HEAD`. It also works before `list` and `meta`.
 - `--timeout` stops a command that takes too long, with the programs it started, and goes on with the other projects: `gitter --timeout 30s fetch`.
+- `gitter ls --fetch` and `gitter meta --fetch` run `git fetch` in all projects first, so that they compare with what the remotes have now: `gitter ls --fetch -f 'behind:'`.
 
 ### Changed
 
-- `--json` right after `gitter git` is an option of `gitter` now. To pass it to Git, write `gitter git -- --json`.
+- **Breaking:** `--json` right after `gitter git` is an option of `gitter` now. To pass it to Git, write `gitter git -- --json`.
 
 ## [0.5.0] - 2026-12-28
 

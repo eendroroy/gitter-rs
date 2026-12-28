@@ -1,6 +1,6 @@
 use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, ListArgs, RepoArgs};
-use crate::cli::processor::helper::{find_repos, note_if_none, warn_unknown_placeholders};
+use crate::cli::processor::helper::{fetch, find_repos, note_if_none, warn_unknown_placeholders};
 use crate::repository::json::to_json;
 use crate::repository::needed::Needed;
 use crate::repository::print_details::print_details;
@@ -10,6 +10,7 @@ use crate::style::Palette;
 use anstream::println;
 
 pub async fn list(repo: &RepoArgs, args: &ListArgs) {
+    fetch(repo, &args.fetch, []);
     let needed = if args.json || args.long { Needed::ALL } else { Needed::NONE };
     let repos = find_repos(repo, needed == Needed::NONE, needed).await;
 

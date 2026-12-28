@@ -1,4 +1,4 @@
-use super::HowArgs;
+use super::{FetchArgs, HowArgs};
 use clap::{Args, Subcommand, ValueHint};
 use std::path::PathBuf;
 
@@ -15,6 +15,9 @@ pub struct MetaArgs {
     /// Print the status as JSON
     #[arg(long)]
     pub json: bool,
+
+    #[command(flatten)]
+    pub fetch: FetchArgs,
 
     /// Without a subcommand, shows the status
     #[command(subcommand)]
@@ -49,8 +52,8 @@ pub enum MetaCommand {
 
 impl MetaArgs {
     /// Gives the options that come before the subcommand to it, and takes those from `how` that it
-    /// has too. Returns whether it has `--json`, if that was given.
-    pub fn merge(&mut self, how: &mut HowArgs) -> bool {
+    /// has too. If it does not have one of its own that was given, returns the name of that.
+    pub fn merge(&mut self, how: &mut HowArgs) -> Result<(), &'static str> {
         self.json |= std::mem::take(&mut how.json);
         how.dry_run |= self.dry_run;
         if let Some(dry_run) = self.dry_run_mut() {
@@ -60,12 +63,18 @@ impl MetaArgs {
             args.jobs = args.jobs.or(how.jobs.take());
         }
         match &mut self.command {
-            Some(MetaCommand::Status(args)) => args.json |= self.json,
+            Some(MetaCommand::Status(args)) => {
+                args.json |= self.json;
+                args.fetch.fetch |= self.fetch.fetch;
+                args.fetch.merge(how);
+            }
+            Some(_) if self.fetch.fetch => return Err("fetch"),
             Some(MetaCommand::List(args)) => args.json |= self.json,
-            Some(_) => return !self.json,
-            None => {}
+            Some(_) if self.json => return Err("json"),
+            Some(_) => {}
+            None => self.fetch.merge(how),
         }
-        true
+        Ok(())
     }
 
     /// The `--dry-run` flag of the subcommand, if that changes anything.
@@ -189,6 +198,9 @@ pub struct MetaStatusArgs {
     /// Print the comparison as JSON
     #[arg(long)]
     pub json: bool,
+
+    #[command(flatten)]
+    pub fetch: FetchArgs,
 }
 
 #[derive(Args, Debug)]
