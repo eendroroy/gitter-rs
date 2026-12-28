@@ -48,7 +48,7 @@ cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs
 
 `cargo install gitter-rs` works too, but the version on [crates.io](https://crates.io/crates/gitter-rs) can be older than the latest release.
 
-To complete commands with the Tab key, follow the line for your shell in `gitter help completions`.
+To complete commands, options and your saved commands with the Tab key, follow the line for your shell in `gitter help completions`.
 
 ## Examples
 
@@ -88,6 +88,7 @@ Save your own defaults and commands in a [configuration file](docs/configuration
 ```bash
 gitter run --init                    # create it, with all defaults
 gitter run                           # list the commands that you saved in it
+gitter run -v                        # with what each of them runs
 gitter run update                    # run one of them, here `update`
 ```
 

@@ -28,8 +28,8 @@ run_per_repo              run the command in each repository, list failures
 | Directory in `src` | What it does |
 | --- | --- |
 | `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
-| `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. |
-| `config.rs` | The configuration files, of the user and in the current directory. `config/*.toml` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. |
+| `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. |
+| `config.rs` | The configuration files, of the user and in the current directory. `config/*.toml` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line. |
 | `failed.rs` | Remembers where the last command failed, for `--failed`. |
 | `directory` | Finds repositories, and reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. |
 | `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters, sort orders, and the output of `list`. `helper` reads each detail with [git2](https://docs.rs/git2). |
@@ -54,7 +54,7 @@ Usually, a command gets the terminal itself, so it can use colors and ask for in
 
 Names, branches and commit messages come from other people, so they must not end up in shell code. `placeholder/shell` replaces each placeholder in code with a reference to an environment variable, `GITTER_PH_<n>`, and follows the quotes around it. Each family of shells has its own file, because their quoting differs. Only plain numbers are pasted. `helper/shell_code.rs` finds the code in `gitter exec sh -c '...'`, which is treated the same way.
 
-Saved commands do run, so `config.rs` reads them only from the directory of the user and from `.gitter/config.toml` in the current directory, never from the repositories it finds. The second file can come from someone else: its commands run only with `gitter run`, and `gitter` says if one changes a command of the user.
+Saved commands do run, so `config.rs` reads them only from the directory of the user and from `.gitter/config.toml` in the current directory, never from the repositories it finds. The second file can come from someone else: its commands run only with `gitter run`, and `gitter` says if one changes a command of the user. The Tab key only reads names and descriptions, and the completion scripts must treat them as plain text.
 
 A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace and values that Git would read as options, and `check_target` refuses to clone through a symbolic link or into a Git directory.
 

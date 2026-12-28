@@ -242,18 +242,25 @@ gitter completion [SHELL]
 
 Generates completion definitions for `bash`, `elvish`, `fish`, `powershell`, or `zsh`. If no shell is specified, `gitter` uses `$SHELL` and falls back to Bash.
 
+Add the line to the startup file of your shell, and open a new terminal:
+
+| Shell | Startup file | Line |
+| --- | --- | --- |
+| Bash | `~/.bashrc` | `eval "$(gitter completion bash)"` |
+| Zsh | `~/.zshrc`, after the line with `compinit` | `eval "$(gitter completion zsh)"` |
+| Fish | `~/.config/fish/config.fish` | `gitter completion fish \| source` |
+| Elvish | `~/.config/elvish/rc.elv` | `eval (gitter completion elvish \| slurp)` |
+| PowerShell | the one that `$PROFILE` names | `gitter completion powershell \| Out-String \| Invoke-Expression` |
+
+For Bash, Zsh and Fish, you can use a file instead. The terminal then starts a little faster, but you have to create the file again after each update of `gitter`:
+
 ```sh
-gitter completion zsh > ~/.zfunc/_gitter
 gitter completion bash > ~/.local/share/bash-completion/completions/gitter
+gitter completion zsh > ~/.zfunc/_gitter
 gitter completion fish > ~/.config/fish/completions/gitter.fish
 ```
 
-For Zsh, `~/.zfunc` must be in `fpath` before `compinit` runs in `~/.zshrc`. For the other shells, load the completions in the startup file:
-
-| Shell | Line for the startup file |
-| --- | --- |
-| Elvish | `eval (gitter completion elvish \| slurp)` |
-| PowerShell | `gitter completion powershell \| Out-String \| Invoke-Expression` |
+Create the directory first if it does not exist. Bash needs the package `bash-completion` for this, and Zsh the line `fpath+=(~/.zfunc)` in `~/.zshrc`, before the one with `compinit`.
 
 After `gitter run`, the Tab key also offers your [saved commands](#save-commands), for the directory you are in. Zsh, Fish, Elvish and PowerShell show what each of them does. In Elvish and PowerShell, this works if no options come before `run`.
 

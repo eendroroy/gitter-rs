@@ -78,6 +78,13 @@ The program does not exist, or is not in your `PATH`. Aliases and functions of y
 
 There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the problem. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
 
+## The Tab key completes nothing, or not my saved commands
+
+- The completions are not loaded. Add the [line for your shell](commands.md#generate-shell-completions) to its startup file, and open a new terminal.
+- They are from an older version. If you saved them in a file, create it again.
+- The `gitter` that you type is an older version. It is asked for the names of the saved commands, so it has to be 0.6.0 or newer. `gitter --version` shows which one it is, and `which -a gitter` whether there are several.
+- There are none here. `gitter run` lists the saved commands for the current directory.
+
 ## `gitter meta` finds no metafile
 
 It looks for `.gitter.meta.toml` in the current directory, or in the one of `--pwd`, but not in the directories above. Go to the workspace, or name the file with `--file`. To create one, run `gitter meta dump`.

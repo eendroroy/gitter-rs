@@ -124,9 +124,8 @@ fn help_documents_shell_completion_setup() {
             "gitter completion bash",
             "gitter completion zsh",
             "gitter completion fish",
-            "gitter completion elvish >",
             "eval (gitter completion elvish | slurp)",
-            "gitter completion powershell",
+            "gitter completion powershell | Out-String | Invoke-Expression",
         }
         stderr: { }
     );
@@ -310,6 +309,8 @@ mod commands {
         assert!(gitter(&["help", "lst"]).2.contains("tip: a similar value exists: 'list'"));
         // `completions` is the topic, and `completion` the command.
         assert!(gitter(&["help", "completions"]).1.contains("Quick Setup Commands"));
+        // That script only works at the top of a file, so this would break a profile.
+        assert!(!gitter(&["help", "completions"]).1.contains(">> $PROFILE"));
         assert!(gitter(&["help", "completion"]).1.contains("Usage: gitter completion"));
     }
 }

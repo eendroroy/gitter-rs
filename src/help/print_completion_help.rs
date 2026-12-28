@@ -11,20 +11,28 @@ macro_rules! completion_template {
 
 {header}Quick Setup Commands{header:#}
 
-  - {usage}Bash:{usage:#}       File:   {literal}gitter completion bash > ~/.bash_completion.d/gitter.bash{literal:#}
-                Inline: {literal}eval \"$(gitter completion bash)\"{literal:#}
+  Add the line to the startup file of your shell, and open a new terminal:
 
-  - {usage}Zsh:{usage:#}        File:   {literal}gitter completion zsh > ~/.zfunc/_gitter{literal:#}
-                Inline: {literal}eval \"$(gitter completion zsh)\"{literal:#}
+  - {usage}Bash:{usage:#}       {literal}eval \"$(gitter completion bash)\"{literal:#}
+                in ~/.bashrc
+  - {usage}Zsh:{usage:#}        {literal}eval \"$(gitter completion zsh)\"{literal:#}
+                in ~/.zshrc, after the line with compinit
+  - {usage}Fish:{usage:#}       {literal}gitter completion fish | source{literal:#}
+                in ~/.config/fish/config.fish
+  - {usage}Elvish:{usage:#}     {literal}eval (gitter completion elvish | slurp){literal:#}
+                in ~/.config/elvish/rc.elv
+  - {usage}PowerShell:{usage:#} {literal}gitter completion powershell | Out-String | Invoke-Expression{literal:#}
+                in the file that $PROFILE names
 
-  - {usage}Fish:{usage:#}       File:   {literal}gitter completion fish > ~/.config/fish/completions/gitter.fish{literal:#}
-                Inline: {literal}gitter completion fish | source{literal:#}
+{header}Or Use a File{header:#}
 
-  - {usage}Elvish:{usage:#}     File:   {literal}gitter completion elvish > ~/.config/elvish/lib/gitter.elv{literal:#}
-                Inline: {literal}eval (gitter completion elvish | slurp){literal:#}
+  The terminal then starts a little faster. Create the file again after each update of gitter.
 
-  - {usage}PowerShell:{usage:#} File:   {literal}gitter completion powershell >> $PROFILE{literal:#}
-                Inline: {literal}gitter completion powershell | Out-String | Invoke-Expression{literal:#}
+  - {usage}Bash:{usage:#}       {literal}gitter completion bash > ~/.local/share/bash-completion/completions/gitter{literal:#}
+                needs the package bash-completion
+  - {usage}Zsh:{usage:#}        {literal}gitter completion zsh > ~/.zfunc/_gitter{literal:#}
+                needs {literal}fpath+=(~/.zfunc){literal:#} in ~/.zshrc, before the line with compinit
+  - {usage}Fish:{usage:#}       {literal}gitter completion fish > ~/.config/fish/completions/gitter.fish{literal:#}
 "
     };
 }
