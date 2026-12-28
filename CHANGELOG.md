@@ -6,6 +6,10 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+You can now find work that you have not pushed, group your projects with tags, and use the results of a command in other programs. Slow servers no longer hold everything up, and a list can fetch first. If you run `gitter git --json`, read the line marked **Breaking**.
+
 ### New
 
 - `unpushed:` finds projects with commits that are on no remote, also on a branch that was never pushed: `gitter ls -f 'unpushed:'`. `{_unpushed_}` shows how many, `--sort unpushed` sorts by it, and `gitter list --long` and `--json` have it too.
@@ -322,7 +326,8 @@ The first version. It can:
 - skip the projects you name in a `.gitterignore` file;
 - complete commands for you when you press Tab, and explain itself with built-in help.
 
-[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.5.0...development
+[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.6.0...development
+[0.6.0]: https://github.com/eendroroy/gitter-rs/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/eendroroy/gitter-rs/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/eendroroy/gitter-rs/compare/0.3.4...0.4.0
 [0.3.4]: https://github.com/eendroroy/gitter-rs/compare/0.3.3...0.3.4
