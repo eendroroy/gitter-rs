@@ -30,7 +30,8 @@ Builds, zipped in `artifacts/release` with their checksums:
   all                      All of them; without a Mac, those for Linux and Windows
 
 Releases:
-  release-check <VERSION>  Check that a version is ready to be tagged. Changes nothing";
+  release-check <VERSION>  Check that a version is ready to be tagged. Changes nothing
+  release-notes <VERSION>  Print the text for the release page, from the changelog";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -58,6 +59,12 @@ fn run(args: &[String]) -> Result {
             return match args {
                 [version] => release::check(version),
                 _ => Err("release-check needs one version, as in `release-check 0.5.0`".into()),
+            };
+        }
+        "release-notes" => {
+            return match args {
+                [version] => release::print_notes(version),
+                _ => Err("release-notes needs one version, as in `release-notes 0.5.0`".into()),
             };
         }
         _ => {}

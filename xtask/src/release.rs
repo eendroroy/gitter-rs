@@ -1,4 +1,5 @@
-//! Checks that a version is ready to be tagged. Tagging and pushing are left to a person.
+//! Checks that a version is ready to be tagged, and writes the notes for its release page. Tagging
+//! and pushing are left to a person.
 
 use crate::{Result, cannot, cargo, check as check_code, output, root};
 use std::fs;
@@ -49,6 +50,64 @@ pub fn check(version: &str) -> Result {
     Ok(())
 }
 
+/// Prints the notes for `version`. The release workflow puts them on the release page.
+pub fn print_notes(version: &str) -> Result {
+    println!("{}", notes(version, &read("CHANGELOG.md")?)?);
+    Ok(())
+}
+
+/// The part of the changelog about `version`, and a link to all its changes. A pre-release has no
+/// part of its own, so it gets the unreleased changes.
+fn notes(version: &str, changelog: &str) -> Result<String> {
+    let part = match version {
+        _ if is_version(version) => version,
+        _ if is_pre_release(version) => "Unreleased",
+        _ => return Err(format!("`{version}` is not a version such as 0.5.0 or 0.5.0.rc.1")),
+    };
+
+    let heading = format!("## [{part}]");
+    let mut lines = changelog.lines().skip_while(|line| !line.starts_with(&heading));
+    lines.next().ok_or_else(|| format!("CHANGELOG.md has no part `{heading}`"))?;
+    // The last part ends at the links.
+    let is_end = |line: &&str| line.starts_with("## ") || line.starts_with("[Unreleased]: ");
+    let text = lines.take_while(|line| !is_end(line)).collect::<Vec<_>>().join("\n");
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(format!("the part `{heading}` of CHANGELOG.md is empty"));
+    }
+
+    let link = format!("[{part}]: ");
+    let (repository, range) = changelog
+        .lines()
+        .find_map(|line| line.strip_prefix(&link)?.split_once("/compare/"))
+        .ok_or_else(|| format!("CHANGELOG.md has no link that compares [{part}] at the end"))?;
+    // The link for the unreleased changes ends in a branch, which goes on after the release.
+    let from = range.split("...").next().unwrap_or(range);
+
+    // A link to a file of the repository does not work on the release page.
+    let mut pieces = text.split("](");
+    let mut text = pieces.next().unwrap_or_default().to_string();
+    for piece in pieces {
+        text += "](";
+        if !piece.starts_with("http") {
+            text += &format!("{repository}/blob/{version}/");
+        }
+        text += piece;
+    }
+    Ok(format!("{text}\n\n**Full Changelog**: {repository}/compare/{from}...{version}"))
+}
+
+/// Whether the release workflow would take `version` as a tag for a pre-release: `0.5.0.rc.1`.
+fn is_pre_release(version: &str) -> bool {
+    let parts: Vec<_> = version.splitn(4, '.').collect();
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
+    parts.len() == 4
+        && is_version(&parts[..3].join("."))
+        && parts[3]
+            .split_once('.')
+            .is_some_and(|(kind, number)| ["a", "b", "rc"].contains(&kind) && is_number(number))
+}
+
 /// Whether the release workflow would take `version` as a tag: three numbers.
 fn is_version(version: &str) -> bool {
     let is_number = |part: &str| !part.is_empty() && part.bytes().all(|b| b.is_ascii_digit());
@@ -80,6 +139,8 @@ fn problems_in_files(
     let has_line = |start: &str| changelog.lines().any(|line| line.starts_with(start));
     if !has_line(&format!("## [{version}] - ")) {
         problems.push(format!("CHANGELOG.md has no part `## [{version}] - <DATE>`"));
+    } else if let Err(problem) = notes(version, changelog) {
+        problems.push(format!("there are no notes for the release page: {problem}"));
     }
     if !has_line(&format!("[{version}]: ")) {
         problems.push(format!("CHANGELOG.md has no link for [{version}] at the end"));
@@ -112,9 +173,57 @@ mod tests {
     #[test]
     fn finds_every_place_with_another_version() {
         let manifest = "[package]\nversion = \"0.5.0\"\n\n[dependencies]\nversion = \"9.9.9\"\n";
-        let changelog = "## [0.5.0] - 2027-01-02\n\n[Unreleased]: https://example.com/0.5.0...development\n[0.5.0]: https://example.com/0.4.0...0.5.0\n";
+        let changelog = "## [0.5.0] - 2027-01-02\n\nFaster.\n\n[Unreleased]: https://example.com/compare/0.5.0...development\n[0.5.0]: https://example.com/compare/0.4.0...0.5.0\n";
         let bug_report = "      placeholder: gitter 0.5.0\n";
         assert!(problems_in_files("0.5.0", manifest, changelog, bug_report).is_empty());
         assert_eq!(problems_in_files("0.6.0", manifest, changelog, bug_report).len(), 5);
+        let empty = changelog.replace("Faster.", "");
+        assert_eq!(problems_in_files("0.5.0", manifest, &empty, bug_report).len(), 1);
+    }
+
+    #[test]
+    fn notes_are_the_part_of_the_version() {
+        let changelog = "\
+# Changelog
+
+## [Unreleased]
+
+Soon.
+
+## [0.5.0] - 2027-01-02
+
+See the [guide](USAGE.md) and [this](https://example.org).
+
+### New
+
+- A thing.
+
+## [0.4.0] - 2027-01-01
+
+- Older.
+
+[Unreleased]: https://example.com/r/compare/0.5.0...development
+[0.5.0]: https://example.com/r/compare/0.4.0...0.5.0
+[0.4.0]: https://example.com/r/compare/0.3.0...0.4.0
+";
+        let expected = "\
+See the [guide](https://example.com/r/blob/0.5.0/USAGE.md) and [this](https://example.org).
+
+### New
+
+- A thing.
+
+**Full Changelog**: https://example.com/r/compare/0.4.0...0.5.0";
+        assert_eq!(notes("0.5.0", changelog).unwrap(), expected);
+        // The last part, without the links below it.
+        let last = "- Older.\n\n**Full Changelog**: https://example.com/r/compare/0.3.0...0.4.0";
+        assert_eq!(notes("0.4.0", changelog).unwrap(), last);
+        let soon = "Soon.\n\n**Full Changelog**: https://example.com/r/compare/0.5.0...0.6.0.rc.1";
+        assert_eq!(notes("0.6.0.rc.1", changelog).unwrap(), soon);
+
+        for wrong in ["0.6.0", "v0.5.0", "0.5.0-rc.1", "0.5.0.rc", "0.5.0.x.1", "Unreleased", ""] {
+            assert!(notes(wrong, changelog).is_err(), "{wrong}");
+        }
+        assert!(notes("0.5.0", "## [0.5.0]\n\n## [0.4.0]\n").is_err());
     }
 }
