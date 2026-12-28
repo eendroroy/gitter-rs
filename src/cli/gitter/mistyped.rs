@@ -1,4 +1,4 @@
-use super::command;
+use super::{argv, command};
 use crate::print_error;
 use crate::style::tip;
 use clap::{Arg, Command};
@@ -38,7 +38,7 @@ const GIT_OPTIONS: [&str; 26] = [
 /// Without a command of gitter, everything goes to git, also what was meant for gitter. Exits with
 /// a tip then, instead of failing in every repository. `gitter git …` and `gitter -- …` never do.
 pub fn reject_mistyped(git_args: &[String]) {
-    let separator = std::env::args_os().rev().nth(git_args.len());
+    let separator = argv().iter().rev().nth(git_args.len());
     if separator.is_some_and(|arg| arg == "--") {
         return;
     }
@@ -116,7 +116,7 @@ fn is_git_command(word: &str) -> bool {
 }
 
 /// The name that is a typing mistake or two away from `word`.
-fn similar<'a>(word: &str, names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+pub fn similar<'a>(word: &str, names: impl Iterator<Item = &'a str>) -> Option<&'a str> {
     let length = word.chars().count();
     if length < 3 {
         return None;

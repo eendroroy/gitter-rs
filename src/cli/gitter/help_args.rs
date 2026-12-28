@@ -25,6 +25,8 @@ pub enum HelpTopic {
     /// The command `script`
     #[value(alias = "s")]
     Script,
+    /// The command `run`
+    Run,
     /// The command `meta`
     Meta,
     /// The command `completion`

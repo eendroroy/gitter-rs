@@ -127,5 +127,7 @@ fn completion_works_in_bash() {
     // No file names where they cannot be meant.
     assert_eq!(complete("gitter ls -f"), "");
     assert_eq!(complete("gitter ls -t"), "");
-    assert!(complete("gitter help").ends_with("list git exec bash script meta completion help"));
+    assert!(
+        complete("gitter help").ends_with("list git exec bash script run meta completion help")
+    );
 }

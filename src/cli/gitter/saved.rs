@@ -1,0 +1,127 @@
+use super::command::command_without_variables;
+use super::mistyped::similar;
+use crate::config::{self, Saved, as_argument};
+use crate::print_error;
+use crate::style::tip;
+use clap::parser::ValueSource;
+use clap::{Arg, ArgMatches, Command};
+use std::ffi::OsString;
+
+/// Commands that make no sense to save. `run` could also run itself.
+const NOT_SAVED: [&str; 3] = ["run", "completion", "help"];
+
+/// For `gitter run <NAME>`: the command line that it stands for, to be parsed like any other.
+/// Options that were given win over saved ones, but both filters apply.
+pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
+    let (command, run) = matches.subcommand()?;
+    if command != "run" {
+        return None;
+    }
+    let root = command_without_variables();
+    let mut given: Vec<(&str, OsString)> = root
+        .get_arguments()
+        .filter_map(|arg| Some((arg.get_long()?, given(arg, [run, matches])?)))
+        .collect();
+    let Some(name) = run.get_one::<String>("name") else {
+        let unused = given.iter().find(|(long, _)| !["color", "pwd"].contains(long));
+        if let Some((option, _)) = unused {
+            fail(
+                &format!("`gitter run` needs a name with --{option}"),
+                "it lists them without one",
+            );
+        }
+        return None;
+    };
+    let saved = find(name);
+    let wrong = |problem: &str| -> ! {
+        let file = config::path().unwrap_or_default();
+        fail(&format!("saved command `{name}`: {problem}"), &format!("see {}", file.display()))
+    };
+
+    let mut options = Vec::new();
+    for (key, value) in &saved.options {
+        let Some(arg) = option(&root, key) else {
+            let names = root.get_arguments().filter_map(Arg::get_long);
+            let hint = similar(key, names).map(|name| format!(", did you mean `{name}`?"));
+            wrong(&format!("unknown option `{key}`{}", hint.unwrap_or_default()));
+        };
+        let is_flag = !arg.get_action().takes_values();
+        let argument = as_argument(key, value, is_flag).unwrap_or_else(|e| wrong(&e));
+        match given.iter_mut().find(|(long, _)| long == key) {
+            Some((_, filter)) if key == "filter" => {
+                let typed = filter.to_string_lossy();
+                let typed = typed.trim_start_matches("--filter=");
+                let saved = value.as_str().unwrap_or_default();
+                *filter = format!("--filter=({saved}) && ({typed})").into();
+            }
+            Some(_) => {}
+            None => options.extend(argument),
+        }
+    }
+
+    let Some(first) = saved.run.first() else { wrong("`run` is empty") };
+    match root.find_subcommand(first).map(Command::get_name) {
+        Some(command) if NOT_SAVED.contains(&command) => wrong(&format!("cannot run `{first}`")),
+        Some(_) => {}
+        None => wrong(&format!(
+            "`{first}` is not a command of gitter; for a program, write [\"exec\", \"{first}\", …]"
+        )),
+    }
+    let mut more: Vec<OsString> = run.get_many("args").into_iter().flatten().cloned().collect();
+    let is_script = root.find_subcommand(first).is_some_and(|c| c.get_name() == "script");
+    if is_script && !more.is_empty() && !saved.run.iter().any(|arg| arg == "--") {
+        more.insert(0, "--".into());
+    }
+
+    let args = ["gitter".into()].into_iter().chain(given.into_iter().map(|(_, arg)| arg));
+    let args = args.chain(options).chain(saved.run.iter().map(OsString::from)).chain(more);
+    Some(args.collect())
+}
+
+/// An option that applies to more than one command. The color is needed before this is read.
+fn option<'a>(root: &'a Command, name: &str) -> Option<&'a Arg> {
+    root.get_arguments()
+        .find(|arg| arg.get_long() == Some(name) && !is_special(name))
+}
+
+fn is_special(name: &str) -> bool {
+    ["color", "help", "version"].contains(&name)
+}
+
+/// The option as an argument, if it was on the command line.
+fn given(arg: &Arg, matches: [&ArgMatches; 2]) -> Option<OsString> {
+    let id = arg.get_id().as_str();
+    let matches = matches.into_iter().find(|matches| {
+        matches.try_contains_id(id).is_ok()
+            && matches.value_source(id) == Some(ValueSource::CommandLine)
+    })?;
+    let mut text = OsString::from(format!("--{}", arg.get_long()?));
+    if arg.get_action().takes_values() {
+        text.push("=");
+        text.push(matches.get_raw(id)?.next_back()?);
+    }
+    Some(text)
+}
+
+fn find(name: &str) -> &'static Saved {
+    // A mistake in the file was reported before.
+    let commands = config::config().map(|config| &config.commands).ok();
+    if let Some(saved) = commands.and_then(|commands| commands.get(name)) {
+        return saved;
+    }
+    let names = commands.into_iter().flatten().map(|(name, _)| name.as_str());
+    let advice = match (similar(name, names), config::path()) {
+        (Some(similar), _) => format!("did you mean `gitter run {similar}`?"),
+        (None, Some(_)) if commands.is_some_and(|commands| !commands.is_empty()) => {
+            "`gitter run` lists them".to_string()
+        }
+        (None, Some(path)) => format!("save commands in {}", path.display()),
+        (None, None) => "there is no home directory to save commands in".to_string(),
+    };
+    fail(&format!("no saved command `{name}`"), &advice)
+}
+
+fn fail(problem: &str, advice: &str) -> ! {
+    print_error!("{problem}{}", tip(advice));
+    std::process::exit(2);
+}

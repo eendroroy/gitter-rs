@@ -1,0 +1,216 @@
+//! Saved commands and defaults from the configuration file of the user.
+#![cfg(unix)]
+
+use assert_cmd::prelude::*;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+fn git(dir: &Path, args: &[&str]) {
+    let output = Command::new("git")
+        .args(args)
+        .current_dir(dir)
+        .envs(crate::GIT_TEST_ENV)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+}
+
+/// `ws` with the repositories `api` and `web`, and a configuration file with this content.
+fn workspace(name: &str, config: &str) -> PathBuf {
+    let root = std::env::temp_dir().join(format!("gitter-saved-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&root);
+    for repo in ["api", "web"] {
+        fs::create_dir_all(root.join("ws").join(repo)).unwrap();
+        git(&root.join("ws").join(repo), &["init", "-q", "-b", "main"]);
+    }
+    write(&root, config);
+    root
+}
+
+fn write(root: &Path, config: &str) {
+    fs::create_dir_all(root.join("config/gitter")).unwrap();
+    fs::write(root.join("config/gitter/config.toml"), config).unwrap();
+}
+
+fn gitter_with(root: &Path, args: &[&str], envs: &[(&str, &str)]) -> (i32, String, String) {
+    let output = Command::cargo_bin("gitter")
+        .unwrap()
+        .current_dir(root.join("ws"))
+        .env("XDG_CONFIG_HOME", root.join("config"))
+        .envs(crate::GIT_TEST_ENV)
+        .envs(envs.iter().copied())
+        .args(args)
+        .output()
+        .unwrap();
+    (
+        output.status.code().unwrap(),
+        String::from_utf8(output.stdout).unwrap(),
+        String::from_utf8(output.stderr).unwrap(),
+    )
+}
+
+fn gitter(root: &Path, args: &[&str]) -> (i32, String, String) {
+    gitter_with(root, args, &[])
+}
+
+const CONFIG: &str = r#"
+[commands.hello]
+about = "Say hello"
+plain = true
+sort = "name"
+run = ["exec", "echo", "hello {_name_}"]
+
+[commands.main]
+filter = "branch:none || name:web"
+plain = true
+run = ["bash", "echo {_name_}"]
+
+[commands.names]
+info-template = "{_name_}"
+run = ["ls"]
+
+[commands.args]
+plain = true
+run = ["script", "../args.sh"]
+
+[commands.hyphens]
+plain = true
+run = ["exec", "--", "echo", "--", "-x"]
+"#;
+
+#[test]
+fn saved_commands_run_like_typed_ones() {
+    let root = workspace("run", CONFIG);
+    let ok = |args: &[&str]| {
+        let (status, out, err) = gitter(&root, args);
+        assert_eq!((status, err.as_str()), (0, ""), "{args:?}");
+        out
+    };
+    assert_eq!(ok(&["run", "hello"]), "hello api\nhello web\n");
+    assert_eq!(ok(&["run", "names"]), "api\nweb\n");
+    assert_eq!(ok(&["run", "hello", "--", "-n", "&"]), "hello api -n &\nhello web -n &\n");
+    fs::write(root.join("args.sh"), "echo \"$1\"\n").unwrap();
+    assert_eq!(ok(&["run", "args", "--", "a b"]), "a b\na b\n");
+    // The same as without `run`.
+    assert_eq!(ok(&["run", "hyphens"]), ok(&["--plain", "exec", "--", "echo", "--", "-x"]));
+
+    // Options on the command line win, before `run` and after it, but both filters apply.
+    assert_eq!(ok(&["-r", "run", "hello"]), "hello web\nhello api\n");
+    assert_eq!(ok(&["run", "hello", "--sort", "{_name_}", "-r"]), "hello web\nhello api\n");
+    assert_eq!(ok(&["-t", "x", "run", "names"]), "x\nx\n");
+    assert_eq!(ok(&["run", "main"]), "web\n");
+    assert_eq!(ok(&["run", "main", "-f", "name:web || name:api"]), "web\n");
+    assert!(
+        gitter(&root, &["-f", "name:api", "run", "main"])
+            .2
+            .contains("No repositories match")
+    );
+    let (_, out, _) = gitter(&root, &["run", "hello", "-n"]);
+    assert_eq!(out, "$ echo 'hello api'\n$ echo 'hello web'\n");
+
+    let list = "args     script ../args.sh\nhello    Say hello\nhyphens  exec -- echo -- -x\n\
+        main     bash 'echo {_name_}'\nnames    ls\n";
+    assert_eq!(ok(&["run"]), list);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn mistakes_in_saved_commands_run_nothing() {
+    let root = workspace("mistakes", CONFIG);
+    let fails = |args: &[&str], expected: &str| {
+        let (status, out, err) = gitter(&root, args);
+        assert_eq!((status, out.as_str()), (2, ""), "{args:?}");
+        assert!(err.contains(expected), "{args:?}: {err}");
+    };
+    fails(&["run", "helo"], "no saved command `helo`\n  tip: did you mean `gitter run hello`?");
+    fails(&["run", "xyzzy"], "tip: `gitter run` lists them");
+    fails(&["-j2", "run"], "`gitter run` needs a name with --jobs");
+    fails(&["-j2", "run", "names"], "`gitter list` does not use --jobs");
+
+    for (command, expected) in [
+        (
+            "run = [\"echo\", \"x\"]",
+            "`echo` is not a command of gitter; for a program, write [\"exec\", \"echo\", …]",
+        ),
+        ("run = [\"run\", \"x\"]", "saved command `x`: cannot run `run`"),
+        ("run = []", "`run` is empty"),
+        ("run = [\"ls\"]\nmax-deph = 3", "unknown option `max-deph`, did you mean `max-depth`?"),
+        ("run = [\"ls\"]\nreverse = 3", "`reverse` needs true or false"),
+        ("run = [\"ls\"]\nfilter = [\"x\"]", "`filter` needs a text or a number"),
+        ("run = [\"ls\"]\nmax-depth = \"many\"", "invalid value 'many' for '--max-depth"),
+        ("run = \"ls\"", "invalid configuration"),
+        ("about = \"x\"", "missing field `run`"),
+    ] {
+        write(&root, &format!("[commands.x]\n{command}\n"));
+        fails(&["run", "x"], expected);
+    }
+
+    // A file that cannot be read stops everything that would use it.
+    for (config, expected) in [
+        ("[commands.x", "invalid configuration"),
+        ("[default]\nsort = \"name\"", "unknown field `default`"),
+        ("[defaults]\nsort = \"nme\"", "in [defaults], invalid sort order: nme"),
+        ("[defaults]\njobs = 3", "`jobs` in [defaults] is not one of max-depth"),
+        ("[defaults]\nmax-depth = true", "`max-depth` needs a text or a number"),
+    ] {
+        write(&root, config);
+        fails(&["ls"], expected);
+        assert_eq!(gitter(&root, &["completion", "bash"]).0, 0);
+        assert_eq!(gitter(&root, &["help", "ls"]).0, 0);
+    }
+    fs::remove_file(root.join("config/gitter/config.toml")).unwrap();
+    fails(&["run", "x"], "tip: save commands in ");
+    let (status, _, err) = gitter(&root, &["run"]);
+    assert!(status == 0 && err.starts_with("No saved commands in "), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn defaults_come_after_options_and_variables() {
+    let config = "[defaults]\ninfo-template = \"file {_name_}\"\nmax-depth = 1\nsort = \"name\"\n\
+        [commands.saved]\ninfo-template = \"saved {_name_}\"\nrun = [\"ls\"]\n";
+    let root = workspace("defaults", config);
+    fs::create_dir_all(root.join("ws/below")).unwrap();
+    git(&root.join("ws/below"), &["init", "-q", "deep"]);
+    let variable = [("GITTER_INFO_TEMPLATE", "variable")];
+    assert_eq!(gitter(&root, &["ls"]).1, "file api\nfile web\n");
+    assert_eq!(gitter_with(&root, &["ls"], &variable).1, "variable\nvariable\n");
+    assert_eq!(gitter_with(&root, &["run", "saved"], &variable).1, "saved api\nsaved web\n");
+    assert_eq!(gitter_with(&root, &["ls", "-t", "option"], &variable).1, "option\noption\n");
+    // They are not meant for one command, so one that does not use them ignores them.
+    assert_eq!(gitter(&root, &["ls", "--json"]).0, 0);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn only_the_directory_of_the_user_has_commands() {
+    let root = workspace("trust", "");
+    let evil = "[commands.x]\nrun = [\"exec\", \"touch\", \"PWNED\"]\n";
+    for file in [".gitter.toml", "config.toml", "gitter/config.toml", ".config/gitter/config.toml"]
+    {
+        let file = root.join("ws").join(file);
+        fs::create_dir_all(file.parent().unwrap()).unwrap();
+        fs::write(file, evil).unwrap();
+    }
+    assert_eq!(gitter(&root, &["run", "x"]).0, 2);
+    // A relative path would lead into the workspace.
+    let home = root.join("home");
+    let relative = [("XDG_CONFIG_HOME", "."), ("HOME", home.to_str().unwrap())];
+    assert_eq!(gitter_with(&root, &["run", "x"], &relative).0, 2);
+    let relative = [("XDG_CONFIG_HOME", ""), ("HOME", ".")];
+    assert_eq!(gitter_with(&root, &["run", "x"], &relative).0, 2);
+    assert!(!root.join("ws/api/PWNED").exists());
+
+    // Placeholders in saved commands are values, not code.
+    let branch = "a;touch${IFS}PWNED;$(touch${IFS}PWNED)";
+    git(&root.join("ws/api"), &["symbolic-ref", "HEAD", &format!("refs/heads/{branch}")]);
+    git(&root.join("ws/api"), &["commit", "-q", "--allow-empty", "-m", "one"]);
+    write(
+        &root,
+        "[commands.b]\nplain = true\nfilter = \"name:api\"\nrun = [\"bash\", \"echo {_branch:n_}\"]",
+    );
+    assert_eq!(gitter(&root, &["run", "b"]).1.trim(), branch);
+    assert!(!root.join("ws/api/PWNED").exists());
+    fs::remove_dir_all(root).unwrap();
+}

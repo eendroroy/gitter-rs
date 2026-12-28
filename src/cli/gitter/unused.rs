@@ -69,6 +69,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
         Some(GitterCommand::Exec(args)) => args.how,
         Some(GitterCommand::Bash(args)) => args.how,
         Some(GitterCommand::Script(args)) => args.how,
+        Some(GitterCommand::Run(args)) => args.how,
         Some(GitterCommand::List(args)) if how.json => {
             let other = [(args.long, "long"), (args.tree, "tree")];
             if let Some((_, other)) = other.into_iter().find(|(given, _)| *given) {

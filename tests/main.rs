@@ -171,6 +171,12 @@ fn global_test_setup() {
             // SAFETY: this runs before `main`, and so before any other thread.
             unsafe { std::env::remove_var(format!("GITTER_{name}")) };
         }
+        // Nor their saved commands, and nothing is written to their directories.
+        let user = std::env::temp_dir().join(format!("gitter-user-{}", std::process::id()));
+        for name in ["XDG_CONFIG_HOME", "XDG_STATE_HOME"] {
+            // SAFETY: as above.
+            unsafe { std::env::set_var(name, user.join(name)) };
+        }
         println!("----- Creating git repositories for tests -----");
         run_provision();
     });
@@ -363,6 +369,7 @@ mod integration {
     pub mod output_tests;
     pub mod placeholders_tests;
     pub mod run_tests;
+    mod saved_tests;
     pub mod script_tests;
     pub mod security_tests;
     pub mod shell_tests;

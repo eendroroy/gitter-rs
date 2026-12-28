@@ -1,4 +1,4 @@
-use crate::cli::gitter::{ExecArgs, OutputArgs, RepoArgs};
+use crate::cli::gitter::{ExecArgs, OutputArgs, RepoArgs, argv};
 use crate::cli::processor::helper::{
     command, command_line, find_repos, render_template_args, run_per_repo, shell_code,
 };
@@ -22,8 +22,7 @@ fn program_args<'a>(command: &'a [String], argv: &[OsString]) -> &'a [String] {
 
 pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
     let bin = &opts.command[0];
-    let argv: Vec<OsString> = std::env::args_os().collect();
-    let program_args = program_args(&opts.command, &argv);
+    let program_args = program_args(&opts.command, argv());
     let args_template = program_args.join(" ");
     let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await;
     let shell_code = shell_code(bin, program_args);

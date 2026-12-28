@@ -46,7 +46,15 @@ export GITTER_SORT=name
 | `GITTER_SORT` | `--sort` |
 | `GITTER_ALIGN` | `--align` |
 
-An option on the command line comes first. An invalid value is an error, except for `help` and `completion`, which do not use the variables. There is no variable for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
+Or put them in the [configuration file](commands.md#the-configuration-file), by the names of the options:
+
+```toml
+[defaults]
+max-depth = 4
+sort = "name"
+```
+
+An option on the command line comes first, then a [saved command](commands.md#save-commands), then the variable, and then the file. An invalid value is an error, except for `help` and `completion`, which do not use the variables or the file. There is no default for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
 
 ## Sorting and templates
 

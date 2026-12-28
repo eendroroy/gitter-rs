@@ -1,5 +1,6 @@
 use crate::cli::gitter::HowArgs;
 use clap::{Args, ValueHint};
+use std::ffi::OsString;
 
 /// Arguments passed to `git` in every repository
 #[derive(Args, Debug)]
@@ -51,4 +52,19 @@ pub struct BashArgs {
         value_hint = ValueHint::CommandString
     )]
     pub command: Vec<String>,
+}
+
+/// A command from the configuration file
+#[derive(Args, Debug)]
+pub struct RunArgs {
+    #[command(flatten)]
+    pub how: HowArgs,
+
+    /// Name of the saved command (omit to list them)
+    #[arg(value_hint = ValueHint::Other)]
+    pub name: Option<String>,
+
+    /// More arguments for the end of the command
+    #[arg(last = true, value_hint = ValueHint::Other)]
+    pub args: Vec<OsString>,
 }

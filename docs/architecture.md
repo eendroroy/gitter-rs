@@ -29,6 +29,7 @@ run_per_repo              run the command in each repository, list failures
 | --- | --- |
 | `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
 | `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. |
+| `config.rs` | The configuration file of the user. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. |
 | `directory` | Finds repositories, and reads `.gitterignore`. |
 | `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters, sort orders, and the output of `list`. `helper` reads each detail with [git2](https://docs.rs/git2). |
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |
@@ -51,6 +52,8 @@ Without `--jobs`, a command gets the terminal itself, so it can use colors and a
 ### Values never become code
 
 Names, branches and commit messages come from other people, so they must not end up in shell code. `placeholder/shell` replaces each placeholder in code with a reference to an environment variable, `GITTER_PH_<n>`, and follows the quotes around it. Each family of shells has its own file, because their quoting differs. Only plain numbers are pasted. `helper/shell_code.rs` finds the code in `gitter exec sh -c '...'`, which is treated the same way.
+
+Saved commands do run, so `config.rs` reads them only from the directory of the user, and never from a workspace.
 
 A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace and values that Git would read as options, and `check_target` refuses to clone through a symbolic link or into a Git directory.
 

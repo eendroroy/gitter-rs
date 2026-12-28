@@ -13,6 +13,7 @@ mod mistyped;
 mod output_args;
 mod repo_args;
 mod run_args;
+mod saved;
 mod script_args;
 mod shell;
 mod sort_parser;
@@ -24,10 +25,10 @@ use clap::builder::styling::Color::Ansi;
 use clap::builder::styling::Style;
 use clap::{Parser, Subcommand};
 
-pub use attached_values::parse_args;
+pub use attached_values::{argv, parse_args};
 pub use bool_choice::BoolChoice;
 pub use color_choice::ColorChoice;
-pub use command::command;
+pub use command::{command, command_without_variables};
 pub use completion_args::CompletionArgs;
 pub use fetch_args::FetchArgs;
 pub use help_args::{HelpArgs, HelpTopic};
@@ -41,7 +42,7 @@ pub use meta_args::{
 pub use mistyped::reject_mistyped;
 pub use output_args::OutputArgs;
 pub use repo_args::RepoArgs;
-pub use run_args::{BashArgs, ExecArgs, GitArgs};
+pub use run_args::{BashArgs, ExecArgs, GitArgs, RunArgs};
 pub use script_args::ScriptArgs;
 pub use shell::{Shell, resolve_shell, shell_bin};
 
@@ -111,6 +112,9 @@ pub enum GitterCommand {
     /// Run a script file in each repository
     #[command(visible_alias = "s")]
     Script(ScriptArgs),
+
+    /// Run a command that you saved in your configuration file, or list them
+    Run(RunArgs),
 
     /// Record, sync and check the workspace repositories in a metafile
     Meta(MetaArgs),

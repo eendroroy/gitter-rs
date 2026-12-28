@@ -4,6 +4,8 @@
 
 Commands for common tasks. Try the ones that change something with `--dry-run` first: it goes right after `gitter`, as in `gitter --dry-run -f 'behind:' pull`.
 
+To keep one of them, [save it under a name](commands.md#save-commands).
+
 ## See what needs attention
 
 ```sh

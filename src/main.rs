@@ -1,6 +1,7 @@
 #[macro_use]
 mod placeholder;
 mod cli;
+mod config;
 mod directory;
 mod help;
 mod macros;
@@ -11,7 +12,7 @@ mod style;
 use crate::cli::gitter::{
     GitArgs, GitterCommand, HowArgs, command as command_line, parse_args, reject_mistyped,
 };
-use crate::cli::processor::{bash, completion, exec, git, help, list, meta, script};
+use crate::cli::processor::{bash, completion, exec, git, help, list, meta, run, script};
 use crate::style::Palette;
 use clap::error::ErrorKind;
 use std::sync::LazyLock;
@@ -66,6 +67,7 @@ async fn main() {
         GitterCommand::Bash(args) => bash(repo, output, &args).await,
         GitterCommand::Script(args) => script(repo, output, &args).await,
         GitterCommand::Meta(args) => meta(repo, &args).await,
+        GitterCommand::Run(_) => run(),
         GitterCommand::Completion(args) => completion(&args),
         GitterCommand::Help(args) => help(&args),
     }

@@ -1,29 +1,59 @@
 use super::command::command_without_variables;
+use super::saved::saved_command_line;
 use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
+use crate::config::config;
+use crate::print_error;
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
-use clap::{Arg, Command, FromArgMatches, ValueEnum};
+use clap::{Arg, ArgMatches, Command, FromArgMatches, ValueEnum};
 use std::any::TypeId;
 use std::ffi::OsString;
 use std::path::PathBuf;
+use std::sync::OnceLock;
+
+static COMMAND_LINE: OnceLock<Vec<OsString>> = OnceLock::new();
+
+/// The arguments that count: for `gitter run`, those that the saved command stands for.
+pub fn argv() -> &'static [OsString] {
+    COMMAND_LINE.get().map_or(&[], Vec::as_slice)
+}
 
 /// Parses the command line, or exits with a message.
 pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     let args: Vec<OsString> = args.into_iter().collect();
+    let (matches, args) = match parse(&args) {
+        matches if let Some(saved) = saved_command_line(&matches) => (parse(&saved), saved),
+        matches => (matches, args),
+    };
+    let mut matches = matches;
+    COMMAND_LINE.get_or_init(|| args);
+    let path = reject_unused(&matches);
+    let mut cli = Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit());
+    merge_how(&mut cli, &path);
+    cli
+}
+
+fn parse(args: &[OsString]) -> ArgMatches {
     // Not only once the arguments are parsed, as clap prints help and errors before that.
-    let given = Given::read(&args);
+    let given = Given::read(args);
     anstream::ColorChoice::from(given.color).write_global();
+    if !given.no_repos
+        && let Err(e) = config()
+    {
+        print_error!("{e}");
+        std::process::exit(2);
+    }
     let parse = |args: &[OsString]| {
         let command = if given.no_repos { command_without_variables() } else { command() };
         command.try_get_matches_from(expand_attached_values(args.to_vec()))
     };
-    let mut matches = parse(&args).unwrap_or_else(|mut error| {
+    parse(args).unwrap_or_else(|mut error| {
         add_variable(&mut error);
         if given.for_git {
             add_git_tip(&mut error);
         }
         if error.use_stderr()
-            && let Some((index, option)) = command_as_value(&args)
+            && let Some((index, option)) = command_as_value(args)
             // The value was taken for a command, whose own errors would hide that it is missing.
             && let Err(mut error) = parse(&args[..index])
         {
@@ -33,11 +63,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
             error.exit()
         }
         error.exit()
-    });
-    let path = reject_unused(&matches);
-    let mut cli = Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit());
-    merge_how(&mut cli, &path);
-    cli
+    })
 }
 
 /// What can be read without clap, also if the arguments are not valid.

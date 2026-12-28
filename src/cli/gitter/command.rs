@@ -1,4 +1,5 @@
 use super::Gitter;
+use crate::config::config;
 use clap::{Command, CommandFactory};
 
 const SEARCH: [&str; 1] = ["max_depth"];
@@ -25,6 +26,13 @@ fn build(variables: bool) -> Command {
             arg.env(None)
         } else {
             arg
+        }
+    });
+    let config = if variables { config().ok() } else { None };
+    root = root.mut_args(|arg| {
+        match config.zip(arg.get_long()).and_then(|(config, long)| config.default_for(long)) {
+            Some(value) => arg.default_value(value),
+            None => arg,
         }
     });
 

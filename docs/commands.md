@@ -138,6 +138,46 @@ Arguments for the script go after `--`, so that they are not mistaken for option
 
 Use `-P` or `--placeholder` to evaluate placeholders in the script contents before running the script. Without it, the script file is run as-is. The script runs in the directory of each repository.
 
+## Save commands
+
+Commands that you use often can have a name. Save them in your configuration file, `~/.config/gitter/config.toml`:
+
+```toml
+[commands.update]
+about = "Pull everything that is clean and behind"
+filter = "behind: && !dirty:"
+jobs = 8
+run = ["git", "pull", "--ff-only"]
+```
+
+```toml
+[commands.todo]
+plain = true
+run = ["bash", "git grep -n TODO | head -5"]
+```
+
+```sh
+gitter run update
+gitter run update --dry-run
+gitter -f 'name:api' run update
+gitter run update -- --rebase
+gitter run
+```
+
+`gitter run` without a name lists them, with the text of `about`.
+
+`run` is what you would write after `gitter`, with each argument on its own: `["exec", "cargo", "test"]` for a program, `["bash", "..."]` for shell code, or `["list", "--tree"]`. It must start with a command of `gitter`, such as `git`. No shell takes the list apart, and placeholders work as usual.
+
+The other settings are the [common options](options.md) by their long names, without the two hyphens: `max-depth = 4`, `sort = "time"`, `reverse = true`. `--color` cannot be saved.
+
+An option on the command line wins over the saved one, before `run` or after the name. If both have a filter, only repositories that match both are used. Arguments after `--` go to the end of the command.
+
+### The configuration file
+
+It is in `$XDG_CONFIG_HOME/gitter` if that variable is set. Otherwise, it is in `~/.config/gitter` on Linux and macOS, and in `%APPDATA%\gitter` on Windows. It can also set [defaults](options.md#defaults) for options. A mistake in the file is an error, so that nothing runs with the wrong options.
+
+`gitter` never reads commands from a workspace or a metafile, as those can come from someone else.
+
 ## Get the results as JSON
 
 With `--json`, `git`, `exec`, `bash` and `script` print one array instead of text, once all commands have ended:
