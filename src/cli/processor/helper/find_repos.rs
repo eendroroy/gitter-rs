@@ -1,5 +1,6 @@
 use crate::cli::gitter::RepoArgs;
 use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::failed::only_failed;
 use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
 use crate::repository::filter_repositories::parse_filter;
@@ -26,8 +27,11 @@ pub async fn find_repos_with(
 ) -> Repositories {
     let sort = sort_template(&repo.sort);
     let base_path = open_directory(&repo.directory);
-    let repositories = find_repo_dirs(&base_path, repo.max_depth);
     let filter = repo.filter.as_deref().map(parse_filter);
+    let mut repositories = find_repo_dirs(&base_path, repo.max_depth);
+    if repo.failed {
+        repositories = only_failed(repositories, &base_path);
+    }
     let display = needed_for(sort)
         | extra
         | if info { needed_for(&repo.info_template) } else { Needed::NONE };
@@ -79,6 +83,10 @@ pub fn warn_unknown_placeholders(option: &str, template: &str) {
 /// Says why there is nothing to show or to run in, which would otherwise look like success.
 pub fn note_if_none(repo: &RepoArgs, repos: &Repositories) {
     if !repos.props.is_empty() {
+        return;
+    }
+    if repo.failed && repos.total == 0 {
+        eprintln!("None of the repositories in which a command failed was found.");
         return;
     }
     if repos.total > 0 {

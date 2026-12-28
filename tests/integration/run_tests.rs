@@ -607,3 +607,82 @@ fn timeout_needs_a_time() {
     assert!(status == 2 && err.contains("`gitter list` does not use --timeout"), "{err}");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn failed_runs_again_only_where_it_failed() {
+    let root = workspace("failed");
+    let state = root.join("state");
+    fs::create_dir_all(root.join("ws")).unwrap();
+    for repo in ["apps", "libs", "tool"] {
+        fs::rename(root.join(repo), root.join("ws").join(repo)).unwrap();
+    }
+    let run_in = |ws: &str, args: &[&str]| {
+        let mut command = Command::cargo_bin("gitter").unwrap();
+        command.current_dir(root.join(ws)).env("XDG_STATE_HOME", &state);
+        if !args.contains(&"ls") && !args.contains(&"meta") {
+            command.arg("--plain");
+        }
+        let output = command.args(args).output().unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+    };
+    let run = |args: &[&str]| run_in("ws", args);
+    let echo = ["--failed", "-n", "exec", "true", "{_name_}"];
+    let planned = || run(&echo).1;
+    let test = "echo {_name_}; test -e ok";
+
+    // Not everywhere if nothing is known.
+    let (status, out, err) = run(&["--failed", "exec", "echo", "x"]);
+    assert_eq!((status, out.as_str()), (1, ""));
+    assert!(err.starts_with("error: no failed command is known in "), "{err}");
+
+    fs::write(root.join("ws/tool/ok"), "").unwrap();
+    assert_eq!(run(&["bash", test]).0, 1);
+    // A dry run and a list change nothing.
+    assert_eq!(planned(), "$ true web\n$ true api\n");
+    assert_eq!(run(&["ls", "--failed", "-t", "{_name_}"]).1, "web\napi\n");
+    let (_, _, err) = run(&echo);
+    assert!(err.starts_with("Only where a command failed on 20"), "{err}");
+
+    // Repair one. The other one still counts if a filter leaves it out.
+    fs::write(root.join("ws/apps/web/ok"), "").unwrap();
+    let (status, out, _) = run(&["--failed", "-f", "name:web", "bash", test]);
+    assert_eq!((status, out.as_str()), (0, "web\n"));
+    assert_eq!(planned(), "$ true api\n");
+    // Another workspace has its own.
+    fs::create_dir_all(root.join("other")).unwrap();
+    assert_eq!(run_in("other", &echo).0, 1);
+    // Nothing was run, so nothing changes.
+    assert_eq!(run(&["-f", "name:none", "exec", "true"]).0, 0);
+    assert_eq!(planned(), "$ true api\n");
+    // Without a failure, nothing is left.
+    fs::write(root.join("ws/libs/api/ok"), "").unwrap();
+    assert_eq!(run(&["--failed", "bash", test]).1, "api\n");
+    assert_eq!(run(&echo).0, 1);
+    assert_eq!(fs::read_dir(state.join("gitter/failed")).unwrap().count(), 0);
+
+    // Skipped ones count too, also with JSON and several at once.
+    for more in [&["--fail-fast"][..], &["--fail-fast", "--json"], &["--fail-fast", "--timeout=9s"]]
+    {
+        assert_eq!(run(&[more, &["bash", "test {_name_} = tool"]].concat()).0, 1);
+        assert_eq!(planned(), "$ true web\n$ true api\n", "{more:?}");
+    }
+    let (_, out, _) = run(&["--failed", "--json", "exec", "false"]);
+    let list: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(list.as_array().unwrap().len(), 2);
+    // One that is gone is named, and forgotten with the next run.
+    fs::remove_dir_all(root.join("ws/libs")).unwrap();
+    let (_, out, err) = run(&echo);
+    assert!(out == "$ true web\n" && err.contains("warning: ./libs/api was not found"), "{err}");
+    assert_eq!(run(&["--failed", "exec", "true"]).0, 0);
+    assert_eq!(run(&echo).0, 1);
+
+    // Nothing was written into the workspace, and a place that cannot be written is a warning.
+    assert_eq!(fs::read_dir(root.join("ws")).unwrap().count(), 2);
+    fs::remove_dir_all(&state).unwrap();
+    fs::write(&state, "").unwrap();
+    let (status, _, err) = run(&["exec", "false"]);
+    assert!(status == 1 && err.contains("warning: cannot save for --failed"), "{err}");
+    assert!(run(&["--failed", "meta"]).2.contains("does not use --failed"));
+    fs::remove_dir_all(root).unwrap();
+}

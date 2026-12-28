@@ -34,6 +34,8 @@ gitter -f 'behind: && !dirty:' pull --ff-only
 
 `behind:` compares with what was fetched last, and `--fetch` fetches first. The filter also leaves out repositories without an upstream, in which `git pull` would fail.
 
+If some of them failed, for example because of the network, try only those again: `gitter --failed pull --ff-only`.
+
 ## Work with a group of repositories
 
 ```sh

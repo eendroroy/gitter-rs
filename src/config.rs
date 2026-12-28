@@ -47,7 +47,7 @@ pub fn path() -> Option<PathBuf> {
 }
 
 /// The directory of gitter in the one that `variable` names, or else in the usual one.
-fn user_directory(variable: &str, in_home: &str, on_windows: &str) -> Option<PathBuf> {
+pub fn user_directory(variable: &str, in_home: &str, on_windows: &str) -> Option<PathBuf> {
     // The specification of these variables says to ignore relative paths, which would lead into
     // the workspace.
     let absolute =

@@ -1,6 +1,6 @@
 use super::run_parallel::run_parallel;
-use super::run_per_repo::problem;
-use crate::cli::gitter::OutputArgs;
+use super::run_per_repo::{problem, save_failed};
+use crate::cli::gitter::{OutputArgs, RepoArgs};
 use crate::repository::repositories::{Properties, Repositories};
 use anstream::adapter::strip_str;
 use anstream::println;
@@ -10,6 +10,7 @@ use std::process::{Command, Stdio};
 /// `run_per_repo` with `--json`: the results are one array, and nothing else is printed. It has an
 /// entry for each repository, also for those that `--fail-fast` skipped.
 pub fn run_json(
+    repo: &RepoArgs,
     output: &OutputArgs,
     repos: &Repositories,
     build: impl FnMut(&Properties) -> (String, Command),
@@ -31,7 +32,7 @@ pub fn run_json(
         })
         .collect();
 
-    let mut failed = false;
+    let mut succeeded = vec![false; results.len()];
     if !output.dry_run {
         commands.iter_mut().for_each(|command| {
             command.stdout(if output.quiet { Stdio::null() } else { Stdio::piped() });
@@ -41,7 +42,7 @@ pub fn run_json(
             let problem = problem(&finished.status);
             let code = finished.status.as_ref().ok().and_then(|status| status.code());
             let (stdout, stderr) = finished.texts();
-            failed |= problem.is_some();
+            succeeded[index] = problem.is_none();
             let result = &mut results[index];
             result["status"] = code.into();
             // An exit status says enough by itself.
@@ -51,10 +52,11 @@ pub fn run_json(
             }
             result["stderr"] = stderr.into();
         });
+        save_failed(repo, repos, |index| succeeded[index]);
     }
 
     println!("{:#}", Value::from(results));
-    if failed {
+    if !output.dry_run && succeeded.contains(&false) {
         std::process::exit(1);
     }
 }

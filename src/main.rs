@@ -3,6 +3,7 @@ mod placeholder;
 mod cli;
 mod config;
 mod directory;
+mod failed;
 mod help;
 mod macros;
 mod meta;

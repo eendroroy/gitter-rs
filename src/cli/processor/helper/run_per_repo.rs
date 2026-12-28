@@ -3,6 +3,7 @@ use crate::cli::processor::helper::run_json::run_json;
 use crate::cli::processor::helper::run_parallel::run_parallel;
 use crate::cli::processor::helper::{note_if_none, warn_unknown_placeholders};
 use crate::cli::processor::report::{Columns, Mark, Report};
+use crate::failed;
 use crate::repository::print_info::print_info_line;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::style::reason;
@@ -10,6 +11,13 @@ use anstream::{eprintln, println};
 use colored::Colorize;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
+
+/// Remembers for `--failed` where a command did not succeed, also where it was skipped.
+pub fn save_failed(repo: &RepoArgs, repos: &Repositories, succeeded: impl Fn(usize) -> bool) {
+    let results = repos.props.iter().enumerate();
+    let results = results.map(|(index, props)| (props.repo_path.clone().into(), succeeded(index)));
+    failed::save(&repo.directory, repo.failed, results);
+}
 
 /// Why a command counts as failed, or `None` if it does not.
 pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
@@ -32,7 +40,7 @@ where
     F: FnMut(&Properties) -> (String, Command),
 {
     if output.json {
-        return run_json(output, repos, build);
+        return run_json(repo, output, repos, build);
     }
     note_if_none(repo, repos);
     let show_info = output.shows_info();
@@ -69,7 +77,7 @@ where
         let Some(problem) = problem(&status) else {
             return true;
         };
-        failures.push((repos.props[index].shown_repo(), problem));
+        failures.push((index, problem));
         false
     };
 
@@ -112,7 +120,16 @@ where
         eprintln!("{count} {word} {}", "(dry run, nothing run)".dimmed());
     }
 
+    if !output.dry_run {
+        let succeeded =
+            |index| index < ended && failures.iter().all(|(failed, _)| *failed != index);
+        save_failed(repo, repos, succeeded);
+    }
+
     if !failures.is_empty() {
+        let path = |index: usize| repos.props[index].shown_repo();
+        let failures: Vec<_> =
+            failures.into_iter().map(|(index, problem)| (path(index), problem)).collect();
         if separate {
             eprintln!();
         }

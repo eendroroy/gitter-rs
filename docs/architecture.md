@@ -30,6 +30,7 @@ run_per_repo              run the command in each repository, list failures
 | `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
 | `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. |
 | `config.rs` | The configuration file of the user. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. |
+| `failed.rs` | Remembers where the last command failed, for `--failed`. |
 | `directory` | Finds repositories, and reads `.gitterignore`. |
 | `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters, sort orders, and the output of `list`. `helper` reads each detail with [git2](https://docs.rs/git2). |
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |

@@ -52,6 +52,15 @@ fn build(variables: bool) -> Command {
     hide(&mut root, &["help"], &[&["directory"]]);
     hide(&mut root, &["completion"], &[&["directory", "color"]]);
 
+    let meta = root.find_subcommand("meta").expect("a command of gitter");
+    let names: Vec<_> = meta.get_subcommands().map(|c| c.get_name().to_string()).collect();
+    for path in [&["meta"][..], &["help"], &["completion"]] {
+        hide(&mut root, path, &[&["failed"]]);
+    }
+    for name in &names {
+        hide(&mut root, &["meta", name], &[&["failed"]]);
+    }
+
     root.build(); // gives the commands the other common options
     root
 }

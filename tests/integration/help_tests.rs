@@ -160,7 +160,8 @@ mod commands {
 
     #[test]
     fn help_leaves_out_common_options_without_effect() {
-        let find = ["pwd", "max-depth", "info-template", "filter", "align", "sort", "reverse"];
+        let find =
+            ["pwd", "max-depth", "info-template", "filter", "failed", "align", "sort", "reverse"];
         let print = ["show-command", "show-info", "quiet"];
         let run = [&find[..], &print, &["color"]].concat();
         let status = ["pwd", "max-depth", "filter", "align", "sort", "reverse", "color"];
@@ -170,6 +171,7 @@ mod commands {
             (&["exec"], &run),
             (&["bash"], &run),
             (&["script"], &run),
+            (&["run"], &run),
             (&["list"], &[&find[..], &["color"]].concat()),
             (&["meta"], &status),
             (&["meta", "status"], &status),

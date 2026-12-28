@@ -19,7 +19,8 @@ You can now find work that you have not pushed, group your projects with tags, a
 - `--timeout` stops a command that takes too long, with the programs it started, and goes on with the other projects: `gitter --timeout 30s fetch`.
 - `gitter ls --fetch` and `gitter meta --fetch` run `git fetch` in all projects first, so that they compare with what the remotes have now: `gitter ls --fetch -f 'behind:'`.
 - `gitter run` runs commands that you saved under a name, with their options and filter, and lists them without a name. Save them in `~/.config/gitter/config.toml`; see [how](docs/commands.md#save-commands). If you have a Git alias called `run`, write `gitter git run`.
-- The same file can set the defaults that the `GITTER_` variables set.
+- `--failed` runs a command only where the last one failed or was skipped: `gitter --failed pull`. `gitter ls --failed` lists those projects.
+- The configuration file can also set the defaults that the `GITTER_` variables set.
 
 ### Changed
 

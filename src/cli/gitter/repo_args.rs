@@ -44,6 +44,13 @@ pub struct RepoArgs {
     #[arg(short, long, value_name = "EXPRESSION", value_hint = ValueHint::Other, global = true)]
     pub filter: Option<String>,
 
+    /// Only the repositories in which the last command failed or was skipped
+    ///
+    /// It counts what git, exec, bash or script ran in the same directory. Works together with
+    /// --filter.
+    #[arg(long, global = true)]
+    pub failed: bool,
+
     /// Align the columns
     ///
     /// The variable GITTER_ALIGN sets another default.

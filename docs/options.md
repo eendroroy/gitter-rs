@@ -11,6 +11,7 @@ A command stops with an error if you give it an option that it does not use, suc
 | `-C`, `--pwd <DIRECTORY>` | Search this workspace directory instead of the current directory. |
 | `-d`, `--max-depth <N>` | How deep to look for repositories: `1` finds those directly in the workspace, `2` also those one directory further down, and so on. Defaults to `2`. Repositories inside other repositories are found too. |
 | `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
+| `--failed` | Include only repositories in which the last command failed or was skipped. See [run again where it failed](#run-again-where-it-failed). |
 | `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}`. |
 | `-s`, `--sort <ORDER>` | Sort by a detail, such as `time` or `size`, or by a template. Defaults to `path`: the workspace itself, then the least nested, then by path and name. See [sorting and templates](#sorting-and-templates). |
 | `-r`, `--reverse` | Reverse the selected sort order. |
@@ -125,6 +126,20 @@ An empty line separates the repositories, except in a dry run and with `-q`. Wit
 The command after `$` is quoted for POSIX shells such as `sh`, `bash` and `zsh`, so you can copy it. It shows the values of placeholders as plain text, even inside code for a shell, so check it before you paste it if a name may contain special characters.
 
 `-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.
+
+## Run again where it failed
+
+After a failure, `--failed` selects the repositories in which the command failed, or was skipped because of `--fail-fast`:
+
+```sh
+gitter -j8 pull
+gitter ls --failed
+gitter --failed pull
+```
+
+It is about the last run of `git`, `exec`, `bash` or `script` in the same workspace directory, whatever the command was. `gitter` says when that was. A run without failures leaves nothing to repeat, and `gitter --failed` is then an error, instead of running everywhere. A dry run, `list` and `meta` do not count as a run, so use `gitter ls --failed` to look at the repositories first.
+
+`--failed` works together with `--filter`. Repositories that the filter leaves out then are still remembered. The paths are saved in `$XDG_STATE_HOME/gitter`, or else in `~/.local/state/gitter` on Linux and macOS and `%LOCALAPPDATA%\gitter` on Windows, never in the workspace.
 
 ## Time limit
 
