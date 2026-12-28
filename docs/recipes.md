@@ -33,6 +33,16 @@ gitter -f 'behind: && !dirty:' pull --ff-only
 
 `behind:` compares with what was fetched last, so fetch first. The filter also leaves out repositories without an upstream, in which `git pull` would fail.
 
+## Work with a group of repositories
+
+```sh
+gitter meta dump                                # record the repositories, if you have not yet
+gitter meta tag backend libs/api apps/server
+gitter -f 'tag:backend' fetch
+```
+
+See [tags](metafile.md#tags).
+
 ## Start a branch in several repositories
 
 ```sh

@@ -1,7 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path};
 
-pub const META_VERSION: u32 = 1;
+/// The newest version that can be read. Files get the oldest one that has all they need, so that
+/// older versions of gitter can read them too: 2 is only for tags, which 1 would lose.
+pub const META_VERSION: u32 = 2;
 
 /// A repository recorded in the metafile. `path` is the repository directory
 /// relative to the workspace, using `/` separators and no leading `./`.
@@ -11,6 +13,8 @@ pub struct Metadata {
     pub path: String,
     pub url: String,
     pub branch: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub tags: Vec<String>,
 }
 
 /// Also reads the pre-versioned layout where `path` was the parent directory and `name` the leaf.
@@ -22,6 +26,8 @@ struct RawMetadata {
     url: String,
     #[serde(default)]
     branch: Option<String>,
+    #[serde(default)]
+    tags: Vec<String>,
 }
 
 impl From<RawMetadata> for Metadata {
@@ -34,6 +40,7 @@ impl From<RawMetadata> for Metadata {
             path,
             url: raw.url,
             branch: raw.branch,
+            tags: raw.tags,
         }
     }
 }
@@ -44,6 +51,7 @@ impl Metadata {
             path: normalize_path(path),
             url: url.to_string(),
             branch,
+            tags: Vec::new(),
         }
     }
 
@@ -62,7 +70,19 @@ impl Metadata {
         if self.branch.as_deref().is_some_and(|b| b.starts_with('-')) {
             return Err(format!("branch of {:?} must not start with '-'", self.path));
         }
+        if let Some(tag) = self.tags.iter().find(|tag| !is_tag(tag)) {
+            return Err(format!(
+                "tag {tag:?} of {:?} must have only letters, digits and any of `-_./`, and start \
+                 with a letter or digit",
+                self.path
+            ));
+        }
         Ok(())
+    }
+
+    /// The tags as people and commands get them.
+    pub fn tags_text(&self) -> String {
+        self.tags.join(",")
     }
 
     pub fn name(&self) -> &str {
@@ -79,13 +99,19 @@ pub struct MetaFile {
 }
 
 fn default_version() -> u32 {
-    META_VERSION
+    1
+}
+
+/// So that a tag needs no quotes in a filter, and a list of them is clear.
+fn is_tag(tag: &str) -> bool {
+    tag.starts_with(char::is_alphanumeric)
+        && tag.chars().all(|c| c.is_alphanumeric() || "-_./".contains(c))
 }
 
 impl Default for MetaFile {
     fn default() -> Self {
         MetaFile {
-            version: META_VERSION,
+            version: default_version(),
             repos: vec![],
         }
     }

@@ -30,6 +30,10 @@ pub enum MetaCommand {
     /// Remove repositories from the metafile (never deletes them from disk)
     #[command(visible_alias = "rm")]
     Remove(MetaRemoveArgs),
+    /// Give repositories of the metafile a tag, for the filter `tag:`
+    Tag(MetaTagArgs),
+    /// Take a tag away from repositories of the metafile
+    Untag(MetaTagArgs),
     /// Record the repositories found in the workspace
     #[command(alias = "save")]
     Dump(MetaDumpArgs),
@@ -69,6 +73,7 @@ impl MetaArgs {
             MetaCommand::Init(args) => Some(&mut args.dry_run),
             MetaCommand::Add(args) => Some(&mut args.dry_run),
             MetaCommand::Remove(args) => Some(&mut args.dry_run),
+            MetaCommand::Tag(args) | MetaCommand::Untag(args) => Some(&mut args.dry_run),
             MetaCommand::Dump(args) => Some(&mut args.dry_run),
             MetaCommand::Sync(args) => Some(&mut args.dry_run),
             MetaCommand::Status(_) | MetaCommand::List(_) => None,
@@ -105,6 +110,10 @@ pub struct MetaAddArgs {
     #[arg(short, long, value_hint = ValueHint::Other)]
     pub branch: Option<String>,
 
+    /// Tag for the filter `tag:`; can be given several times
+    #[arg(long = "tag", value_name = "TAG", value_hint = ValueHint::Other)]
+    pub tags: Vec<String>,
+
     /// Clone the repository right away
     #[arg(long)]
     pub clone: bool,
@@ -118,6 +127,21 @@ pub struct MetaAddArgs {
 pub struct MetaRemoveArgs {
     /// Repository paths or names to remove
     #[arg(required = true, value_name = "REPO", value_hint = ValueHint::Other)]
+    pub repos: Vec<String>,
+
+    /// Show what would change, without changing it
+    #[arg(short = 'n', long)]
+    pub dry_run: bool,
+}
+
+#[derive(Args, Debug)]
+pub struct MetaTagArgs {
+    /// The tag: letters, digits and any of `-_./`
+    #[arg(value_hint = ValueHint::Other)]
+    pub tag: String,
+
+    /// Repository paths or names; without any, those that match --filter
+    #[arg(value_name = "REPO", value_hint = ValueHint::Other)]
     pub repos: Vec<String>,
 
     /// Show what would change, without changing it

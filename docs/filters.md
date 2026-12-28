@@ -12,7 +12,7 @@ gitter list -f '!(name:test+ || name:temp+)'
 
 An empty filter is an error, so that a variable without a value, as in `-f "$FILTER"`, does not select every repository.
 
-Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `unpushed`, `upstream`, `stash`, `state`, `remote`, and `author`. For text values:
+Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `unpushed`, `upstream`, `tag`, `stash`, `state`, `remote`, and `author`. For text values:
 
 | Pattern | Match |
 | --- | --- |
@@ -41,6 +41,8 @@ gitter list -f 'active:2d'
 `<duration` means newer than the duration; `>duration` means older. An unprefixed duration matches commits approximately that age (within one minute).
 
 `ahead:`, `behind:`, `unpushed:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL of any remote and `author:` the latest commit author's name or email, using the text patterns above.
+
+`tag:` matches repositories by their [tags](metafile.md#tags) in the metafile, such as `tag:backend`. It has nothing to do with the tags of Git. `tag:` alone matches those with any tag. Without a metafile, it is an error.
 
 `unpushed:` counts the commits of all local branches, and of a detached `HEAD`, that are on no remote. Unlike `ahead:`, it also finds a branch that was never pushed. In a repository without a remote, that is every commit; a mirror has no count and never matches.
 

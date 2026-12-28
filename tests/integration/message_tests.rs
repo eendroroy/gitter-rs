@@ -144,7 +144,7 @@ fn errors_name_the_problem_and_what_to_do() {
         ),
         (
             &["meta", "list", "--file", "new.toml"],
-            "metafile new.toml has version 99, but this gitter supports up to 1".into(),
+            "metafile new.toml has version 99, but this gitter supports up to 2".into(),
         ),
         (
             &["meta", "init", "--file", "bad.toml"],

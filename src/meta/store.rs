@@ -45,7 +45,12 @@ pub fn load_or_default(path: &Path) -> Result<MetaFile, String> {
 }
 
 pub fn write(path: &Path, data: &MetaFile) -> Result<(), String> {
-    let content = toml::to_string_pretty(data).map_err(|e| e.to_string())?;
+    let version = if data.repos.iter().any(|repo| !repo.tags.is_empty()) { 2 } else { 1 };
+    let data = MetaFile {
+        version,
+        repos: data.repos.clone(),
+    };
+    let content = toml::to_string_pretty(&data).map_err(|e| e.to_string())?;
     fs::write(path, content)
         .map_err(|e| format!("cannot write metafile {}: {}", path.display(), reason(&e)))
 }

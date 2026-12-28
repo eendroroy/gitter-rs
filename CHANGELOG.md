@@ -10,6 +10,7 @@ What changed in each version of `gitter`, newest first.
 
 - `unpushed:` finds projects with commits that are on no remote, also on a branch that was never pushed: `gitter ls -f 'unpushed:'`. `{_unpushed_}` shows how many, `--sort unpushed` sorts by it, and `gitter list --long` and `--json` have it too.
 - `upstream:` finds projects by the upstream of the current branch. `upstream:gone` means that it was deleted, often after a merge.
+- Tags group projects in the metafile: `gitter meta tag backend libs/api apps/server`, and then `gitter -f 'tag:backend' pull`. `gitter meta untag` takes them away, `gitter meta add --tag` sets them at once, and `{_tags_}` shows them. Older versions of `gitter` cannot read a metafile with tags; without tags, nothing changes.
 
 ## [0.5.0] - 2026-12-28
 

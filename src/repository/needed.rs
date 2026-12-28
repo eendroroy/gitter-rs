@@ -21,7 +21,10 @@ impl Needed {
 
     pub const UNPUSHED: Needed = Needed(1 << 14);
 
-    pub const ALL: Needed = Needed((1 << 15) - 1);
+    /// From the metafile, not from the repository.
+    pub const TAGS: Needed = Needed(1 << 15);
+
+    pub const ALL: Needed = Needed((1 << 16) - 1);
 
     pub fn has(self, other: Needed) -> bool {
         self.0 & other.0 != 0
@@ -49,6 +52,7 @@ impl Needed {
             "size" => Self::SIZE,
             "language" => Self::LANGUAGE,
             "upstream" | "ahead" | "behind" => Self::TRACKING,
+            "tags" => Self::TAGS,
             "unpushed" => Self::UNPUSHED,
             "state" | "shallow" => Self::STATE,
             "remote:c" | "tag:c" | "worktree:c" | "stash:c" => Self::COUNTS,

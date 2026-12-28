@@ -12,6 +12,7 @@ use crate::repository::needed::Needed;
 use crate::repository::sort::sort_key;
 use crate::style::display_width;
 use std::cmp::max;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tokio::sync::Semaphore;
@@ -65,7 +66,11 @@ pub struct Properties {
     pub tag_count: usize,
     pub worktree_count: usize,
     pub stash_count: usize,
+    pub tags: Vec<String>, // from the metafile
 }
+
+/// The tags of the metafile, by the path of the repository.
+pub type Tags = HashMap<PathBuf, Vec<String>>;
 
 /// Stands for a value that a repository does not have, in info lines.
 const MISSING: &str = "-";
@@ -97,6 +102,10 @@ impl Properties {
 
     pub fn lines_of_code(&self) -> usize {
         self.languages.iter().map(|(_, lines)| lines).sum()
+    }
+
+    pub fn tags_text(&self) -> String {
+        self.tags.join(",")
     }
 
     /// The branch as info lines show it.
@@ -273,6 +282,7 @@ pub struct PropertyLengths {
     pub tag_count: usize,
     pub worktree_count: usize,
     pub stash_count: usize,
+    pub tags: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -323,12 +333,17 @@ impl Repositories {
         path: &Path,
         filter: Option<&Filter>,
         display: Needed,
+        tags: Tags,
     ) -> Self {
         let base_path = Arc::new(path.to_owned());
         let first = filter.map_or(display, Filter::needed);
 
-        let mut props =
-            run_bounded(repositories, move |repo| Properties::new(&repo, &base_path, first)).await;
+        let mut props = run_bounded(repositories, move |repo| {
+            let mut props = Properties::new(&repo, &base_path, first)?;
+            props.tags = tags.get(&repo).cloned().unwrap_or_default();
+            Some(props)
+        })
+        .await;
 
         let total = props.len();
         if let Some(filter) = filter {
@@ -412,6 +427,7 @@ impl Repositories {
             self.lens.remote_count = max(self.lens.remote_count, digit_len(s.remote_count));
             self.lens.tag_count = max(self.lens.tag_count, digit_len(s.tag_count));
             self.lens.worktree_count = max(self.lens.worktree_count, digit_len(s.worktree_count));
+            self.lens.tags = max(self.lens.tags, display_width(or_missing(&s.tags_text())));
             self.lens.stash_count = max(self.lens.stash_count, digit_len(s.stash_count));
         });
     }

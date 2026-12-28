@@ -10,7 +10,15 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
     let recorded = load_or_fail(file).repos;
     let repos = matching(repo, &recorded);
     if args.json {
-        println!("{:#}", json!(repos));
+        let all = repos.iter().map(|meta| {
+            json!({
+                "path": meta.path,
+                "url": meta.url,
+                "branch": meta.branch,
+                "tags": meta.tags,
+            })
+        });
+        println!("{:#}", all.collect::<serde_json::Value>());
         return;
     }
     if repos.is_empty() {
@@ -19,6 +27,10 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
     }
     let columns = Columns::of(repo, &repos);
     for meta in &repos {
-        println!("{}", columns.line(meta, &STYLE.remote_fetch.apply(&meta.url)));
+        let mut note = STYLE.remote_fetch.apply(&meta.url);
+        if !meta.tags.is_empty() {
+            note += &format!("  {}", STYLE.tags.apply(&meta.tags_text()));
+        }
+        println!("{}", columns.line(meta, &note));
     }
 }

@@ -1,7 +1,7 @@
 use super::{fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
-use crate::cli::processor::helper::find_repos;
+use crate::cli::processor::helper::find_repos_with;
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{MetaFile, Metadata, store};
@@ -25,7 +25,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     }
 
     let mut skipped = Vec::new();
-    let found = find_repos(repo, false, Needed::REMOTE | Needed::BRANCH).await;
+    let found = find_repos_with(repo, file, false, Needed::REMOTE | Needed::BRANCH).await;
     for status in found.props.iter() {
         let Ok(relative) = Path::new(&status.repo_path).strip_prefix(&base) else {
             continue;
@@ -40,7 +40,11 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         }
 
         let branch = status.on_branch.then(|| status.branch.clone());
-        let meta = Metadata::new(&path, &status.remote_fetch, branch);
+        let mut meta = Metadata::new(&path, &status.remote_fetch, branch);
+        // Only the metafile knows them.
+        if let Some(was) = old.iter().find(|was| was.path == meta.path) {
+            meta.tags = was.tags.clone();
+        }
         match data.repos.iter_mut().find(|m| m.path == meta.path) {
             Some(existing) => *existing = meta,
             None => data.repos.push(meta),

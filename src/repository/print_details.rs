@@ -76,6 +76,9 @@ pub fn print_details(p: &Properties, style: &Palette) {
         let word = if p.lines_of_code() == 1 { "line" } else { "lines" };
         field("code", &format!("{} {word}  {languages}", p.lines_of_code()));
     }
+    if !p.tags.is_empty() {
+        field("tags", &style.tags.apply(&p.tags.join(", ")));
+    }
     field("size", or_missing(&p.repo_size));
     field("user", &person(&p.user_name, &p.user_email, style));
 }

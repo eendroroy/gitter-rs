@@ -32,7 +32,7 @@ fn build(variables: bool) -> Command {
     for path in [&["meta"][..], &["meta", "status"], &["meta", "dump"]] {
         hide(&mut root, path, &[&OUTPUT]);
     }
-    for path in [&["meta", "sync"], &["meta", "list"]] {
+    for path in [&["meta", "sync"], &["meta", "list"], &["meta", "tag"], &["meta", "untag"]] {
         hide(&mut root, path, &[&SEARCH, &ORDER, &OUTPUT]);
     }
     for path in [&["meta", "add"], &["meta", "remove"]] {

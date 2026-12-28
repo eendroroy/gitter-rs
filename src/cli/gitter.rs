@@ -32,7 +32,7 @@ pub use how_args::HowArgs;
 pub use list_args::ListArgs;
 pub use meta_args::{
     MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs, MetaRemoveArgs,
-    MetaStatusArgs, MetaSyncArgs,
+    MetaStatusArgs, MetaSyncArgs, MetaTagArgs,
 };
 pub use mistyped::reject_mistyped;
 pub use output_args::OutputArgs;

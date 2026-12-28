@@ -105,6 +105,7 @@ enum FilterType {
     Behind,
     Unpushed,
     Upstream,
+    Tag,
     Stash,
     State,
     Remote,
@@ -125,6 +126,7 @@ impl FilterType {
             "behind" => FilterType::Behind,
             "unpushed" => FilterType::Unpushed,
             "upstream" => FilterType::Upstream,
+            "tag" => FilterType::Tag,
             "stash" => FilterType::Stash,
             "state" => FilterType::State,
             "remote" => FilterType::Remote,
@@ -203,7 +205,7 @@ impl ParsedFilter {
             } else {
                 FilterCondition::CountExact(value_str.parse().ok()?)
             }
-        } else if matches!(filter_type, FilterType::State | FilterType::Upstream)
+        } else if matches!(filter_type, FilterType::State | FilterType::Upstream | FilterType::Tag)
             && value_str.is_empty()
         {
             FilterCondition::Any
@@ -238,6 +240,8 @@ impl ParsedFilter {
                 !repo_prop.upstream_gone.is_empty()
             }
             FilterType::Upstream => self.evaluate_condition(&repo_prop.upstream),
+            FilterType::Tag if repo_prop.tags.is_empty() => self.evaluate_condition(""),
+            FilterType::Tag => repo_prop.tags.iter().any(|tag| self.evaluate_condition(tag)),
             FilterType::Stash => self.evaluate_count(Some(repo_prop.stash_count)),
             FilterType::State => self.evaluate_condition(&repo_prop.repo_state),
             FilterType::Remote if repo_prop.remotes.is_empty() => self.evaluate_condition(""),
@@ -328,6 +332,7 @@ impl Expression {
                 FilterType::Active | FilterType::Author => Needed::COMMIT,
                 FilterType::Ahead | FilterType::Behind | FilterType::Upstream => Needed::TRACKING,
                 FilterType::Unpushed => Needed::UNPUSHED,
+                FilterType::Tag => Needed::TAGS,
                 FilterType::Stash => Needed::COUNTS,
                 FilterType::State => Needed::STATE,
                 FilterType::Remote => Needed::REMOTE,

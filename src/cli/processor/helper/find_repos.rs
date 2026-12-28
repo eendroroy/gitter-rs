@@ -1,18 +1,29 @@
 use crate::cli::gitter::RepoArgs;
 use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
-use crate::print_warn;
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::needed::Needed;
-use crate::repository::repositories::Repositories;
+use crate::repository::repositories::{Repositories, Tags};
 use crate::repository::sort::sort_template;
 use crate::style::tip;
+use crate::{print_error, print_warn};
 use anstream::eprintln;
 use std::path::Path;
 
 /// `extra` lists the properties the caller needs beyond the sort template, and beyond the info
 /// template if `info` says that its line is shown. Some of them take time, such as `{_dirty_}`.
 pub async fn find_repos(repo: &RepoArgs, info: bool, extra: Needed) -> Repositories {
+    find_repos_with(repo, &store::resolve(&repo.directory, &None), info, extra).await
+}
+
+/// `find_repos` with the tags from another metafile than the one of the workspace.
+pub async fn find_repos_with(
+    repo: &RepoArgs,
+    metafile: &Path,
+    info: bool,
+    extra: Needed,
+) -> Repositories {
     let sort = sort_template(&repo.sort);
     let base_path = open_directory(&repo.directory);
     let repositories = find_repo_dirs(&base_path, repo.max_depth);
@@ -21,12 +32,38 @@ pub async fn find_repos(repo: &RepoArgs, info: bool, extra: Needed) -> Repositor
         | extra
         | if info { needed_for(&repo.info_template) } else { Needed::NONE };
     warn_unknown_placeholders("--sort", &repo.sort);
+    let selects = filter.as_ref().is_some_and(|filter| filter.needed().has(Needed::TAGS));
+    let tags = if selects || display.has(Needed::TAGS) {
+        read_tags(metafile, &base_path, selects)
+    } else {
+        Tags::new()
+    };
 
-    let mut repos = Repositories::new(repositories, &base_path, filter.as_ref(), display).await;
+    let mut repos =
+        Repositories::new(repositories, &base_path, filter.as_ref(), display, tags).await;
 
     repos.sort(sort, repo.reverse);
     repos.compute_lengths();
     repos
+}
+
+/// If the filter `selects` by tags, they must be known: without them, `!tag:x` would match every
+/// repository. Otherwise, they are only something to show.
+fn read_tags(metafile: &Path, base: &Path, selects: bool) -> Tags {
+    if !selects && !metafile.exists() {
+        return Tags::new();
+    }
+    match store::load(metafile) {
+        Ok(data) => data.repos.into_iter().map(|meta| (base.join(&meta.path), meta.tags)).collect(),
+        Err(e) if selects => {
+            print_error!("the filter needs the tags of the metafile: {e}");
+            std::process::exit(1);
+        }
+        Err(e) => {
+            print_warn!("no tags: {e}");
+            Tags::new()
+        }
+    }
 }
 
 /// Only for templates. In a command, such text may be meant as it is.

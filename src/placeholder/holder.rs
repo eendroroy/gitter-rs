@@ -315,6 +315,13 @@ define_holders! {
     }
 
     {
+        "tags", "{_tags_}", "Tags from the metafile, separated by commas.",
+
+        |s, _c| s.tags_text(),
+        |s, _c, l| apply_optional(&s.tags_text(), l.map(|i| i.tags), &STYLE.tags)
+    }
+
+    {
         "upstream", "{_upstream_}", "Upstream tracking branch of HEAD (empty if none).",
 
         |s, _c| s.upstream.clone(),
