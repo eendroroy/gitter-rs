@@ -32,6 +32,10 @@ You can now find work that you have not pushed, group your projects with labels,
 - `gitter meta remove` also takes absolute paths, as `gitter meta label` does.
 - **Breaking:** `--json` right after `gitter git` is an option of `gitter` now. To pass it to Git, write `gitter git -- --json`.
 
+### Fixed
+
+- `--max-depth` also counts for bare repositories. They were found one level too deep: `gitter -d1 ls` listed `mirrors/api.git`.
+
 ## [0.5.0] - 2026-12-28
 
 You can now see your projects as a tree, spot the ones with uncommitted changes at a glance, and set your own defaults. `gitter` also stops at mistakes that it used to ignore, before it runs anything in the wrong projects. If you use `gitter` in scripts or aliases, read the lines marked **Breaking** first.

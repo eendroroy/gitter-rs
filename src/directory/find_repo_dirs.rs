@@ -41,6 +41,7 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<
     // The `.gitterignore` files of the directories above the current one, with their depths.
     let mut rules: Vec<(usize, Gitignore)> = Vec::new();
 
+    // One more than asked for, to see the `.git` of repositories at the last level.
     let mut it = WalkDir::new(target_path).max_depth(depth + 1).into_iter();
 
     while let Some(entry_result) = it.next() {
@@ -77,7 +78,9 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<
             continue;
         }
 
-        if entry.file_type().is_dir() && is_git_dir(current_entry_path) {
+        // A bare repository has no `.git` below it, so the last level is too deep for it.
+        let is_too_deep = entry.file_name() != ".git" && current_entry_depth > depth;
+        if entry.file_type().is_dir() && !is_too_deep && is_git_dir(current_entry_path) {
             let repo_path = if entry.file_name() == ".git" {
                 current_entry_path.parent().unwrap_or(current_entry_path)
             } else {

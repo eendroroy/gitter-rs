@@ -296,3 +296,28 @@ fn list_renders_old_commit_age_and_large_repository_size() {
     assert!(fields[1].contains('y') && fields[1].contains("mo"), "{output}");
     assert!(fields[2].trim().ends_with('M') || fields[2].trim().ends_with('G'), "{output}");
 }
+
+#[test]
+fn the_depth_is_the_same_for_bare_repositories() {
+    let workspace = Workspace::new();
+    for level in ["", "a/", "a/b/"] {
+        workspace.add_repo(&format!("{level}normal"));
+        let bare = workspace.0.join(format!("{level}bare.git"));
+        let mut git = Command::new("git");
+        let output =
+            git.envs(crate::GIT_TEST_ENV).args(["init", "-q", "--bare"]).arg(bare).output();
+        assert!(output.unwrap().status.success());
+    }
+    let list = |depth: &str| {
+        let mut gitter = Command::cargo_bin("gitter").unwrap();
+        gitter.envs(crate::GIT_TEST_ENV).current_dir(&workspace.0);
+        let output = gitter.args(["ls", "-t", "{_repo_}", "-d", depth]).output().unwrap();
+        String::from_utf8(output.stdout).unwrap().lines().collect::<Vec<_>>().join(" ")
+    };
+    let levels = ["./bare.git ./normal", "./a/bare.git ./a/normal", "./a/b/bare.git ./a/b/normal"];
+    for (depth, levels) in
+        [("0", &levels[..0]), ("1", &levels[..1]), ("2", &levels[..2]), ("3", &levels)]
+    {
+        assert_eq!(list(depth), levels.join(" "), "{depth}");
+    }
+}
