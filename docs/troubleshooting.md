@@ -27,6 +27,8 @@ gitter -j4 fetch    # gitter: four repositories at once
 gitter fetch -j4    # Git gets -j4
 ```
 
+Before a Git command, `gitter` accepts its own options and those that Git has there, such as `--no-pager`. Any other option is an error. If your version of Git has a new one, use `gitter git --new-option log`.
+
 The same is true for the program of `gitter exec`. If Git needs an option that `gitter` also has, put `--` before the Git arguments: `gitter -- -c color.ui=never log -1`.
 
 ## `pull` fails in some repositories

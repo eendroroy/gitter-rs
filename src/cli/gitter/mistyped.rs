@@ -4,6 +4,37 @@ use crate::style::tip;
 use clap::{Arg, Command};
 use std::process;
 
+/// The options that git takes before a command, from `git help git`. The other common options of
+/// git, such as `-C`, are options of gitter too.
+const GIT_OPTIONS: [&str; 26] = [
+    "-p",
+    "-P",
+    "-v",
+    "--version",
+    "--help",
+    "--exec-path",
+    "--html-path",
+    "--man-path",
+    "--info-path",
+    "--paginate",
+    "--no-pager",
+    "--bare",
+    "--git-dir",
+    "--work-tree",
+    "--namespace",
+    "--config-env",
+    "--no-replace-objects",
+    "--no-lazy-fetch",
+    "--no-optional-locks",
+    "--no-advice",
+    "--list-cmds",
+    "--attr-source",
+    "--literal-pathspecs",
+    "--glob-pathspecs",
+    "--noglob-pathspecs",
+    "--icase-pathspecs",
+];
+
 /// Without a command of gitter, everything goes to git, also what was meant for gitter. Exits with
 /// a tip then, instead of failing in every repository. `gitter git …` and `gitter -- …` never do.
 pub fn reject_mistyped(git_args: &[String]) {
@@ -12,9 +43,10 @@ pub fn reject_mistyped(git_args: &[String]) {
         return;
     }
     let Some(first) = git_args.first() else { return };
-    let problem = match first.strip_prefix("--") {
-        Some(option) => mistyped_option(option.split('=').next().unwrap_or(option)),
-        None => mistyped_command(first),
+    let problem = if first.starts_with('-') {
+        mistyped_option(first.split('=').next().unwrap_or(first))
+    } else {
+        mistyped_command(first)
     };
     if let Some((problem, advice)) = problem {
         print_error!("{problem}{}", tip(&advice));
@@ -34,23 +66,38 @@ fn mistyped_command(word: &str) -> Option<(String, String)> {
     Some((problem, advice))
 }
 
-fn mistyped_option(name: &str) -> Option<(String, String)> {
-    let gitter = command();
-    if let Some(path) = command_with(&gitter, name) {
-        let problem = format!("--{name} does not go before the command");
-        return Some((problem, format!("write it after the command: `gitter {path} --{name}`")));
+fn mistyped_option(option: &str) -> Option<(String, String)> {
+    if GIT_OPTIONS.contains(&option) {
+        return None;
     }
-    let option = similar(name, gitter.get_arguments().filter_map(Arg::get_long))?;
-    let advice = format!("a similar option exists: `--{option}`");
-    Some((format!("unknown option --{name}"), advice))
+    let gitter = command();
+    let long = option.strip_prefix("--");
+    if let Some(path) = command_with(&gitter, option) {
+        let problem = format!("{option} does not go before the command");
+        return Some((problem, format!("write it after the command: `gitter {path} {option}`")));
+    }
+    let names = gitter.get_arguments().filter_map(Arg::get_long);
+    let advice = match long.and_then(|name| similar(name, names)) {
+        Some(name) => format!("a similar option exists: `--{name}`"),
+        None => format!("`gitter git {option}` passes it to git anyway"),
+    };
+    Some((format!("unknown option {option}"), advice))
 }
 
-/// The first command that has an option with this name, such as `meta sync`. The common options are
+/// Whether `option` is the short or long form of `arg`, with its hyphens.
+fn is_named(arg: &Arg, option: &str) -> bool {
+    match option.strip_prefix("--") {
+        Some(long) => arg.get_long() == Some(long),
+        None => arg.get_short().is_some_and(|short| option == format!("-{short}")),
+    }
+}
+
+/// The first command that has this option, such as `meta sync`. The common options are
 /// not looked for, as they do go before the command.
 fn command_with(parent: &Command, option: &str) -> Option<String> {
     parent.get_subcommands().find_map(|command| {
         let mut options = command.get_arguments().filter(|arg| !arg.is_hide_set());
-        if options.any(|arg| arg.get_long() == Some(option)) {
+        if options.any(|arg| is_named(arg, option)) {
             return Some(command.get_name().to_string());
         }
         Some(format!("{} {}", command.get_name(), command_with(command, option)?))

@@ -18,6 +18,7 @@ What changed in each version of `gitter`, newest first.
 - If the current folder is a project itself, it comes first, and commands run in it first. With `--sort` or `--reverse`, it is sorted like the others.
 - **Breaking:** An empty filter or sort order is an error. `gitter -f "$FILTER" pull` ran in every project if `FILTER` had no value.
 - **Breaking:** Options that a command does not use are errors, instead of being ignored. For example, `gitter -f name:api meta remove web` removed `web` anyway. If an alias passes such options, use the new `GITTER_` variables instead.
+- **Breaking:** An option before the command that neither `gitter` nor Git knows is an error. Git printed its usage text for each project. `gitter git --new-option log` still passes everything to Git.
 - Filters and `.gitterignore` files also take paths that start with `./`, as they are shown.
 - `--color` also applies to the help and to error messages about options.
 - **Breaking:** To install the latest code with Cargo, add the name of the package at the end: `cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs`. Without it, Cargo now stops and asks for the name.

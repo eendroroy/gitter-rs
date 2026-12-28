@@ -16,6 +16,7 @@ pub struct OutputArgs {
     #[arg(short, long, global = true)]
     pub quiet: bool,
 
+    // `parse_args` applies it, as it is needed before all arguments are parsed.
     /// Color gitter's own output. `auto` colors only what goes to a terminal
     #[arg(long, value_name = "WHEN", default_value = "auto", global = true)]
     pub color: ColorChoice,

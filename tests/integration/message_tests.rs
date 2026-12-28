@@ -259,6 +259,23 @@ fn mistyped_commands_do_not_run_in_every_repository() {
             "--no-checkout does not go before the command",
             "write it after the command: `gitter meta sync --no-checkout`",
         ),
+        (
+            &["-l"],
+            "-l does not go before the command",
+            "write it after the command: `gitter list -l`",
+        ),
+        (
+            &["--verbose", "ls"],
+            "unknown option --verbose",
+            "`gitter git --verbose` passes it to git anyway",
+        ),
+        (
+            &["-r", "--tre=1", "ls"],
+            "unknown option --tre",
+            "`gitter git --tre` passes it to git anyway",
+        ),
+        (&["-x", "ls"], "unknown option -x", "`gitter git -x` passes it to git anyway"),
+        (&["-rx", "ls"], "unknown option -rx", "`gitter git -rx` passes it to git anyway"),
     ] {
         let expected = format!("error: {problem}\n  tip: {advice}\n");
         assert_eq!(run(&root, args), (2, String::new(), expected), "{args:?}");
@@ -281,6 +298,27 @@ fn git_commands_are_not_taken_for_mistakes() {
         &["--no-pager", "log"],
         &["--git-dir=.git", "status"],
         &["-p", "log"],
+        &["-P", "log"],
+        &["-v"],
+        &["--exec-path"],
+        &["--html-path"],
+        &["--man-path"],
+        &["--info-path"],
+        &["--paginate", "log"],
+        &["--bare", "log"],
+        &["--work-tree=.", "status"],
+        &["--namespace=x", "log"],
+        &["--config-env=a.b=HOME", "log"],
+        &["--no-replace-objects", "log"],
+        &["--no-lazy-fetch", "log"],
+        &["--no-optional-locks", "status"],
+        &["--no-advice", "status"],
+        &["--list-cmds=main"],
+        &["--attr-source=HEAD", "log"],
+        &["--literal-pathspecs", "log"],
+        &["--glob-pathspecs", "log"],
+        &["--noglob-pathspecs", "log"],
+        &["--icase-pathspecs", "log"],
     ] {
         assert_eq!(shown(args), format!("$ git {}\n", args.join(" ")), "{args:?}");
     }
@@ -288,6 +326,8 @@ fn git_commands_are_not_taken_for_mistakes() {
     assert_eq!(shown(&["git", "lst"]), "$ git lst\n");
     assert_eq!(shown(&["--", "lst"]), "$ git lst\n");
     assert_eq!(shown(&["git", "--json"]), "$ git --json\n");
+    assert_eq!(shown(&["git", "--new", "log"]), "$ git --new log\n");
+    assert_eq!(shown(&["--", "-x"]), "$ git -x\n");
 
     // An alias of git.
     let output = Command::cargo_bin("gitter")
