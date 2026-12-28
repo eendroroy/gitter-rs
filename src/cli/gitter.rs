@@ -44,7 +44,7 @@ pub use mistyped::reject_mistyped;
 pub use output_args::OutputArgs;
 pub use repo_args::RepoArgs;
 pub use run_args::{BashArgs, ExecArgs, GitArgs, RunArgs};
-pub use saved::savable_options;
+pub use saved::{expand, savable_options};
 pub use script_args::ScriptArgs;
 pub use shell::{Shell, resolve_shell, shell_bin};
 pub use tidy_args::TidyArgs;

@@ -269,6 +269,16 @@ fn mistyped_commands_do_not_run_in_every_repository() {
             "`gitter git --verbose` passes it to git anyway",
         ),
         (
+            &["--verbose", "run"],
+            "--verbose does not go before the command",
+            "write it after the command: `gitter run --verbose`",
+        ),
+        (
+            &["--verbose", "pull"],
+            "unknown option --verbose",
+            "`gitter git --verbose` passes it to git anyway",
+        ),
+        (
             &["-r", "--tre=1", "ls"],
             "unknown option --tre",
             "`gitter git --tre` passes it to git anyway",

@@ -162,6 +162,8 @@ gitter run update --dry-run
 gitter -f 'name:api' run update
 gitter run update -- --rebase
 gitter run                  # list them
+gitter run -v               # list them, with the full commands
+gitter run update -v -n     # show the full command, and what it would run
 gitter run --init           # create the global file
 gitter run --init --local   # create one for this directory
 ```
@@ -171,6 +173,15 @@ gitter run --init --local   # create one for this directory
 `run` is what you would write after `gitter`, with each argument on its own: `["exec", "cargo", "test"]` for a program, `["bash", "..."]` for shell code, or `["list", "--tree"]`. It must start with a command of `gitter`, such as `git`. No shell takes the list apart, and placeholders work as usual.
 
 The other settings are [common options](options.md) by their long names, such as `max-depth = 4` or `reverse = true`. The [configuration file](configuration.md#saved-commands) has all of them.
+
+`-v` or `--verbose` shows the full `gitter` command that a saved one stands for, with everything from both files and the command line. You can copy it:
+
+```text
+update  Pull everything that is clean and behind
+        $ gitter --filter='behind: && !dirty:' --jobs=8 git pull --ff-only
+```
+
+With a name, the command also runs, unless you add `--dry-run`. The line then goes to standard error. [Defaults](configuration.md#defaults) are not in it, as they apply to every command.
 
 An option on the command line wins over the saved one, before `run` or after the name. If both have a filter, only repositories that match both are used. Arguments after `--` go to the end of the command.
 

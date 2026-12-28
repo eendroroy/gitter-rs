@@ -1,8 +1,8 @@
-use crate::cli::gitter::RunArgs;
-use crate::cli::processor::helper::command_line;
+use crate::cli::gitter::{RunArgs, expand};
+use crate::cli::processor::helper::{command_line, gitter_line};
 use crate::config::{self, LOCAL_PATH};
 use crate::print_error;
-use crate::style::{display_width, padding, reason, tip};
+use crate::style::{ERROR, display_width, padding, reason, tip};
 use anstream::{eprintln, println};
 use colored::Colorize;
 use std::fs::{self, OpenOptions};
@@ -42,6 +42,13 @@ pub fn run(args: &RunArgs, dry_run: bool) {
             String::new()
         };
         println!("{}{}  {text}{place}", name.blue().bold(), padding(name, width));
+        if args.verbose {
+            let line = match expand(saved, Vec::new(), Vec::new()) {
+                Ok(line) => format!("$ {}", gitter_line(&line)),
+                Err(problem) => format!("{}{problem}", *ERROR),
+            };
+            println!("{}  {line}", " ".repeat(width));
+        }
     }
 }
 

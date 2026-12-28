@@ -44,7 +44,7 @@ pub fn reject_mistyped(git_args: &[String]) {
     }
     let Some(first) = git_args.first() else { return };
     let problem = if first.starts_with('-') {
-        mistyped_option(first.split('=').next().unwrap_or(first))
+        mistyped_option(first.split('=').next().unwrap_or(first), &git_args[1..])
     } else {
         mistyped_command(first)
     };
@@ -66,13 +66,21 @@ fn mistyped_command(word: &str) -> Option<(String, String)> {
     Some((problem, advice))
 }
 
-fn mistyped_option(option: &str) -> Option<(String, String)> {
+/// `rest` is what follows the option.
+fn mistyped_option(option: &str, rest: &[String]) -> Option<(String, String)> {
     if GIT_OPTIONS.contains(&option) {
         return None;
     }
     let gitter = command();
     let long = option.strip_prefix("--");
-    if let Some(path) = command_with(&gitter, option) {
+    // `gitter --verbose pull` does not mean the option of `gitter run`.
+    let is_meant = |path: &str| {
+        let name = path.split(' ').next().unwrap_or(path);
+        let mut words = rest.iter().filter(|word| !word.starts_with('-')).peekable();
+        words.peek().is_none()
+            || words.any(|word| gitter.find_subcommand(word).is_some_and(|c| c.get_name() == name))
+    };
+    if let Some(path) = command_with(&gitter, option).filter(|path| is_meant(path)) {
         let problem = format!("{option} does not go before the command");
         return Some((problem, format!("write it after the command: `gitter {path} {option}`")));
     }

@@ -1,5 +1,6 @@
 use colored::Colorize;
 use std::borrow::Cow;
+use std::ffi::OsString;
 
 /// The command as it is shown: colored, and quoted so that a shell would read the same arguments.
 pub fn command_line<S: AsRef<str>>(bin: &str, args: &[S]) -> String {
@@ -10,6 +11,28 @@ pub fn command_line<S: AsRef<str>>(bin: &str, args: &[S]) -> String {
         line.push_str(&args.join(" ").yellow().to_string());
     }
     line
+}
+
+/// A command line of gitter itself, as `gitter run -v` shows it. A configuration file can come from
+/// someone else, and must not hide a part of the command with control characters.
+pub fn gitter_line(args: &[OsString]) -> String {
+    let shown = |arg: &OsString| {
+        let arg = arg.to_string_lossy();
+        // `--filter='a b'` is easier to read than `'--filter=a b'`.
+        let line = match arg.split_once('=') {
+            Some((option, value)) if option.starts_with("--") && quote(option) == option => {
+                format!("{option}={}", quote(value))
+            }
+            _ => quote(&arg).into_owned(),
+        };
+        let is_hidden = |c: char| c.is_control() && c != '\n' && c != '\t';
+        line.chars().fold(String::new(), |line, c| match is_hidden(c) {
+            true => line + &c.escape_default().to_string(),
+            false => line + &c.to_string(),
+        })
+    };
+    let words: Vec<String> = args.iter().skip(1).map(shown).collect();
+    format!("{} {}", "gitter".green(), words.join(" ").yellow())
 }
 
 /// Quotes `text` for POSIX shells, but only if it needs that.

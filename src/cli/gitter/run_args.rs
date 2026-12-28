@@ -70,6 +70,12 @@ pub struct RunArgs {
     #[arg(long, requires = "init")]
     pub local: bool,
 
+    /// Show the full gitter command that a saved command stands for
+    ///
+    /// Without a name, for all of them. With one, before it runs; add --dry-run to not run it.
+    #[arg(short, long, conflicts_with = "init")]
+    pub verbose: bool,
+
     /// Name of the saved command (omit to list them)
     #[arg(value_hint = ValueHint::Other)]
     pub name: Option<String>,

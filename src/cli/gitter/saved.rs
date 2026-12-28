@@ -1,5 +1,6 @@
 use super::command::command_without_config;
 use super::mistyped::similar;
+use crate::cli::processor::gitter_line;
 use crate::config::{self, Saved, as_argument};
 use crate::print_error;
 use crate::style::tip;
@@ -18,7 +19,7 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
         return None;
     }
     let root = command_without_config();
-    let mut given: Vec<(&str, OsString)> = root
+    let given: Vec<(&str, OsString)> = root
         .get_arguments()
         .filter_map(|arg| Some((arg.get_long()?, given(arg, [run, matches])?)))
         .collect();
@@ -41,21 +42,40 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
         return None;
     };
     let saved = find(name);
-    let wrong = |problem: &str| -> ! {
+    let more = run.get_many("args").into_iter().flatten().cloned().collect();
+    let args = expand(saved, given, more).unwrap_or_else(|problem| {
         let other = saved.global.as_ref().map(|file| format!(" and {}", file.display()));
         let files = format!("{}{}", saved.file.display(), other.unwrap_or_default());
         fail(&format!("saved command `{name}`: {problem}"), &format!("see {files}"))
-    };
+    });
+    if saved.global.is_some() {
+        // It may do something else than the user expects.
+        anstream::eprintln!("Using `{name}` with the changes in {}.", saved.file.display());
+    }
+    if run.get_flag("verbose") {
+        // Not on standard output, which can be meant for another program.
+        anstream::eprintln!("$ {}", gitter_line(&args));
+    }
+    Some(args)
+}
 
+/// The command line of a saved command, together with the options and arguments that were `given`,
+/// or what is wrong with it.
+pub fn expand(
+    saved: &Saved,
+    mut given: Vec<(&str, OsString)>,
+    mut more: Vec<OsString>,
+) -> Result<Vec<OsString>, String> {
+    let root = command_without_config();
     let mut options = Vec::new();
     for (key, value) in &saved.options {
         let Some(arg) = option(&root, key) else {
             let names = root.get_arguments().filter_map(Arg::get_long);
             let hint = similar(key, names).map(|name| format!(", did you mean `{name}`?"));
-            wrong(&format!("unknown option `{key}`{}", hint.unwrap_or_default()));
+            return Err(format!("unknown option `{key}`{}", hint.unwrap_or_default()));
         };
         let is_flag = !arg.get_action().takes_values();
-        let argument = as_argument(key, value, is_flag).unwrap_or_else(|e| wrong(&e));
+        let argument = as_argument(key, value, is_flag)?;
         match given.iter_mut().find(|(long, _)| long == key) {
             Some((_, filter)) if key == "filter" => {
                 let typed = filter.to_string_lossy();
@@ -68,30 +88,25 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
         }
     }
 
-    let Some(first) = saved.run.first() else {
-        wrong("`run` is missing or empty")
-    };
-    match root.find_subcommand(first).map(Command::get_name) {
-        Some(command) if NOT_SAVED.contains(&command) => wrong(&format!("cannot run `{first}`")),
-        Some(_) => {}
-        None => wrong(&format!(
+    let first = saved.run.first().ok_or("`run` is missing or empty")?;
+    let command = root.find_subcommand(first).map(Command::get_name).ok_or_else(|| {
+        format!(
             "`{first}` is not a command of gitter; for a program, write [\"exec\", \"{first}\", …]"
-        )),
+        )
+    })?;
+    if NOT_SAVED.contains(&command) {
+        return Err(format!("cannot run `{first}`"));
     }
-    let mut more: Vec<OsString> = run.get_many("args").into_iter().flatten().cloned().collect();
-    let is_script = root.find_subcommand(first).is_some_and(|c| c.get_name() == "script");
-    if is_script && !more.is_empty() && !saved.run.iter().any(|arg| arg == "--") {
+    if command == "script" && !more.is_empty() && !saved.run.iter().any(|arg| arg == "--") {
         more.insert(0, "--".into());
     }
 
-    if saved.global.is_some() {
-        // It may do something else than the user expects.
-        anstream::eprintln!("Using `{name}` with the changes in {}.", saved.file.display());
-    }
-
     let args = ["gitter".into()].into_iter().chain(given.into_iter().map(|(_, arg)| arg));
-    let args = args.chain(options).chain(saved.run.iter().map(OsString::from)).chain(more);
-    Some(args.collect())
+    Ok(args
+        .chain(options)
+        .chain(saved.run.iter().map(OsString::from))
+        .chain(more)
+        .collect())
 }
 
 /// An option that applies to more than one command. The color is needed before this is read.

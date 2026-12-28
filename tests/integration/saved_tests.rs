@@ -470,3 +470,44 @@ fn init_creates_the_configuration_files() {
     assert!(!local.exists());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn verbose_shows_the_command_that_a_saved_one_stands_for() {
+    let config = "[commands.bad]\nrun = [\"nothing\"]\n\
+                  [commands.pull]\nabout = \"Pull\"\nfilter = \"name:web && !dirty:\"\njobs = 2\nplain = true\nreverse = false\n\
+                  run = [\"exec\", \"echo\", \"it is\", \"{_name_}\"]\n\
+                  [commands.z]\nrun = [\"bash\", \"echo \\u001b[8mhidden\"]\n";
+    let root = workspace("verbose", config);
+    let line =
+        "gitter --filter='name:web && !dirty:' --jobs=2 --plain exec echo 'it is' '{_name_}'";
+    let expected = format!(
+        "bad   nothing\n      error: `nothing` is not a command of gitter; for a program, write [\"exec\", \"nothing\", …]\n\
+         pull  Pull\n      $ {line}\n"
+    );
+    for args in [["run", "-v"], ["run", "--verbose"]] {
+        let (status, out, err) = gitter(&root, &args);
+        assert_eq!((status, err.as_str()), (0, ""));
+        assert!(out.starts_with(&expected), "{out}");
+        // Nothing can be hidden with control characters.
+        assert!(out.ends_with("      $ gitter bash 'echo \\u{1b}[8mhidden'\n"), "{out}");
+    }
+    // With a name, it runs, and standard output stays the same.
+    let (_, plain, _) = gitter(&root, &["run", "pull"]);
+    let shown = format!("$ {line}\n");
+    assert_eq!(gitter(&root, &["run", "pull", "-v"]), (0, plain.clone(), shown.clone()));
+    // The line does the same if it is copied.
+    let mut shell = Command::new("sh");
+    shell.current_dir(root.join("ws")).envs(crate::GIT_TEST_ENV);
+    let program = std::path::PathBuf::from(Command::cargo_bin("gitter").unwrap().get_program());
+    shell.arg("-c").arg(line.replacen("gitter", program.to_str().unwrap(), 1));
+    assert_eq!(String::from_utf8(shell.output().unwrap().stdout).unwrap(), plain);
+
+    // Options and arguments that are added are in it too.
+    let (_, _, err) =
+        gitter(&root, &["-f", "name:w+", "run", "-v", "pull", "-j3", "-n", "--", "more"]);
+    let line = "$ gitter --filter='(name:web && !dirty:) && (name:w+)' --dry-run --jobs=3 --plain \
+                exec echo 'it is' '{_name_}' more\n";
+    assert!(err.starts_with(line), "{err}");
+    assert_eq!(gitter(&root, &["run", "--init", "-v"]).0, 2);
+    fs::remove_dir_all(root).unwrap();
+}

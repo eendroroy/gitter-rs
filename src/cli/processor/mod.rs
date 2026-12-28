@@ -18,6 +18,7 @@ pub use completion::completion;
 pub use exec::exec;
 pub use git::git;
 pub use help::help;
+pub use helper::gitter_line;
 pub use list::list;
 pub use meta::meta;
 pub use run::run;

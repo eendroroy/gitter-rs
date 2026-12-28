@@ -31,6 +31,7 @@ Now `gitter` always looks four levels deep, and there is a new command:
 
 ```sh
 gitter run                    # list the saved commands
+gitter run -v                 # list them, with the full commands
 gitter run update --dry-run   # show what it would do
 gitter run update             # do it
 ```
@@ -191,7 +192,7 @@ The message names the file and the problem.
 
 A saved command can run any program. A local file can come with a directory that you got from someone else, so look at it before you use `gitter run` there:
 
-- `gitter run` without a name marks the commands that are in the local file.
+- `gitter run -v` lists all commands with what they run, and marks those that are in the local file.
 - When you run one of your global commands and the local file changes it, `gitter` says so: ``Using `update` with the changes in .gitter/config.toml.``
 
 Nothing in the file runs by itself, only with `gitter run <NAME>`. `gitter` does not read such files in the repositories that it finds.
