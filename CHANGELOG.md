@@ -6,7 +6,7 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-28
+## [0.6.0] - 2026-12-29
 
 You can now find work that you have not pushed, group your projects with labels, save the commands that you use often, and delete branches that are merged. After a failure, you can run a command again only where it failed. Slow servers no longer hold everything up, and other programs can use the results of a command. If you have a `.gitterignore` file, set defaults with variables, or run `gitter git --json`, read the lines marked **Breaking**.
 
