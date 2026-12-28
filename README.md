@@ -41,7 +41,7 @@ mise use -g github:eendroroy/gitter-rs@latest
 **Cargo** builds it from source, which needs Rust 1.96 or newer:
 
 ```bash
-cargo install --git https://github.com/eendroroy/gitter-rs
+cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs
 ```
 
 `cargo install gitter-rs` works too, but the version on [crates.io](https://crates.io/crates/gitter-rs) can be older than the latest release.

@@ -1,4 +1,5 @@
 [alias]
+xtask = "run --quiet --package xtask --"
 cov = "llvm-cov"
 cov-html = "llvm-cov --html"
 cov-show = "llvm-cov --open"

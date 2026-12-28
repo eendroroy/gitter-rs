@@ -6,7 +6,7 @@ This directory contains micro-benchmarks for common repository workflows.
 
 - `repository_commands`: measures end-to-end command latency for
   - `gitter list`
-  - `gitter git rev-parse --short HEAD`
+  - `gitter git rev-parse --git-dir`
   - `gitter exec echo ok`
 
 The benchmark fixture setup uses `scripts/create_test_repos.sh` and writes repositories under `.local`.

@@ -230,7 +230,7 @@ fn run_provision() {
             let file_path = repo_dir.join("file");
             let file_contents = format!("{}/file-1\n", repo_dir.display());
             fs::write(&file_path, file_contents)
-                .expect(&format!("Failed to write file {}", &file_path.display()));
+                .unwrap_or_else(|_| panic!("Failed to write file {}", file_path.display()));
 
             git().args(["-C", repo_dir.to_str().unwrap(), "add", "."]).run("Failed git add");
 
@@ -266,7 +266,7 @@ fn run_provision() {
                 git_init(&repo_dir);
                 make_first_commit(&repo_dir);
             }
-            3 | 4 | 5 => {
+            3..=5 => {
                 create_dir(&repo_dir);
                 git_init(&repo_dir);
                 make_first_commit(&repo_dir);

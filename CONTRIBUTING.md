@@ -36,18 +36,30 @@ The program is then at `target/debug/gitter`. To find your way in the code, read
 ## Checks
 
 ```bash
-cargo fmt --check
-cargo clippy --all-targets
-cargo test
+cargo xtask check
 ```
 
-Your change should not add new Clippy warnings.
+This runs `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test`, and stops at the first problem. A Clippy warning counts as one.
 
 The tests create Git repositories in `.local`, and replace the ones from the last run. So do not keep anything there, and do not run `cargo test` twice at the same time in one folder. Tests for shells that are not installed, such as `fish`, are skipped.
 
 No checks run on pull requests yet, so please say in yours what you ran, and on which system.
 
 To measure speed, see the [benchmarks](benches/README.md).
+
+## Other tasks
+
+`cargo xtask` lists all tasks. They are written in Rust, in the `xtask` directory, so there is nothing to install for most of them.
+
+| Task | What it does |
+| --- | --- |
+| `cargo xtask fmt` | Formats the code |
+| `cargo xtask test filter` | Runs only the tests with `filter` in their name |
+| `cargo xtask install` | Installs your working copy as `gitter` |
+| `cargo xtask mac`, `linux`, `win` or `all` | Builds for these systems, and puts a zip for each target and their checksums in `artifacts/release` |
+| `cargo xtask release-check 0.5.0` | Checks that this version is ready to be released, and shows how. It does not tag, push or publish anything |
+
+The builds for Linux and Windows need [cross](https://github.com/cross-rs/cross) and Docker, and those for Mac need a Mac. The downloads of a release are not made this way, but by the [release workflow](.github/workflows/rust-ci.yml). It builds some of them for other targets, such as `x86_64-unknown-linux-gnu` instead of `x86_64-unknown-linux-musl`.
 
 ## Commit messages
 

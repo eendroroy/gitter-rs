@@ -60,8 +60,7 @@ fn bench_repository_commands(c: &mut Criterion) {
                 "-c",
                 "never",
                 "rev-parse",
-                "--short",
-                "HEAD",
+                "--git-dir", // not `HEAD`, which fails in the repository without commits
             ]);
         });
     });

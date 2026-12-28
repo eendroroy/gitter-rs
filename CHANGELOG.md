@@ -10,6 +10,10 @@ What changed in each version of `gitter`, newest first.
 
 - The [usage guide](USAGE.md) has a page for each topic, and new ones with recipes for common tasks and help if something does not work.
 
+### Changed
+
+- **Breaking:** To install the latest code with Cargo, add the name of the package at the end: `cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs`. Without it, Cargo now stops and asks for the name.
+
 ## [0.4.0] - 2026-12-28
 
 You can now run commands in several projects at once, sort by time or size, and see every detail of a project. `gitter meta`, which keeps a list of your projects in a file so you can download them all again later, and the output are clearer too. If you use `gitter` in scripts, read the lines marked **Breaking** first.

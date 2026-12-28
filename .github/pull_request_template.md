@@ -10,6 +10,6 @@
 
 ## Checklist
 
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets` and `cargo test` pass
+- [ ] `cargo xtask check` passes
 - [ ] There is a test for the change
 - [ ] The usage guide (`docs`) and `CHANGELOG.md` are updated, if users will notice the change
