@@ -42,12 +42,12 @@ pub struct BashArgs {
     #[command(flatten)]
     pub how: HowArgs,
 
-    /// Bash code to evaluate (placeholders allowed). Use `--` to pass flags that clash with gitter's
+    // Without `allow_hyphen_values`, a mistyped option is an error and not code: `bash --dryrun`.
+    /// Bash code to evaluate (placeholders allowed). Flags after the code belong to it
     #[arg(
         value_name = "COMMAND",
         required = true,
         trailing_var_arg = true,
-        allow_hyphen_values = true,
         value_hint = ValueHint::CommandString
     )]
     pub command: Vec<String>,

@@ -391,3 +391,25 @@ fn variables_set_defaults() {
     assert!(!err.contains("variable"), "{err}");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn mistyped_options_are_not_code() {
+    let root = workspace("code");
+    for command in ["bash", "exec"] {
+        for (option, tip) in [
+            ("--dryrun", "a similar argument exists: '--dry-run'"),
+            ("-x", "to pass '-x' as a value, use '-- -x'"),
+        ] {
+            let (status, out, err) = run(&root, &[command, option, "true"]);
+            assert_eq!((status, out.as_str()), (2, ""), "{command} {option}");
+            assert!(err.contains(&format!("unexpected argument '{option}' found")), "{err}");
+            assert!(err.contains(&format!("  tip: {tip}\n")), "{err}");
+        }
+    }
+    // After the first word, everything is code.
+    let code = |args: &[&str]| run(&root, &[&["--plain", "bash"], args].concat());
+    assert_eq!(code(&["echo", "-n", "--dryrun", "-x"]), (0, "--dryrun -x".into(), String::new()));
+    assert_eq!(code(&["-j2", "echo -n -q"]), (0, "-q".into(), String::new()));
+    assert_eq!(code(&["--", "echo", "hi"]), (0, "hi\n".into(), String::new()));
+    fs::remove_dir_all(root).unwrap();
+}

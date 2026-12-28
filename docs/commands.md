@@ -105,7 +105,7 @@ gitter exec --filter 'name:service+' cargo test --workspace
 
 ## Evaluate a Bash snippet
 
-`bash` evaluates a command string using `bash -c` in each repository. The alias is `b`. Use `script` for larger scripts or other shells.
+`bash` evaluates a command string using `bash -c` in each repository. The alias is `b`. Use `script` for larger scripts or other shells. Write options of `gitter` before the code, as everything after its first word belongs to it.
 
 ```sh
 gitter bash 'git status --short'
