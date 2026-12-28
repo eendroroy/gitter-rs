@@ -1,0 +1,22 @@
+# For working on gitter itself. `gitter run` lists the commands, and all of them only read.
+# Tasks such as checks and builds are in `cargo xtask`.
+#
+# No [defaults] here: the tests run gitter in this directory, and expect the usual ones. The
+# filters leave out the repositories that the tests create in `.local`.
+
+[commands.unreleased]
+about = "Commits since the last release, for the changelog"
+filter = "!path:.local+"
+plain = true
+run = ["bash", 'git log --oneline "$(git describe --tags --abbrev=0)"..']
+
+[commands.unpushed]
+about = "Commits that are on no remote yet"
+filter = "!path:.local+"
+plain = true
+run = ["git", "log", "--oneline", "--branches", "--not", "--remotes"]
+
+[commands.fixtures]
+about = "The repositories of the tests, to try things on (after `cargo test`)"
+pwd = ".local"
+run = ["list"]
