@@ -561,7 +561,7 @@ pub fn parse_filter(filter_str: &str) -> Filter {
         // Often a variable without a value. Running in every repository could do damage.
         let tip = tip("leave out --filter to select every repository");
         print_error!("invalid filter: it is empty{tip}");
-        std::process::exit(1);
+        std::process::exit(2);
     }
 
     match FilterParser::new(filter_str).and_then(|mut parser| parser.parse()) {
@@ -569,7 +569,7 @@ pub fn parse_filter(filter_str: &str) -> Filter {
         Err(e) => {
             // Falling back to "no filter" would run commands in every repository.
             print_error!("invalid filter: {}{}", e, tip("see `gitter help filters`"));
-            std::process::exit(1);
+            std::process::exit(2);
         }
     }
 }

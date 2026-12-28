@@ -189,7 +189,7 @@ mod sorting {
         fs::create_dir_all(&root).unwrap();
         for (sort, problem) in [("tiem", "tiem"), ("", "it is empty")] {
             let (status, out, err) = gitter(&root, &["-s", sort]);
-            assert_eq!((status, out.as_str()), (Some(1), ""));
+            assert_eq!((status, out.as_str()), (Some(2), ""));
             let expected = format!("\
 error: invalid sort order: {problem}
   tip: use a template such as `{{_name_}}`, or one of path, name, branch, author, language, remote, \

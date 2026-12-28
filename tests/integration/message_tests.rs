@@ -76,7 +76,7 @@ fn filter_errors_show_what_was_typed() {
     ] {
         let expected =
             format!("error: invalid filter: {error}\n  tip: see `gitter help filters`\n");
-        assert_eq!(run(&root, &["list", "-f", filter]), (1, String::new(), expected), "{filter}");
+        assert_eq!(run(&root, &["list", "-f", filter]), (2, String::new(), expected), "{filter}");
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -91,7 +91,7 @@ fn an_empty_filter_is_an_error() {
     for filter in [&["-f", ""][..], &["-f="], &["--filter="], &["-f", "  "]] {
         for command in [&["exec", "echo", "hi"][..], &["status"], &["ls"], &["meta", "sync"]] {
             let args = [filter, command].concat();
-            assert_eq!(run(&root, &args), (1, String::new(), expected.into()), "{args:?}");
+            assert_eq!(run(&root, &args), (2, String::new(), expected.into()), "{args:?}");
         }
     }
     fs::remove_dir_all(root).unwrap();

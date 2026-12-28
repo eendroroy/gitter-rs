@@ -95,8 +95,8 @@ With `--jobs`, commands run in several repositories at the same time. The result
 | Status | Meaning |
 | --- | --- |
 | `0` | Everything worked, or there was nothing to do |
-| `1` | A command failed in a repository, `meta` found a problem, or `gitter` could not do its work, for example because of an invalid filter |
-| `2` | The options or arguments are wrong |
+| `1` | A command failed in a repository, `meta` found a problem, or `gitter` could not do its work, for example because a script file does not exist |
+| `2` | The options or arguments are wrong, including an invalid filter or sort order. Nothing was run |
 
 `git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error with a total, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures, only how many repositories there are.
 

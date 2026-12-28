@@ -39,7 +39,7 @@ pub fn sort_template(sort: &str) -> &str {
         let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
         let problem = if sort.trim().is_empty() { "it is empty" } else { sort };
         print_error!("invalid sort order: {problem}{tip}");
-        std::process::exit(1);
+        std::process::exit(2);
     }
     sort
 }

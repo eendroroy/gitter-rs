@@ -646,7 +646,7 @@ fn meta_sync_clones_only_what_matches_the_filter() {
     assert_eq!((there("one"), there("two"), there("three")), (false, true, false));
 
     let o = sb.gitter(&["sync", "-f", "name:x || oops"]);
-    assert_eq!(o.status.code(), Some(1));
+    assert_eq!(o.status.code(), Some(2));
     assert!(err(&o).starts_with("error: invalid filter"), "{}", err(&o));
     assert_eq!((there("one"), there("three")), (false, false));
     assert_eq!(sb.metafile(), before);
