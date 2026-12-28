@@ -128,6 +128,7 @@ fn completion_works_in_bash() {
     assert_eq!(complete("gitter ls -f"), "");
     assert_eq!(complete("gitter ls -t"), "");
     assert!(
-        complete("gitter help").ends_with("list git exec bash script run meta completion help")
+        complete("gitter help")
+            .ends_with("list git exec bash script run tidy meta completion help")
     );
 }

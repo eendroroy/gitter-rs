@@ -20,7 +20,7 @@ A command stops with an error if you give it an option that it does not use, suc
 | `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. Defaults to `always`. |
 | `-q`, `--quiet` | Hide the child command's standard output. |
 | `--color <WHEN>` | Color `gitter`'s own output, including help and errors: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
-| `-j`, `--jobs <N>` | For `git`, `exec`, `bash` and `script`: run in `N` repositories at once. Defaults to `1`. For `meta sync`: clone `N` at once. For `list` and `meta status` with `--fetch`: fetch `N` at once, by default 8. See [several at once](#several-at-once). |
+| `-j`, `--jobs <N>` | For `git`, `exec`, `bash` and `script`: run in `N` repositories at once. Defaults to `1`. For `meta sync`: clone `N` at once. For `list`, `tidy` and `meta status` with `--fetch`: fetch `N` at once, by default 8. See [several at once](#several-at-once). |
 | `--fail-fast` | For `git`, `exec`, `bash` and `script`: skip the remaining repositories after a failure. See [exit status](#exit-status). |
 | `--timeout <TIME>` | For `git`, `exec`, `bash` and `script`, and with `--fetch`: stop a command that takes longer, such as `30s` or `5mi`. See [time limit](#time-limit). |
 | `--plain` | For `git`, `exec`, `bash` and `script`: print only what the commands print, without the repository and command lines. |

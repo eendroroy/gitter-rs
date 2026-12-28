@@ -17,6 +17,7 @@ mod saved;
 mod script_args;
 mod shell;
 mod sort_parser;
+mod tidy_args;
 mod unused;
 
 use clap::builder::Styles;
@@ -45,6 +46,7 @@ pub use repo_args::RepoArgs;
 pub use run_args::{BashArgs, ExecArgs, GitArgs, RunArgs};
 pub use script_args::ScriptArgs;
 pub use shell::{Shell, resolve_shell, shell_bin};
+pub use tidy_args::TidyArgs;
 
 pub const CLAP_STYLE: Styles = Styles::styled()
     .header(Style::new().bold().fg_color(Some(Ansi(Green))))
@@ -115,6 +117,9 @@ pub enum GitterCommand {
 
     /// Run a command that you saved in your configuration file, or list them
     Run(RunArgs),
+
+    /// Show branches that are merged and can go, or delete them
+    Tidy(TidyArgs),
 
     /// Record, sync and check the workspace repositories in a metafile
     Meta(MetaArgs),

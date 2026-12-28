@@ -1,0 +1,106 @@
+use super::helper::{command, fetch, find_repos, note_if_none};
+use super::report::{Columns, Mark, Report};
+use crate::cli::gitter::{RepoArgs, TidyArgs};
+use crate::repository::finished::{Branch, Finished, State, finished_branches};
+use crate::repository::needed::Needed;
+use crate::style::tip;
+use anstream::eprintln;
+use git2::Repository;
+use std::path::Path;
+
+pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
+    fetch(repo, &args.fetch, []);
+    let repos = find_repos(repo, false, Needed::NONE).await;
+    note_if_none(repo, &repos);
+    if repos.props.is_empty() {
+        return;
+    }
+
+    let found: Vec<_> = repos
+        .props
+        .iter()
+        .map(|props| {
+            let finished = Repository::open(&props.repo_path).and_then(|r| finished_branches(&r));
+            (props.shown_repo(), Path::new(&props.repo_path), finished)
+        })
+        .collect();
+    let rows = found.iter().flat_map(|(path, _, finished)| {
+        let branches = finished.iter().flat_map(|finished| &finished.branches);
+        let names = branches.map(|branch| branch.name.as_str());
+        // Rows without a branch.
+        let other = finished.as_ref().map_or(true, |finished| !finished.unknown.is_empty());
+        names.chain(other.then_some("")).map(move |name| (path.as_str(), name))
+    });
+    let marks = [Mark::Delete, Mark::Keep, Mark::Skip, Mark::Failed];
+    let mut report = Report::new(repo, Columns::new(repo, rows), &marks, !args.delete);
+
+    let mut unknown = false;
+    let mut to_delete = false;
+    for (path, directory, finished) in &found {
+        let Finished { branches, unknown: remotes } = match finished {
+            Ok(finished) => finished,
+            Err(e) => {
+                report.path(Mark::Failed, path, e.message());
+                continue;
+            }
+        };
+        for branch in branches {
+            let (mark, note) = match &branch.state {
+                State::Unmerged(count) => {
+                    let commits = if *count == 1 { "commit" } else { "commits" };
+                    (Mark::Keep, format!("upstream is gone, {count} {commits} not merged"))
+                }
+                State::Merged(into) => match args.delete.then(|| delete(directory, branch)) {
+                    Some(Err(e)) => (Mark::Failed, e),
+                    _ => (Mark::Delete, format!("merged into {into}")),
+                },
+            };
+            to_delete |= mark == Mark::Delete;
+            let note = format!("{}  {note}", short(&branch.commit.to_string()));
+            report.branch(mark, path, &branch.name, &note);
+        }
+        for remote in remotes {
+            unknown = true;
+            let note = format!("the default branch of {remote} is not known");
+            report.path(Mark::Skip, path, &note);
+        }
+    }
+
+    report.summary("No finished branches.");
+    if unknown {
+        let text = "`git remote set-head <REMOTE> --auto` in the repository asks the remote for it";
+        eprintln!("{}", tip(text).trim_start_matches('\n'));
+    }
+    if to_delete && !args.delete {
+        eprintln!("{}", tip("`gitter tidy --delete` deletes them").trim_start_matches('\n'));
+    }
+    if report.has_problems() {
+        std::process::exit(1);
+    }
+}
+
+/// Long enough to be the only one with this start, also in a large repository.
+fn short(commit: &str) -> &str {
+    &commit[..12]
+}
+
+/// Leaves it to git, which refuses if the branch is in use after all.
+fn delete(directory: &Path, branch: &Branch) -> Result<(), String> {
+    let now = Repository::open(directory)
+        .and_then(|r| r.refname_to_id(&format!("refs/heads/{}", branch.name)));
+    if now.ok() != Some(branch.commit) {
+        return Err("it has changed in the meantime".to_string());
+    }
+    let args = ["branch", "--quiet", "-D", "--", &branch.name];
+    let output = command("git", args, directory).output().map_err(|e| e.to_string())?;
+    if output.status.success() {
+        return Ok(());
+    }
+    let errors = String::from_utf8_lossy(&output.stderr);
+    Err(errors
+        .lines()
+        .next()
+        .unwrap_or("git failed")
+        .trim_start_matches("error: ")
+        .to_string())
+}

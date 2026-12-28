@@ -173,6 +173,10 @@ mod commands {
             (&["script"], &run),
             (&["run"], &run),
             (&["list"], &[&find[..], &["color"]].concat()),
+            (
+                &["tidy"],
+                &["pwd", "max-depth", "filter", "failed", "align", "sort", "reverse", "color"],
+            ),
             (&["meta"], &status),
             (&["meta", "status"], &status),
             (&["meta", "dump"], &status),

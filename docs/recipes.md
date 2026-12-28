@@ -18,11 +18,12 @@ This lists repositories with uncommitted changes, commits that are on no remote,
 gitter -f 'unpushed:' log --oneline --branches --not --remotes
 ```
 
-Branches whose upstream was deleted are often merged, and can go:
+Branches that are merged can go. [`tidy`](commands.md#delete-finished-branches) shows them first, and deletes them with `--delete`:
 
 ```sh
-gitter fetch --prune
-gitter ls -f 'upstream:gone'
+gitter -j8 fetch --prune
+gitter tidy
+gitter tidy --delete
 ```
 
 ## Update everything

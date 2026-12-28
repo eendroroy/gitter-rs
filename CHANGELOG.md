@@ -20,6 +20,7 @@ You can now find work that you have not pushed, group your projects with tags, a
 - `gitter ls --fetch` and `gitter meta --fetch` run `git fetch` in all projects first, so that they compare with what the remotes have now: `gitter ls --fetch -f 'behind:'`.
 - `gitter run` runs commands that you saved under a name, with their options and filter, and lists them without a name. Save them in `~/.config/gitter/config.toml`; see [how](docs/commands.md#save-commands). If you have a Git alias called `run`, write `gitter git run`.
 - `--failed` runs a command only where the last one failed or was skipped: `gitter --failed pull`. `gitter ls --failed` lists those projects.
+- `gitter tidy` shows local branches that are merged into the default branch of the remote, and `gitter tidy --delete` deletes them. Branches with commits that are not merged are never deleted, nor those that are checked out.
 - The configuration file can also set the defaults that the `GITTER_` variables set.
 
 ### Changed

@@ -37,7 +37,7 @@ fn build(variables: bool) -> Command {
     });
 
     hide(&mut root, &["list"], &[&OUTPUT[1..]]);
-    for path in [&["meta"][..], &["meta", "status"], &["meta", "dump"]] {
+    for path in [&["tidy"][..], &["meta"], &["meta", "status"], &["meta", "dump"]] {
         hide(&mut root, path, &[&OUTPUT]);
     }
     for path in [&["meta", "sync"], &["meta", "list"], &["meta", "tag"], &["meta", "untag"]] {

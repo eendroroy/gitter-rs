@@ -373,4 +373,5 @@ mod integration {
     pub mod script_tests;
     pub mod security_tests;
     pub mod shell_tests;
+    pub mod tidy_tests;
 }

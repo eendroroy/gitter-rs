@@ -27,6 +27,7 @@ Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the 
 | [`bash`](docs/commands.md#evaluate-a-bash-snippet) | Evaluate a Bash snippet in each repository |
 | [`script`](docs/commands.md#run-a-script-file) | Run a script file in each repository |
 | [`run`](docs/commands.md#save-commands) | Run a command that you saved under a name |
+| [`tidy`](docs/commands.md#delete-finished-branches) | Show branches that are merged, or delete them |
 | [`meta`](docs/metafile.md) | Record your repositories in a file, check them, and clone them again |
 | [`completion`](docs/commands.md#generate-shell-completions) | Complete commands with the Tab key |
 | [`help`](docs/commands.md#show-help) | Explain a command or a topic |

@@ -65,7 +65,7 @@ The first line is the workspace, with its details if it is a repository itself. 
 gitter list --fetch --filter 'behind:'
 ```
 
-`--fetch` runs `git fetch` in all repositories that have a remote before it reads anything, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network. It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. `gitter meta status` has the same option.
+`--fetch` runs `git fetch` in all repositories that have a remote before it reads anything, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network. It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. `gitter meta status` and [`gitter tidy`](#delete-finished-branches) have the same option.
 
 ```sh
 gitter list --json
@@ -177,6 +177,29 @@ An option on the command line wins over the saved one, before `run` or after the
 It is in `$XDG_CONFIG_HOME/gitter` if that variable is set. Otherwise, it is in `~/.config/gitter` on Linux and macOS, and in `%APPDATA%\gitter` on Windows. It can also set [defaults](options.md#defaults) for options. A mistake in the file is an error, so that nothing runs with the wrong options.
 
 `gitter` never reads commands from a workspace or a metafile, as those can come from someone else.
+
+## Delete finished branches
+
+`tidy` finds local branches that were merged and can go. It only shows them, unless you add `--delete`:
+
+```sh
+gitter tidy
+gitter tidy --delete
+```
+
+```text
+delete  ./apps/web  fix/login    1d86c6ac52f0  merged into origin/main
+keep    ./libs/api  feature/old  f2e91f8e0c5b  upstream is gone, 2 commits not merged
+1 to delete, 1 to keep (dry run, nothing changed)
+```
+
+- `delete`: all commits of the branch are in the default branch of its remote, such as `origin/main`. This also finds a branch that still exists on the remote, or that has no commits of its own yet. To get a deleted branch back, use the commit that is shown: `git branch fix/login 1d86c6ac52f0`.
+- `keep`: the branch was deleted on the remote, but some of its commits are not in the default branch. That can be a squash merge, or work that exists nowhere else. Git cannot tell them apart, so `tidy` never deletes these. Check them, and delete them with `git branch -D`.
+- `skip`: Git does not know the default branch of the remote. `git remote set-head origin --auto` in that repository asks the remote for it.
+
+`tidy` never touches the default branch, or a branch that a working tree is on, also a [linked one](https://git-scm.com/docs/git-worktree). Repositories without a remote are left alone, and nothing changes on the remote.
+
+It compares with what was fetched last. `gitter tidy --fetch` fetches first, as with [`list`](#list-repositories). To notice branches that were deleted on the remote, run `gitter fetch --prune`.
 
 ## Get the results as JSON
 

@@ -82,6 +82,10 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
         Some(command) => {
             match command {
                 GitterCommand::List(args) => args.fetch.merge(how),
+                GitterCommand::Tidy(args) => {
+                    args.fetch.merge(how);
+                    args.delete &= !std::mem::take(&mut how.dry_run);
+                }
                 GitterCommand::Meta(args) => {
                     if let Err(option) = args.merge(how) {
                         stop(path, option, &format!("see `gitter help{path}`"));

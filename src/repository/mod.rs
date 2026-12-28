@@ -8,6 +8,7 @@ pub const MONTHS: &str = "mo";
 pub const YEARS: &str = "y";
 
 pub mod filter_repositories;
+pub mod finished;
 pub mod helper;
 pub mod json;
 pub mod needed;

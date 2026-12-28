@@ -27,6 +27,8 @@ pub enum HelpTopic {
     Script,
     /// The command `run`
     Run,
+    /// The command `tidy`
+    Tidy,
     /// The command `meta`
     Meta,
     /// The command `completion`

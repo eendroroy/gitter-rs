@@ -22,6 +22,8 @@ pub enum Mark {
     Update,
     Remove,
     Clone,
+    Delete,
+    Keep,
     Skip,
     Failed,
 }
@@ -42,6 +44,8 @@ impl Mark {
             Mark::Update => ("update", Some("updated")),
             Mark::Remove => ("remove", Some("removed")),
             Mark::Clone => ("clone", Some("cloned")),
+            Mark::Delete => ("delete", Some("deleted")),
+            Mark::Keep => ("keep", Some("kept")),
             Mark::Skip => ("skip", Some("skipped")),
             Mark::Failed => ("failed", None),
         }
@@ -57,11 +61,14 @@ impl Mark {
     fn color(self) -> Color {
         match self {
             Mark::Ok | Mark::Create | Mark::Add | Mark::Clone => Color::Green,
-            Mark::Dirty | Mark::Replace | Mark::Update | Mark::Skip => Color::Yellow,
+            Mark::Dirty | Mark::Replace | Mark::Update | Mark::Keep | Mark::Skip => Color::Yellow,
             Mark::Untracked => Color::Cyan,
-            Mark::Missing | Mark::WrongRemote | Mark::WrongBranch | Mark::Remove | Mark::Failed => {
-                Color::Red
-            }
+            Mark::Missing
+            | Mark::WrongRemote
+            | Mark::WrongBranch
+            | Mark::Remove
+            | Mark::Delete
+            | Mark::Failed => Color::Red,
         }
     }
 
@@ -174,6 +181,13 @@ impl Report {
         } else {
             self.row(mark, &format!("{}  {}", pad(styled, path, self.columns.path), note));
         }
+    }
+
+    /// One branch of a repository.
+    pub fn branch(&mut self, mark: Mark, path: &str, branch: &str, note: &str) {
+        let path = pad(STYLE.repo(path), path, self.columns.path);
+        let branch = pad(STYLE.branch.apply(branch), branch, self.columns.branch);
+        self.row(mark, &format!("{path}  {branch}  {note}"));
     }
 
     pub fn row(&mut self, mark: Mark, text: &str) {

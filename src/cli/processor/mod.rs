@@ -11,6 +11,7 @@ mod run;
 mod script;
 mod script_processed;
 mod script_raw;
+mod tidy;
 
 pub use bash::bash;
 pub use completion::completion;
@@ -23,3 +24,4 @@ pub use run::run;
 pub use script::script;
 pub use script_processed::script_processed;
 pub use script_raw::script_raw;
+pub use tidy::tidy;
