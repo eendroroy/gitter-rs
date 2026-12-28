@@ -48,7 +48,7 @@ export GITTER_SORT=name
 | `GITTER_SORT` | `--sort` |
 | `GITTER_ALIGN` | `--align` |
 
-Or put them in the [configuration file](commands.md#the-configuration-file), by the names of the options:
+Or put them in the [configuration file](configuration.md), by the names of the options:
 
 ```toml
 [defaults]

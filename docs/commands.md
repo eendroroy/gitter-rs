@@ -140,7 +140,7 @@ Use `-P` or `--placeholder` to evaluate placeholders in the script contents befo
 
 ## Save commands
 
-Commands that you use often can have a name. Save them in your configuration file, `~/.config/gitter/config.toml`:
+Commands that you use often can have a name. Save them in your [configuration file](configuration.md), `~/.config/gitter/config.toml`:
 
 ```toml
 [commands.update]
@@ -168,15 +168,9 @@ gitter run
 
 `run` is what you would write after `gitter`, with each argument on its own: `["exec", "cargo", "test"]` for a program, `["bash", "..."]` for shell code, or `["list", "--tree"]`. It must start with a command of `gitter`, such as `git`. No shell takes the list apart, and placeholders work as usual.
 
-The other settings are the [common options](options.md) by their long names, without the two hyphens: `max-depth = 4`, `sort = "time"`, `reverse = true`. `--color` cannot be saved.
+The other settings are [common options](options.md) by their long names, such as `max-depth = 4` or `reverse = true`. The [configuration file](configuration.md#saved-commands) has all of them.
 
 An option on the command line wins over the saved one, before `run` or after the name. If both have a filter, only repositories that match both are used. Arguments after `--` go to the end of the command.
-
-### The configuration file
-
-It is in `$XDG_CONFIG_HOME/gitter` if that variable is set. Otherwise, it is in `~/.config/gitter` on Linux and macOS, and in `%APPDATA%\gitter` on Windows. It can also set [defaults](options.md#defaults) for options. A mistake in the file is an error, so that nothing runs with the wrong options.
-
-`gitter` never reads commands from a workspace or a metafile, as those can come from someone else.
 
 ## Delete finished branches
 
@@ -256,8 +250,9 @@ gitter help placeholders
 gitter help gitterignore
 gitter help filters
 gitter help completions
+gitter help config
 gitter help list
 gitter help meta sync
 ```
 
-`gitter help` followed by a command explains that command, as `gitter list --help` does. `-h` prints a shorter version, with one line for most options. The help of a command leaves out the common options that it does not accept, such as `--quiet` for `list`. No other word can follow a topic. The topics describe placeholders, `.gitterignore` files, filter expressions, and shell completion setup.
+`gitter help` followed by a command explains that command, as `gitter list --help` does. `-h` prints a shorter version, with one line for most options. The help of a command leaves out the common options that it does not accept, such as `--quiet` for `list`. No other word can follow a topic. The topics describe placeholders, `.gitterignore` files, filter expressions, shell completion setup, and the configuration file.

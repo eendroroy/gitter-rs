@@ -15,7 +15,7 @@ use std::sync::LazyLock;
 use toml::{Table, Value};
 
 /// The options that `[defaults]` can set: those that also have a variable.
-const DEFAULTS: [&str; 4] = ["max-depth", "info-template", "sort", "align"];
+pub const DEFAULTS: [&str; 4] = ["max-depth", "info-template", "sort", "align"];
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]

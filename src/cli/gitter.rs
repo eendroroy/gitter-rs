@@ -44,6 +44,7 @@ pub use mistyped::reject_mistyped;
 pub use output_args::OutputArgs;
 pub use repo_args::RepoArgs;
 pub use run_args::{BashArgs, ExecArgs, GitArgs, RunArgs};
+pub use saved::savable_options;
 pub use script_args::ScriptArgs;
 pub use shell::{Shell, resolve_shell, shell_bin};
 pub use tidy_args::TidyArgs;
@@ -116,6 +117,8 @@ pub enum GitterCommand {
     Script(ScriptArgs),
 
     /// Run a command that you saved in your configuration file, or list them
+    ///
+    /// `gitter help config` shows where the file is and what it can have.
     Run(RunArgs),
 
     /// Show branches that are merged and can go, or delete them

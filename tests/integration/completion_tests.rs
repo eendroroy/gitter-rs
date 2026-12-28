@@ -97,7 +97,7 @@ fn completion_offers_sort_names() {
         };
         assert!(offered, "{shell}");
         if shell == "fish" {
-            let topics = "-f -a \"placeholders gitterignore filters completions list ";
+            let topics = "-f -a \"placeholders gitterignore filters completions config list ";
             assert!(script.contains(topics), "{script}");
         }
     }

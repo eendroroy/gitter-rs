@@ -22,7 +22,7 @@ You can now find work that you have not pushed, group your projects with labels,
 - `--failed` runs a command only where the last one failed or was skipped: `gitter --failed pull`. `gitter ls --failed` lists those projects.
 - `gitter tidy` shows local branches that are merged into the default branch of the remote, and `gitter tidy --delete` deletes them. Branches with commits that are not merged are never deleted, nor those that are checked out. If you have a Git alias called `tidy`, write `gitter git tidy`.
 - `--worktrees` also finds linked worktrees, from `git worktree add`: `gitter ls --worktrees`. The filter `worktree:` and `{_worktree_}` tell which project they belong to, and `gitter list --json` has `worktree_of`.
-- The configuration file can also set the defaults that the `GITTER_` variables set.
+- The [configuration file](docs/configuration.md) can also set the defaults that the `GITTER_` variables set. `gitter help config` shows where it is and what it can have.
 
 ### Changed
 

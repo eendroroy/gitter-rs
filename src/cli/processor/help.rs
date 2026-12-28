@@ -1,6 +1,7 @@
 use crate::cli::gitter::{HelpArgs, HelpTopic, command};
 use crate::help::{
-    print_completion_help, print_filter_help, print_gitterignore_help, print_placeholder_help,
+    print_completion_help, print_config_help, print_filter_help, print_gitterignore_help,
+    print_placeholder_help,
 };
 use clap::ValueEnum;
 use clap::error::ErrorKind;
@@ -13,6 +14,7 @@ pub fn help(args: &HelpArgs) {
                 | HelpTopic::Gitterignore
                 | HelpTopic::Filters
                 | HelpTopic::Completions
+                | HelpTopic::Config
         )
     );
     if let (true, Some(topic), Some(word)) = (is_topic, args.topic, &args.subcommand) {
@@ -27,6 +29,7 @@ pub fn help(args: &HelpArgs) {
         Some(HelpTopic::Gitterignore) => return print_gitterignore_help(),
         Some(HelpTopic::Filters) => return print_filter_help(),
         Some(HelpTopic::Completions) => return print_completion_help(),
+        Some(HelpTopic::Config) => return print_config_help(),
         _ => {}
     }
 

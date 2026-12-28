@@ -84,6 +84,17 @@ fn option<'a>(root: &'a Command, name: &str) -> Option<&'a Arg> {
         .find(|arg| arg.get_long() == Some(name) && !is_special(name))
 }
 
+/// The names of the options that a saved command can set: the flags, or those with a value.
+pub fn savable_options(flags: bool) -> Vec<String> {
+    let root = command_without_variables();
+    root.get_arguments()
+        .filter(|arg| arg.get_action().takes_values() != flags)
+        .filter_map(Arg::get_long)
+        .filter(|name| !is_special(name))
+        .map(String::from)
+        .collect()
+}
+
 fn is_special(name: &str) -> bool {
     ["color", "help", "version"].contains(&name)
 }

@@ -230,7 +230,7 @@ mod commands {
 
     #[test]
     fn nothing_follows_a_topic() {
-        for topic in ["placeholders", "gitterignore", "filters", "completions"] {
+        for topic in ["placeholders", "gitterignore", "filters", "completions", "config"] {
             let (status, out, err) = gitter(&["help", topic, "sync"]);
             assert_eq!((status, out.as_str()), (Some(2), ""), "{topic}");
             let expected = format!("error: `{topic}` is a topic, and `sync` cannot follow it\n");

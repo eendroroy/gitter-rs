@@ -214,3 +214,38 @@ fn only_the_directory_of_the_user_has_commands() {
     assert!(!root.join("ws/api/PWNED").exists());
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn help_shows_the_file_and_what_it_can_have() {
+    let root = workspace("help-config", "[defaults]\nmax-depth = 1\n");
+    let file = root.join("config/gitter/config.toml");
+    let path = file.display().to_string();
+    let (status, help, _) = gitter(&root, &["help", "config"]);
+    assert_eq!(status, 0);
+    assert!(help.contains(&format!("  {path}\n")), "{help}");
+
+    // Every common option is in the help and on the page, except those that cannot be saved.
+    let page = include_str!("../../docs/configuration.md");
+    let (_, general, _) = gitter(&root, &["--help"]);
+    let options: Vec<&str> = general
+        .lines()
+        // The lines of the options are indented less than their descriptions.
+        .filter(|line| !line.starts_with("       ") && line.trim_start().starts_with('-'))
+        .filter_map(|line| line.split("--").nth(1)?.split_whitespace().next())
+        .collect();
+    assert!(options.contains(&"max-depth") && options.contains(&"json"), "{options:?}");
+    for option in options {
+        let is_listed = help.split([' ', ',', '\n']).any(|word| word == option);
+        let expected = !["color", "help", "version"].contains(&option);
+        assert_eq!(is_listed, expected, "{option}");
+        assert!(!expected || page.contains(&format!("`{option}`")), "{option}");
+    }
+
+    // It also helps with a file that is wrong, or not there.
+    write(&root, "wrong");
+    assert_eq!(gitter(&root, &["help", "config"]).1, help);
+    fs::remove_file(&file).unwrap();
+    let (_, help, _) = gitter(&root, &["help", "config"]);
+    assert!(help.contains(&format!("{path} (not there yet)\n")), "{help}");
+    fs::remove_dir_all(root).unwrap();
+}

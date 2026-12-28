@@ -48,7 +48,7 @@ fn workspace(name: &str, repos: &[(&str, &str)]) -> PathBuf {
 #[test]
 fn piped_output_has_no_color_unless_asked_for() {
     let root = workspace("piped", &[("a", "Ada")]);
-    let topics = ["filters", "placeholders", "gitterignore", "completions"];
+    let topics = ["filters", "placeholders", "gitterignore", "completions", "config"];
     let mut commands = vec![vec!["list"], vec!["exec", "true"], vec!["meta", "dump", "-n"]];
     commands.extend(topics.map(|topic| vec!["help", topic]));
 

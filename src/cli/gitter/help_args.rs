@@ -10,6 +10,8 @@ pub enum HelpTopic {
     Filters,
     /// Shell completion setup
     Completions,
+    /// Configuration file for defaults and saved commands
+    Config,
     /// The command `list`
     #[value(aliases = ["ls", "l"])]
     List,

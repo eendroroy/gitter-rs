@@ -44,6 +44,10 @@ Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the 
 
 [Ignore repositories](docs/ignoring-repositories.md) that `gitter` should never touch, with a `.gitterignore` file.
 
+## Configuration file
+
+The [configuration file](docs/configuration.md) sets defaults for options, and saves commands that you use often.
+
 ## More
 
 - [Recipes](docs/recipes.md): commands for common tasks, such as updating everything or searching all code.
