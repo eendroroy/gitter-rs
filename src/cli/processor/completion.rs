@@ -2,24 +2,6 @@ use crate::cli::gitter::{Completion, CompletionArgs, Shell, command, resolve_she
 use crate::config;
 use clap::{Arg, Command, value_parser};
 
-/// Offers the saved commands, for zsh. It asks the program that was typed, which may be another
-/// version than the `gitter` in the PATH.
-const ZSH_SAVED: &str = r#"
-_gitter_saved() {
-    local line name
-    local -a saved
-    for line in "${(@f)$("$gitter_program" completion saved 2>/dev/null)}"; do
-        [[ -n $line ]] || continue
-        name=${line%%$'\t'*}
-        saved+=("${${name//\\/\\\\}//:/\\:}:${line#*$'\t'}")
-    done
-    _describe -t saved 'saved command' saved
-}
-
-_gitter() {
-    local gitter_program=${${(Q)words[1]}/#\~\//$HOME/}
-"#;
-
 pub fn completion(args: &CompletionArgs) {
     let shell = match args.shell {
         Some(Completion::Saved) => return saved(),
@@ -45,9 +27,7 @@ pub fn completion(args: &CompletionArgs) {
     if shell == Shell::Fish {
         script += &fish_arguments(&command);
     }
-    if shell == Shell::Zsh {
-        script = with_saved(&script);
-    }
+    script = with_saved(shell, script, &command);
     print!("{script}");
 }
 
@@ -55,8 +35,9 @@ pub fn completion(args: &CompletionArgs) {
 fn saved() {
     let Ok(config) = config::config() else { return };
     for (name, saved) in &config.commands {
-        // The file can come from someone else, and this goes to the terminal.
-        if name.contains(char::is_control) {
+        // The file can come from someone else, and this goes to the terminal. A name like an option
+        // cannot be run.
+        if name.contains(char::is_control) || name.starts_with('-') {
             continue;
         }
         let about = saved.about.clone().unwrap_or_else(|| saved.run.join(" "));
@@ -64,12 +45,75 @@ fn saved() {
     }
 }
 
-/// The script for zsh, which offers the saved commands after `gitter run`.
-fn with_saved(script: &str) -> String {
+/// The script, which then offers the saved commands after `gitter run`.
+fn with_saved(shell: Shell, script: String, root: &Command) -> String {
+    match shell {
+        Shell::Bash => {
+            let options = value_options(root).join(" | ");
+            let functions =
+                include_str!("completion/saved.bash").replace("VALUE_OPTIONS", &options);
+            let start = "        gitter__subcmd__run)\n";
+            let call = format!("{start}            _gitter_saved \"$1\" && return 0\n");
+            functions + &script.replacen(start, &call, 1)
+        }
+        Shell::Elvish => {
+            let (function, start) = ("    var command = 'gitter'\n", "        &'gitter;run'= {\n");
+            let saved = include_str!("completion/saved.elv").to_string() + function;
+            script
+                .replacen("use str;\n", "use str;\nuse os;\n", 1)
+                .replacen(function, &saved, 1)
+                .replacen(start, &format!("{start}            saved\n"), 1)
+        }
+        Shell::Fish => {
+            let options = run_options(root).join(" ");
+            script + &include_str!("completion/saved.fish").replace("RUN_OPTIONS", &options)
+        }
+        Shell::PowerShell => {
+            let end = "    $completions.Where{";
+            let saved = include_str!("completion/saved.ps1").to_string() + end;
+            script.replacen(end, &saved, 1)
+        }
+        Shell::Zsh => zsh_with_saved(&script),
+        _ => script,
+    }
+}
+
+/// The options before or after `run` whose value can be the next word, for bash.
+fn value_options(root: &Command) -> Vec<String> {
+    let run = root.find_subcommand("run").into_iter().flat_map(Command::get_arguments);
+    let mut names: Vec<String> = root
+        .get_arguments()
+        .chain(run)
+        .filter(|arg| !arg.is_positional() && arg.get_action().takes_values())
+        .flat_map(|arg| {
+            let short = arg.get_short().map(|short| format!("-{short}"));
+            short.into_iter().chain(arg.get_long().map(|long| format!("--{long}")))
+        })
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The options that only `run` has, as `argparse` of fish wants them.
+fn run_options(root: &Command) -> Vec<String> {
+    let is_common =
+        |arg: &Arg| root.get_arguments().any(|other| other.get_long() == arg.get_long());
+    let run = root.find_subcommand("run").into_iter().flat_map(Command::get_arguments);
+    run.filter(|arg| !arg.is_positional() && !is_common(arg))
+        .filter_map(|arg| {
+            let short = arg.get_short().map(|short| format!("{short}/")).unwrap_or_default();
+            let value = if arg.get_action().takes_values() { "=" } else { "" };
+            Some(format!("{short}{}{value}", arg.get_long()?))
+        })
+        .collect()
+}
+
+fn zsh_with_saved(script: &str) -> String {
     let mut text = String::new();
     for line in script.lines() {
         if line == "_gitter() {" {
-            text += ZSH_SAVED.trim_start();
+            text += include_str!("completion/saved.zsh");
             continue;
         }
         // These only count after `--`, and can be anything.

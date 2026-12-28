@@ -248,12 +248,14 @@ gitter completion bash > ~/.local/share/bash-completion/completions/gitter
 gitter completion fish > ~/.config/fish/completions/gitter.fish
 ```
 
-For Zsh, `~/.zfunc` must be in `fpath` before `compinit` runs in `~/.zshrc`. After `gitter run`, it also offers your saved commands. For the other shells, load the completions in the startup file:
+For Zsh, `~/.zfunc` must be in `fpath` before `compinit` runs in `~/.zshrc`. For the other shells, load the completions in the startup file:
 
 | Shell | Line for the startup file |
 | --- | --- |
 | Elvish | `eval (gitter completion elvish \| slurp)` |
 | PowerShell | `gitter completion powershell \| Out-String \| Invoke-Expression` |
+
+After `gitter run`, the Tab key also offers your [saved commands](#save-commands), for the directory you are in. Zsh, Fish, Elvish and PowerShell show what each of them does. In Elvish and PowerShell, this works if no options come before `run`.
 
 ## Show help
 

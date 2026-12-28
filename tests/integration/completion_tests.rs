@@ -162,10 +162,7 @@ fn completion_works_in_zsh() {
     ];
     let root = std::env::temp_dir().join(format!("gitter-zsh-{}", std::process::id()));
     fs::create_dir_all(root.join(".gitter")).unwrap();
-    let config = "[commands.unpushed]\nabout = \"$(touch bad) `touch bad`\"\nrun = [\"git\", \"log\"]\n\
-                  [commands.\"a:b\"]\nrun = [\"git\", \"log\"]\n\
-                  [commands.\"$(touch bad)\"]\nrun = [\"git\", \"log\"]\n";
-    fs::write(root.join(".gitter/config.toml"), config).unwrap();
+    fs::write(root.join(".gitter/config.toml"), SAVED).unwrap();
     let program = std::process::Command::cargo_bin("gitter").unwrap();
     // The Tab key completes the line, notes the result, and clears the line for the next one. The
     // shell ends by itself if nothing happens for a while.
@@ -212,4 +209,143 @@ fn completion_works_in_zsh() {
     assert_eq!(results.lines().map(str::trim_end).collect::<Vec<_>>(), expected, "{output:?}");
     assert!(!root.join("bad").exists());
     fs::remove_dir_all(root).unwrap();
+}
+
+/// Saved commands with names and texts that a shell must not run or split.
+const SAVED: &str = r#"
+[commands.unpushed]
+about = "$(touch bad) `touch bad`"
+run = ["git", "log"]
+[commands."a:b"]
+run = ["git", "log"]
+[commands."$(touch bad)"]
+run = ["git", "log"]
+[commands."two words"]
+run = ["git", "log"]
+"#;
+
+/// Runs `code` in a directory with saved commands, and compares what it prints for each line of
+/// `cases` (what is typed, and what is offered). `code` reads the lines from the file `lines`, and
+/// the completion script is the file `script`.
+fn offers_saved_commands(shell: &str, args: &[&str], code: &str, cases: &[(&str, &str)]) {
+    use assert_cmd::prelude::*;
+    use std::process::Command;
+    use std::{env, fs, iter};
+    let bin = if shell == "powershell" { "pwsh" } else { shell };
+    if !crate::installed(bin) {
+        return;
+    }
+    let root = env::temp_dir().join(format!("gitter-saved-{shell}-{}", std::process::id()));
+    fs::create_dir_all(root.join(".gitter")).unwrap();
+    fs::write(root.join(".gitter/config.toml"), SAVED).unwrap();
+    let lines: String = cases.iter().map(|(typed, _)| format!("{typed}\n")).collect();
+    fs::write(root.join("lines"), lines).unwrap();
+    let script = Command::cargo_bin("gitter").unwrap().args(["completion", shell]).output();
+    let mut script = String::from_utf8(script.unwrap().stdout).unwrap();
+    if shell == "elvish" {
+        // The module `edit:` needs a terminal.
+        script = script
+            .replace("set edit:completion:arg-completer[gitter] =", "var complete =")
+            .replace("edit:complex-candidate", "candidate");
+        script =
+            format!("use str\nfn candidate {{|text &display=''| put $text }}\n{script}\n{code}");
+        fs::write(root.join("code.elv"), script).unwrap();
+    } else {
+        fs::write(root.join("script"), script).unwrap();
+    }
+    let program = Command::cargo_bin("gitter").unwrap();
+    let folder = std::path::Path::new(program.get_program()).parent().unwrap().to_path_buf();
+    let path = env::var_os("PATH").unwrap_or_default();
+    let path = env::join_paths(iter::once(folder).chain(env::split_paths(&path))).unwrap();
+    let mut command = Command::new(bin);
+    command.args(args);
+    if shell != "elvish" {
+        command.arg(code);
+    }
+    let output = command
+        .current_dir(&root)
+        .env("PATH", path)
+        .env("XDG_CONFIG_HOME", root.join("config"))
+        .output()
+        .unwrap();
+    let offered = String::from_utf8_lossy(&output.stdout);
+    let expected: Vec<_> = cases.iter().map(|(_, offered)| *offered).collect();
+    assert_eq!(offered.lines().map(str::trim_end).collect::<Vec<_>>(), expected, "{output:?}");
+    assert!(!root.join("bad").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn bash_offers_saved_commands() {
+    // Bash also splits words at colons.
+    let code = r#"
+        eval "$(cat script)"
+        while IFS= read -r line; do
+            read -ra COMP_WORDS <<< "${line//:/ : }"
+            [[ $line == *[\ :] ]] && COMP_WORDS+=("")
+            COMP_LINE=$line COMP_POINT=${#line} COMP_CWORD=$((${#COMP_WORDS[@]} - 1))
+            _gitter "${COMP_WORDS[0]}" "${COMP_WORDS[COMP_CWORD]}" "${COMP_WORDS[COMP_CWORD - 1]}" 2> /dev/null
+            printf '%s|' "${COMPREPLY[@]}"; echo
+        done < lines
+    "#;
+    let cases = [
+        ("gitter run ", r"\$\(touch\ bad\)|a:b|two\ words|unpushed|"),
+        ("gitter run unp", "unpushed|"),
+        ("gitter -q run a:", "b|"),
+        ("gitter run -j 3 u", "unpushed|"),
+        ("gitter run -j ", "|"),
+        ("gitter run --verb", "--verbose|"),
+        ("gitter run a:b unp", "|"),
+        ("gitter run -- unp", "|"),
+    ];
+    offers_saved_commands("bash", &["-c"], code, &cases);
+}
+
+#[test]
+fn fish_offers_saved_commands() {
+    let code = "
+        source script
+        while read -l line
+            echo (complete -C $line | string replace -r '\\t.*' '' | string join '|')
+        end < lines
+    ";
+    let cases = [
+        ("gitter run ", "$(touch bad)|a:b|two words|unpushed"),
+        ("gitter run unp", "unpushed"),
+        ("gitter -q run a:", "a:b"),
+        ("gitter run -j 3 u", "unpushed"),
+        ("gitter run --verb", "--verbose"),
+        ("gitter run a:b unp", ""),
+        ("gitter run -- unp", ""),
+    ];
+    offers_saved_commands("fish", &["--no-config", "-c"], code, &cases);
+}
+
+#[test]
+fn powershell_offers_saved_commands() {
+    let code = "
+        Get-Content -Raw script | Invoke-Expression
+        foreach ($line in Get-Content lines) {
+            $found = (TabExpansion2 $line $line.Length).CompletionMatches
+            ($found | Where-Object ResultType -ne ParameterName).CompletionText -join '|'
+        }
+    ";
+    let cases = [
+        ("gitter run ", "'$(touch bad)'|a:b|'two words'|unpushed"),
+        ("gitter run unp", "unpushed"),
+        ("gitter run -v tw", "'two words'"),
+    ];
+    offers_saved_commands("powershell", &["-NoProfile", "-Command"], code, &cases);
+}
+
+#[test]
+fn elvish_offers_saved_commands() {
+    let code = "
+        for line [(from-lines < lines)] {
+            var offered = [($complete (str:split ' ' $line))]
+            echo (str:join '|' $offered[..5])
+        }
+    ";
+    let cases = [("gitter run ", "$(touch bad)|a:b|two words|unpushed|-j")];
+    offers_saved_commands("elvish", &["-norc", "code.elv"], code, &cases);
 }
