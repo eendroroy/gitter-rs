@@ -1,4 +1,4 @@
-use super::command::command_without_variables;
+use super::command::command_without_config;
 use super::mistyped::similar;
 use crate::config::{self, Saved, as_argument};
 use crate::print_error;
@@ -17,7 +17,7 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
     if command != "run" {
         return None;
     }
-    let root = command_without_variables();
+    let root = command_without_config();
     let mut given: Vec<(&str, OsString)> = root
         .get_arguments()
         .filter_map(|arg| Some((arg.get_long()?, given(arg, [run, matches])?)))
@@ -94,7 +94,7 @@ fn option<'a>(root: &'a Command, name: &str) -> Option<&'a Arg> {
 
 /// The names of the options that a saved command can set: the flags, or those with a value.
 pub fn savable_options(flags: bool) -> Vec<String> {
-    let root = command_without_variables();
+    let root = command_without_config();
     root.get_arguments()
         .filter(|arg| arg.get_action().takes_values() != flags)
         .filter_map(Arg::get_long)
@@ -124,18 +124,19 @@ fn given(arg: &Arg, matches: [&ArgMatches; 2]) -> Option<OsString> {
 
 fn find(name: &str) -> &'static Saved {
     // A mistake in the file was reported before.
-    let commands = config::config().map(|config| &config.commands).ok();
+    let config = config::config().ok();
+    let commands = config.map(|config| &config.commands);
     if let Some(saved) = commands.and_then(|commands| commands.get(name)) {
         return saved;
     }
     let names = commands.into_iter().flatten().map(|(name, _)| name.as_str());
-    let advice = match (similar(name, names), config::path()) {
+    let advice = match (similar(name, names), config.map(|config| config.global_commands_file())) {
         (Some(similar), _) => format!("did you mean `gitter run {similar}`?"),
         (None, Some(_)) if commands.is_some_and(|commands| !commands.is_empty()) => {
             "`gitter run` lists them".to_string()
         }
-        (None, Some(path)) => format!("save commands in {}", path.display()),
-        (None, None) => "there is no home directory to save commands in".to_string(),
+        (None, Some(Some(path))) => format!("save commands in {}", path.display()),
+        (None, _) => format!("save commands in {}", config::LOCAL_PATH),
     };
     fail(&format!("no saved command `{name}`"), &advice)
 }

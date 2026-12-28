@@ -1,4 +1,4 @@
-use super::command::command_without_variables;
+use super::command::command_without_config;
 use super::saved::saved_command_line;
 use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
@@ -45,11 +45,10 @@ fn parse(args: &[OsString]) -> ArgMatches {
         std::process::exit(2);
     }
     let parse = |args: &[OsString]| {
-        let command = if given.no_repos { command_without_variables() } else { command() };
+        let command = if given.no_repos { command_without_config() } else { command() };
         command.try_get_matches_from(expand_attached_values(args.to_vec()))
     };
     parse(args).unwrap_or_else(|mut error| {
-        add_variable(&mut error);
         if given.for_git {
             add_git_tip(&mut error);
         }
@@ -111,23 +110,6 @@ impl Given {
             }
         }
         given
-    }
-}
-
-/// Names the environment variable that an invalid value comes from, as clap only names the option.
-fn add_variable(error: &mut Error) {
-    let Some(ContextValue::String(invalid)) = error.get(ContextKind::InvalidValue) else {
-        return;
-    };
-    let command = command();
-    let variable = command
-        .get_arguments()
-        .filter(|arg| error.get(ContextKind::InvalidArg) == Some(&shown(arg)))
-        .filter_map(Arg::get_env)
-        .find(|name| std::env::var_os(name).is_some_and(|value| value == invalid.as_str()));
-    if let Some(name) = variable {
-        let tip = format!("the value may come from the variable {}", name.display());
-        error.insert(ContextKind::Suggested, ContextValue::StyledStrs(vec![tip.into()]));
     }
 }
 

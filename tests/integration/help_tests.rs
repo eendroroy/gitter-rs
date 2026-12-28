@@ -217,7 +217,7 @@ mod commands {
         for command in [&["list"][..], &["exec"], &[]] {
             let (_, short, _) = gitter(&[command, &["-h"]].concat());
             let (_, full, _) = gitter(&[command, &["--help"]].concat());
-            for detail in ["{_repo_}  {_dirty_}", "GITTER_MAX_DEPTH", "GITTER_SORT", "`auto`"] {
+            for detail in ["{_repo_}  {_dirty_}", "`gitter help config`", "`auto`"] {
                 assert!(!short.contains(detail), "{detail}: {short}");
                 assert!(full.contains(detail), "{detail}: {full}");
             }

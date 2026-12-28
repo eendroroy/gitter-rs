@@ -10,7 +10,7 @@ const HARMLESS: [&str; 2] = ["directory", "color"];
 
 /// Exits with a message if a common option was given that the command does not use. Ignoring it
 /// could do damage: `gitter -f name:api meta remove web` would remove `web`. `command` hides these
-/// options from the help. Defaults from environment variables are not meant for one command.
+/// options from the help. Defaults from a configuration file are not meant for one command.
 /// Returns the names of the command.
 pub fn reject_unused(matches: &ArgMatches) -> String {
     let root = command();
@@ -41,8 +41,7 @@ pub fn reject_unused(matches: &ArgMatches) -> String {
         _ => None,
     };
     if let Some(format) = format {
-        // Other formats have no info lines. Not done with `conflicts_with`, for which a default
-        // from a variable would count too.
+        // Other formats have no info lines.
         for (id, option) in [
             ("info_template", "info-template"),
             ("align", "align"),

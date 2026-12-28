@@ -342,67 +342,56 @@ fn git_commands_are_not_taken_for_mistakes() {
 }
 
 #[test]
-fn variables_set_defaults() {
-    let root = std::env::temp_dir().join(format!("gitter-variables-{}", std::process::id()));
+fn the_configuration_file_sets_defaults() {
+    let root = std::env::temp_dir().join(format!("gitter-defaults-{}", std::process::id()));
     for repo in ["b", "a", "libs/c"] {
         let init = Command::new("git").args(["init", "-q"]).arg(root.join(repo)).output();
         assert!(init.unwrap().status.success());
     }
-    let run = |variables: &[(&str, &str)], args: &[&str]| {
-        let mut command = Command::cargo_bin("gitter").unwrap();
-        command.current_dir(&root).envs(variables.iter().copied()).args(args);
-        let output = command.env_remove("CLICOLOR_FORCE").output().unwrap();
-        (
-            output.status.code().unwrap(),
-            String::from_utf8(output.stdout).unwrap(),
-            String::from_utf8(output.stderr).unwrap(),
-        )
+    fs::create_dir(root.join(".gitter")).unwrap();
+    let run = |defaults: &str, args: &[&str]| {
+        let config = format!("[defaults]\n{defaults}\n");
+        fs::write(root.join(".gitter/config.toml"), config).unwrap();
+        run(&root, args)
     };
-    let shown = |variables: &[(&str, &str)], args: &[&str]| {
-        let (status, out, err) = run(variables, args);
-        assert_eq!((status, err.as_str()), (0, ""), "{variables:?} {args:?}");
+    let shown = |defaults: &str, args: &[&str]| {
+        let (status, out, err) = run(defaults, args);
+        assert_eq!((status, err.as_str()), (0, ""), "{defaults} {args:?}");
         out.lines().collect::<Vec<_>>().join("|")
     };
-    let template = ("GITTER_INFO_TEMPLATE", "{_repo_}  {_branch:c_}");
-    assert_eq!(shown(&[template], &["ls"]), "./a       0|./b       0|./libs/c  0");
-    let depth = ("GITTER_MAX_DEPTH", "1");
-    assert_eq!(shown(&[template, depth], &["ls"]), "./a  0|./b  0");
-    let narrow = [template, ("GITTER_ALIGN", "never"), ("GITTER_SORT", "{_nesting_}{_name_}")];
+    let template = "info-template = '{_repo_}  {_branch:c_}'";
+    assert_eq!(shown(template, &["ls"]), "./a       0|./b       0|./libs/c  0");
+    let shallow = format!("{template}\nmax-depth = 1");
+    assert_eq!(shown(&shallow, &["ls"]), "./a  0|./b  0");
+    let narrow = format!("{template}\nalign = 'never'\nsort = '{{_nesting_}}{{_name_}}'");
     assert_eq!(shown(&narrow, &["ls", "-r"]), "./libs/c  0|./b  0|./a  0");
     // Options come first, before and after the command.
-    let expected = "./a|./b|./libs/c";
     for args in [&["-d2", "-t", "{_repo_}", "ls"][..], &["ls", "-d2", "-t", "{_repo_}"]] {
-        assert_eq!(shown(&[template, depth], args), expected, "{args:?}");
+        assert_eq!(shown(&shallow, args), "./a|./b|./libs/c", "{args:?}");
     }
-    // Without a value, a variable is not set.
-    let empty = [("GITTER_MAX_DEPTH", ""), ("GITTER_SORT", ""), ("GITTER_ALIGN", "")];
-    assert_eq!(shown(&empty, &["ls", "-t", "{_repo_}"]), expected);
-    // Also with a command that has no use for them.
-    assert_eq!(run(&[depth, template], &["meta", "init", "-n"]).0, 0);
+    // Defaults are for all commands, so it is no mistake if one has no use for them.
+    for args in [&["meta", "init", "-n"][..], &["ls", "--json"], &["ls", "--long"]] {
+        assert_eq!(run(&narrow, args).0, 0, "{args:?}");
+    }
+    assert_eq!(run(&narrow, &["--json", "version"]).0, 0);
 
-    for (name, value) in [("GITTER_MAX_DEPTH", "deep"), ("GITTER_ALIGN", "maybe")] {
-        let (status, out, err) = run(&[(name, value)], &["ls"]);
+    for (default, value) in [("max-depth = 'deep'", "deep"), ("align = 'maybe'", "maybe")] {
+        let (status, out, err) = run(default, &["ls"]);
         assert_eq!((status, out.as_str()), (2, ""));
         assert!(err.contains(&format!("invalid value '{value}'")), "{err}");
-        assert!(err.contains(&format!("the value may come from the variable {name}")), "{err}");
     }
-    let (_, _, err) = run(&[], &["-d", "deep", "ls"]);
-    assert!(!err.contains("variable"), "{err}");
 
     // A shell may load the completion when it starts, and help explains what is wrong.
-    let invalid = [("GITTER_MAX_DEPTH", "deep"), ("GITTER_ALIGN", "maybe"), ("GITTER_SORT", "no")];
     for args in [
         &["completion", "bash"][..],
         &["--color", "never", "completion", "zsh"],
         &["help"],
         &["help", "list"],
         &["help", "filters"],
-        &["ls", "--help"],
-        &["-h"],
     ] {
-        let (status, out, err) = run(&invalid, args);
+        let (status, out, err) = run("max-depth = 'deep'", args);
         assert_eq!((status, err.as_str()), (0, ""), "{args:?}");
-        assert_eq!(out, run(&[], args).1, "{args:?}");
+        assert_eq!(out, run("", args).1, "{args:?}");
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -468,11 +457,6 @@ fn list_without_info_lines_rejects_their_options() {
                 assert_eq!(run(&root, &args), (2, String::new(), expected.clone()), "{args:?}");
             }
         }
-        // A default is for all commands, so it is not a mistake here.
-        let mut command = Command::cargo_bin("gitter").unwrap();
-        command.current_dir(&root).args(["ls", format]);
-        command.envs([("GITTER_INFO_TEMPLATE", "x"), ("GITTER_ALIGN", "never")]);
-        assert!(command.output().unwrap().status.success(), "{format}");
     }
     let tree = run(&root, &["ls", "--tree", "-t", "{_name_}", "-a", "never"]);
     assert_eq!(tree, (0, ".\n└─ api  api\n".into(), String::new()));

@@ -29,7 +29,7 @@ use clap::{Parser, Subcommand};
 pub use attached_values::{argv, parse_args};
 pub use bool_choice::BoolChoice;
 pub use color_choice::ColorChoice;
-pub use command::{command, command_without_variables};
+pub use command::{command, command_without_config};
 pub use completion_args::CompletionArgs;
 pub use fetch_args::FetchArgs;
 pub use help_args::{HelpArgs, HelpTopic};

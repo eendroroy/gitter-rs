@@ -14,14 +14,17 @@ macro_rules! config_template {
   The first one wins, and what it does not set comes from the second. You create them
   yourself; gitter never writes to them. The format is TOML.
 
+{header}Without the second file:{header:#}
+  {literal}ignore-global = true{literal:#}           at the top of the first file: ignore all of it
+  {literal}ignore-global = [\"defaults\"]{literal:#}   ignore some sections of it (possible: {sections})
+
 {header}Defaults:{header:#}
   {literal}[defaults]{literal:#}
   {literal}max-depth = 4{literal:#}
   {literal}sort = \"name\"{literal:#}
 
   Possible: {defaults}.
-  An option on the command line comes first, then a saved command, then the variable
-  (such as GITTER_SORT), and then the files.
+  An option on the command line comes first, then a saved command, and then these.
 
 {header}Saved commands:{header:#}
   {literal}[commands.update]{literal:#}
@@ -63,6 +66,7 @@ pub fn print_config_help() {
         state = state,
         LOCAL_PATH = LOCAL_PATH,
         local_state = state_of(Path::new(LOCAL_PATH)),
+        sections = config::SECTIONS.join(", "),
         defaults = config::DEFAULTS.join(", "),
         with_value = list(false),
         flags = list(true),

@@ -12,23 +12,15 @@ pub fn command() -> Command {
     build(true)
 }
 
-/// The command line without the defaults from environment variables. An invalid one must not stop
+/// The command line without the defaults from the configuration files. An invalid one must not stop
 /// a command that has no use for it, such as `completion` when a shell starts.
-pub fn command_without_variables() -> Command {
+pub fn command_without_config() -> Command {
     build(false)
 }
 
-fn build(variables: bool) -> Command {
-    // As usual, a variable without a value is like one that is not set.
-    let mut root = Gitter::command().mut_args(|arg| {
-        let value = arg.get_env().and_then(std::env::var_os);
-        if !variables || value.is_some_and(|value| value.is_empty()) {
-            arg.env(None)
-        } else {
-            arg
-        }
-    });
-    let config = if variables { config().ok() } else { None };
+fn build(with_config: bool) -> Command {
+    let mut root = Gitter::command();
+    let config = if with_config { config().ok() } else { None };
     root = root.mut_args(|arg| {
         match config.zip(arg.get_long()).and_then(|(config, long)| config.default_for(long)) {
             Some(value) => arg.default_value(value),

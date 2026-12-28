@@ -4,7 +4,7 @@
 //! saved command. It can come from someone else, so its commands run only through `gitter run`, and it is
 //! never searched for in other directories.
 
-use crate::cli::gitter::command_without_variables;
+use crate::cli::gitter::command_without_config;
 use crate::repository::sort::sort_names;
 use crate::style::reason;
 use serde::Deserialize;
@@ -15,15 +15,21 @@ use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use toml::{Table, Value};
 
-/// The options that `[defaults]` can set: those that also have a variable.
+/// The options that `[defaults]` can set. A forgotten default for others could change
+/// where commands run.
 pub const DEFAULTS: [&str; 4] = ["max-depth", "info-template", "sort", "align"];
+
+/// The parts of a file, for `ignore-global`.
+pub const SECTIONS: [&str; 2] = ["defaults", "commands"];
 
 /// The file in the current directory.
 pub const LOCAL_PATH: &str = ".gitter/config.toml";
 
 #[derive(Debug, Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
+#[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Config {
+    /// In the local file: true, or the sections of the global file that do not count.
+    ignore_global: Option<Value>,
     defaults: Table,
     pub commands: BTreeMap<String, Saved>,
 }
@@ -76,8 +82,25 @@ pub fn user_directory(variable: &str, in_home: &str, on_windows: &str) -> Option
 }
 
 fn load() -> Result<Config, String> {
-    let mut config = path().map(|path| read(&path)).transpose()?.unwrap_or_default();
     let local = read(Path::new(LOCAL_PATH))?;
+    // Not even read if nothing of it counts, so that mistakes in it make no difference.
+    let is_needed = SECTIONS.iter().any(|section| !local.ignores_global(section));
+    let mut config = match path().filter(|_| is_needed) {
+        Some(path) => read(&path)?,
+        None => Config::default(),
+    };
+    if config.ignore_global.is_some() {
+        let file = path().unwrap_or_default();
+        let problem = format!("`ignore-global` only works in {LOCAL_PATH}");
+        return Err(format!("invalid configuration {}: {problem}", file.display()));
+    }
+    if local.ignores_global("defaults") {
+        config.defaults.clear();
+    }
+    if local.ignores_global("commands") {
+        config.commands.clear();
+    }
+    config.ignore_global = local.ignore_global;
     config.defaults.extend(local.defaults);
     for (name, mut saved) in local.commands {
         if let Some(global) = config.commands.remove(&name) {
@@ -97,6 +120,9 @@ fn read(path: &Path) -> Result<Config, String> {
     };
     let invalid = |e: String| format!("invalid configuration {}: {}", path.display(), e.trim_end());
     let mut config: Config = toml::from_str(&content).map_err(|e| invalid(e.to_string()))?;
+    if let Some(value) = &config.ignore_global {
+        check_ignore_global(value).map_err(invalid)?;
+    }
     for (name, value) in &mut config.defaults {
         *value = Value::String(check_default(name, value).map_err(invalid)?);
     }
@@ -104,6 +130,18 @@ fn read(path: &Path) -> Result<Config, String> {
         saved.file = path.to_path_buf();
     }
     Ok(config)
+}
+
+fn check_ignore_global(value: &Value) -> Result<(), String> {
+    let is_section = |value: &Value| value.as_str().is_some_and(|name| SECTIONS.contains(&name));
+    match value {
+        Value::Boolean(_) => Ok(()),
+        Value::Array(names) if names.iter().all(is_section) => Ok(()),
+        _ => {
+            let names = SECTIONS.map(|name| format!("\"{name}\"")).join(", ");
+            Err(format!("`ignore-global` needs true, false, or a list with any of {names}"))
+        }
+    }
 }
 
 /// Returns the value as text, if the option takes it.
@@ -116,7 +154,7 @@ fn check_default(name: &str, value: &Value) -> Result<String, String> {
         return Err(format!("in [defaults], invalid sort order: {text}"));
     }
     let args = ["gitter".to_string(), format!("--{name}={text}"), "list".to_string()];
-    match command_without_variables().try_get_matches_from(args) {
+    match command_without_config().try_get_matches_from(args) {
         Ok(_) => Ok(text),
         Err(e) => {
             let message = e.to_string();
@@ -154,6 +192,19 @@ impl Saved {
 }
 
 impl Config {
+    fn ignores_global(&self, section: &str) -> bool {
+        match &self.ignore_global {
+            Some(Value::Boolean(all)) => *all,
+            Some(Value::Array(names)) => names.iter().any(|name| name.as_str() == Some(section)),
+            _ => false,
+        }
+    }
+
+    /// The file for commands that are not only for this directory, unless it does not count here.
+    pub fn global_commands_file(&self) -> Option<PathBuf> {
+        path().filter(|_| !self.ignores_global("commands"))
+    }
+
     /// The default for the option with this long name.
     pub fn default_for(&self, option: &str) -> Option<&str> {
         self.defaults.get(option)?.as_str()

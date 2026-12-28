@@ -34,21 +34,7 @@ Before the command, write a value that is also the name of a command with `=`: `
 
 ## Defaults
 
-To use other defaults, set these variables, for example in the startup file of your shell:
-
-```sh
-export GITTER_MAX_DEPTH=4
-export GITTER_SORT=name
-```
-
-| Variable | Default for |
-| --- | --- |
-| `GITTER_MAX_DEPTH` | `--max-depth` |
-| `GITTER_INFO_TEMPLATE` | `--info-template` |
-| `GITTER_SORT` | `--sort` |
-| `GITTER_ALIGN` | `--align` |
-
-Or put them in the [configuration file](configuration.md), by the names of the options:
+To use other defaults for `max-depth`, `sort`, `info-template` or `align`, put them in the [configuration file](configuration.md#defaults), for example `~/.config/gitter/config.toml`:
 
 ```toml
 [defaults]
@@ -56,7 +42,7 @@ max-depth = 4
 sort = "name"
 ```
 
-An option on the command line comes first, then a [saved command](commands.md#save-commands), then the variable, then `.gitter/config.toml` in the current directory, and then your own file. An invalid value is an error, except for `help` and `completion`, which do not use the variables or the files. There is no default for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
+An option on the command line [comes first](configuration.md#which-value-counts).
 
 ## Sorting and templates
 

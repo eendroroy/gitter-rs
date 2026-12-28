@@ -166,15 +166,11 @@ static GLOBAL_INIT: Once = Once::new();
 #[ctor(unsafe)]
 fn global_test_setup() {
     GLOBAL_INIT.call_once(|| {
-        // The defaults of whoever runs the tests must not matter.
-        for name in ["MAX_DEPTH", "INFO_TEMPLATE", "SORT", "ALIGN"] {
-            // SAFETY: this runs before `main`, and so before any other thread.
-            unsafe { std::env::remove_var(format!("GITTER_{name}")) };
-        }
-        // Nor their saved commands, and nothing is written to their directories.
+        // The configuration of whoever runs the tests must not matter, and nothing is written to
+        // their directories.
         let user = std::env::temp_dir().join(format!("gitter-user-{}", std::process::id()));
         for name in ["XDG_CONFIG_HOME", "XDG_STATE_HOME"] {
-            // SAFETY: as above.
+            // SAFETY: this runs before `main`, and so before any other thread.
             unsafe { std::env::set_var(name, user.join(name)) };
         }
         println!("----- Creating git repositories for tests -----");

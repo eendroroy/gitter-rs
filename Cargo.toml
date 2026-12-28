@@ -19,7 +19,7 @@ members = ["xtask"]
 [dependencies]
 anstream = "1"
 chrono = "0"
-clap = { version = "4", features = ["derive", "env", "wrap_help"] }
+clap = { version = "4", features = ["derive", "wrap_help"] }
 clap_complete = "4"
 colored = "3"
 git2 = "0.22"

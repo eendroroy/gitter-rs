@@ -2,147 +2,183 @@
 
 # Configuration file
 
-`gitter` works without a configuration file. With one, you can change the [defaults](#defaults) of some options, and [save commands](#saved-commands) under a name.
+You do not need a configuration file. It helps if you type the same options or commands again and again:
 
-## Where it is
+- **Defaults** are options that always apply, such as how deep to look for repositories.
+- **Saved commands** are long commands with a short name.
 
-There can be two files. `gitter` reads both:
+## Start with an example
 
-1. `.gitter/config.toml` in the current directory, for one workspace
-2. your own file, for all of them
+Create the file `~/.config/gitter/config.toml` with this text. On Windows, it is `%APPDATA%\gitter\config.toml`.
 
-| System | Your own file |
-| --- | --- |
-| Linux and macOS | `~/.config/gitter/config.toml` |
-| Windows | `%APPDATA%\gitter\config.toml` |
-| Any, if `XDG_CONFIG_HOME` is set | `$XDG_CONFIG_HOME/gitter/config.toml` |
+```toml
+[defaults]
+max-depth = 4
 
-`XDG_CONFIG_HOME` must be an absolute path; otherwise it is ignored. To see the paths on your computer, and a summary of this page:
+[commands.update]
+about = "Pull everything that is clean and behind"
+filter = "behind: && !dirty:"
+run = ["git", "pull", "--ff-only"]
+```
+
+Now `gitter` always looks four levels deep, and there is a new command:
+
+```sh
+gitter run                    # list the saved commands
+gitter run update --dry-run   # show what it would do
+gitter run update             # do it
+```
+
+The last one is short for:
+
+```sh
+gitter -f 'behind: && !dirty:' git pull --ff-only
+```
+
+The format of the file is [TOML](https://toml.io): text needs quotes, numbers and `true` or `false` do not.
+
+## The two files
+
+| File | Applies to | Where it is |
+| --- | --- | --- |
+| Global | everything you do | `~/.config/gitter/config.toml` |
+| Local | one workspace | `.gitter/config.toml` in the directory in which you run `gitter` |
+
+Both have the same format, and both are optional. `gitter` never creates or changes them. To see where they are on your computer, and whether they are there:
 
 ```sh
 gitter help config
 ```
 
-`gitter` does not create the files. On Linux and macOS, you can create your own with:
-
-```sh
-mkdir -p ~/.config/gitter
-touch ~/.config/gitter/config.toml
-```
-
-### If you have both
-
-The file in the current directory comes first. Everything that it does not set comes from your own file, if it is there:
-
-- In `[defaults]`: if it only sets `sort`, the `max-depth` of your own file still applies.
-- Saved commands: those of both files are there.
-- A command with the same name in both: each setting counts on its own.
-
-For example, your own file has the command `update` from [below](#example). To pull only some repositories in one workspace, its `.gitter/config.toml` needs only the filter:
+**The local file wins. What it does not set comes from the global file.** That is true for each setting on its own, in `[defaults]` and inside a saved command. With the global file from above, this local file looks less deep, and lets `update` pull only repositories with the [label](metafile.md#labels) `app`:
 
 ```toml
+[defaults]
+max-depth = 1
+
 [commands.update]
 filter = "label:app && behind: && !dirty:"
 ```
 
-`about`, `jobs` and `run` then come from your own file. This is also true if you only change `run`: the filter of your own command still applies. For something completely different, use another name.
+| Setting | Value in this workspace | From |
+| --- | --- | --- |
+| `max-depth` | `1` | local |
+| `filter` of `update` | `"label:app && behind: && !dirty:"` | local |
+| `about` and `run` of `update` | as above | global |
 
-It must be in the directory in which you run `gitter`. `gitter` does not look in the directories above, or in the one of `--pwd`.
+To turn off a global `plain = true`, write `plain = false`.
 
-## Example
+The local file is only read from the current directory: not from the directories above it, and not from the one that you give with `--pwd`.
 
-The file is written in [TOML](https://toml.io):
+### Ignore the global file
+
+If a workspace should not use the global file, say so at the top of the local file, before the first `[...]`:
 
 ```toml
-[defaults]
-max-depth = 4
-sort = "name"
-
-[commands.update]
-about = "Pull everything that is clean and behind"
-filter = "behind: && !dirty:"
-jobs = 8
-run = ["git", "pull", "--ff-only"]
-
-[commands.todo]
-about = "Find open tasks"
-plain = true
-run = ["bash", "git grep -n TODO | head -5"]
+ignore-global = true
 ```
+
+Or name the sections to ignore:
+
+| Setting | Global defaults | Global commands |
+| --- | --- | --- |
+| `ignore-global = true` | ignored | ignored |
+| `ignore-global = ["defaults"]` | ignored | used |
+| `ignore-global = ["commands"]` | used | ignored |
+| `ignore-global = false`, or nothing | used | used |
+
+With ignored commands, a local command also takes nothing from the global one with the same name. `ignore-global` in the global file is an error.
 
 ## Defaults
 
-`[defaults]` can set these options:
+Four options can have a default. Write them below `[defaults]`:
 
-| Setting | Example | Option |
+| Setting | Example | What it does |
 | --- | --- | --- |
-| `max-depth` | `4` | `--max-depth` |
-| `info-template` | `"{_repo_}  {_branch_}"` | `--info-template` |
-| `sort` | `"name"` | `--sort` |
-| `align` | `"never"` | `--align` |
+| `max-depth` | `4` | How many levels of directories to look in |
+| `sort` | `"name"` | [The order](options.md#sorting-and-templates) of the repositories |
+| `info-template` | `"{_repo_}  {_branch:n_}"` | The line about each repository, with [placeholders](placeholders.md) |
+| `align` | `"never"` | Whether to align the columns |
 
-The [common options](options.md) explain them. If an option is set in several places, the first of these counts:
-
-1. the command line
-2. the [saved command](#saved-commands)
-3. the [variable](options.md#defaults), such as `GITTER_SORT`
-4. `[defaults]` in `.gitter/config.toml`
-5. `[defaults]` in your own file
-
-There is no default for other options, such as `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
+Other options, such as `filter` or `jobs`, can only be set in a saved command. As a default, you could forget them, and then a command would run in other places than you think.
 
 ## Saved commands
 
-Each `[commands.<NAME>]` is a command for `gitter run <NAME>`. See [save commands](commands.md#save-commands) for how to use them.
+A saved command starts with `[commands.<NAME>]`, and you run it with `gitter run <NAME>`. It can have:
 
 | Setting | What it is |
 | --- | --- |
-| `run` | What you would write after `gitter`, as a list with each argument on its own. Required, but one of the two files is enough. |
-| `about` | The text that `gitter run` shows in its list. |
-| any of the options below | The [common option](options.md) with this name. |
+| `run` | What to run. Required |
+| `about` | A description, for the list of `gitter run` |
+| [options](#options-of-a-saved-command) | How to run it, such as `filter` or `jobs` |
 
-`run` must start with a command of `gitter`:
+### What to run
 
-```toml
-run = ["git", "pull", "--ff-only"]             # a Git command
-run = ["exec", "cargo", "test"]                # a program
-run = ["bash", "git grep -n TODO | head -5"]   # shell code
-run = ["list", "--tree"]                       # another command of gitter
-```
+`run` is what you would type after `gitter`. Each word is a text of its own:
 
-It cannot start with `run`, `completion` or `help`. No shell takes the list apart. [Placeholders](placeholders.md) work as usual.
-
-These options take a text or a number:
-
-| Setting | Example |
+| You would type | Write |
 | --- | --- |
-| `pwd` | `"/home/ada/projects"` |
-| `max-depth` | `4` |
-| `filter` | `"label:backend && !dirty:"` |
-| `info-template` | `"{_repo_}  {_branch_}"` |
-| `sort` | `"time"` |
-| `align`, `show-command`, `show-info` | `"always"` or `"never"` |
-| `jobs` | `8` |
-| `timeout` | `"30s"` |
+| `gitter git pull --ff-only` | `run = ["git", "pull", "--ff-only"]` |
+| `gitter exec cargo test` | `run = ["exec", "cargo", "test"]` |
+| `gitter bash 'ls \| wc -l'` | `run = ["bash", "ls \| wc -l"]` |
+| `gitter list --tree` | `run = ["list", "--tree"]` |
 
-These are `true` or `false`: `failed`, `worktrees`, `reverse`, `quiet`, `dry-run`, `fail-fast`, `plain` and `json`.
+The first word is always a command of `gitter`. So write `"git"` before a Git command and `"exec"` before a program. `run`, `completion` and `help` cannot be saved.
 
-- Write the long name, without the two hyphens: `max-depth`, not `d`.
-- The command must use the option, as on the command line. For example, `list` does not use `quiet`.
-- Options that only one command has, such as `--fetch` for `list`, go into `run`: `["list", "--fetch"]`.
-- `~` does not work in `pwd`. Write the full path. A relative path starts at the directory in which you run `gitter`.
-- `color` cannot be saved.
+### Options of a saved command
 
-## If something is wrong
+Use the long name of a [common option](options.md), without `--`:
 
-A mistake in one of the files, such as an unknown setting in `[defaults]`, stops every command except `help` and `completion`, so that nothing runs with the wrong options. The message names the file. A wrong option of a saved command is reported when you run that command.
+| Setting | Example | What it does |
+| --- | --- | --- |
+| `filter` | `"label:app && !dirty:"` | [Choose](filters.md) the repositories |
+| `pwd` | `"/home/ada/projects"` | Look in this directory. `~` does not work here |
+| `max-depth` | `4` | How many levels of directories to look in |
+| `sort` | `"time"` | The order of the repositories |
+| `jobs` | `8` | Run in several repositories at once |
+| `timeout` | `"30s"` | Stop a command that takes longer |
+| `info-template` | `"{_repo_}  {_branch:n_}"` | The line about each repository |
+| `align`, `show-info`, `show-command` | `"always"` or `"never"` | What the output looks like |
+| `plain`, `quiet`, `json` | `true` or `false` | How much of the output to print |
+| `reverse`, `fail-fast`, `dry-run`, `failed`, `worktrees` | `true` or `false` | As on the command line |
+
+Two things to know:
+
+- The command must accept the option. `list` has no `quiet`, for example.
+- An option that belongs to one command goes into `run`, not here: `run = ["list", "--fetch"]`.
+
+[Save commands](commands.md#save-commands) shows how to add options and arguments when you run one.
+
+## Which value counts
+
+If an option is set in several places, `gitter` takes the first of these:
+
+1. the command line: `gitter --sort time ls`
+2. the saved command
+3. `[defaults]` in the local file
+4. `[defaults]` in the global file, unless the local file [ignores it](#ignore-the-global-file)
+5. the usual default of `gitter`
+
+There is one exception: a `filter` on the command line does not replace the one of a saved command. Only repositories that match both are used.
+
+## If there is a mistake
+
+| Mistake | What happens |
+| --- | --- |
+| The file is not valid TOML, `[defaults]` has a wrong setting, or `run` is not a list | No command runs, except `help` and `completion` |
+| A saved command has a wrong option, or no `run` | Only this command does not run |
+
+The message names the file and the problem.
 
 ## Files from other people
 
-A saved command can run any program. So before you use `gitter run` in a directory that you got from someone else, look at its `.gitter/config.toml`:
+A saved command can run any program. A local file can come with a directory that you got from someone else, so look at it before you use `gitter run` there:
 
-- `gitter run` without a name shows which commands come from that file.
-- If it changes one of your own commands, `gitter` says so when it runs: ``Using `update` with the changes in .gitter/config.toml.``
-- Its commands never run by themselves, only with `gitter run <NAME>`.
+- `gitter run` without a name marks the commands that are in the local file.
+- When you run one of your global commands and the local file changes it, `gitter` says so: ``Using `update` with the changes in .gitter/config.toml.``
 
-`gitter` does not read such a file in the repositories that it finds, and never takes commands from a [metafile](metafile.md).
+Nothing in the file runs by itself, only with `gitter run <NAME>`. `gitter` does not read such files in the repositories that it finds.
+
+## Another place for the global file
+
+If the variable `XDG_CONFIG_HOME` is set to an absolute path, the global file is `$XDG_CONFIG_HOME/gitter/config.toml`, on every system.

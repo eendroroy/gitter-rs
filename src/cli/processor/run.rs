@@ -6,12 +6,14 @@ use colored::Colorize;
 
 /// Lists the saved commands. With a name, `parse_args` has already put in what it stands for.
 pub fn run() {
-    let commands = config::config().map(|config| &config.commands).ok();
-    let Some(commands) = commands.filter(|commands| !commands.is_empty()) else {
-        let user = config::path().map(|path| format!(" or {}", path.display()));
+    // A mistake in a file was reported before.
+    let Ok(config) = config::config() else { return };
+    let commands = &config.commands;
+    if commands.is_empty() {
+        let user = config.global_commands_file().map(|path| format!(" or {}", path.display()));
         eprintln!("No saved commands in {LOCAL_PATH}{}.", user.unwrap_or_default());
         return;
-    };
+    }
     let width = commands.keys().map(|name| display_width(name)).max().unwrap_or(0);
     for (name, saved) in commands {
         let text = match (&saved.about, saved.run.split_first()) {

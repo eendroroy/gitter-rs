@@ -496,13 +496,6 @@ fn json_goes_before_any_command_that_has_it() {
         assert!(shown.starts_with(&format!("error: {error}\n")), "{args:?} {shown}");
         assert_eq!((output.status.code(), output.stdout.len()), (Some(2), 0), "{args:?}");
     }
-    // Defaults from variables are for other commands.
-    let mut command = Command::cargo_bin("gitter").unwrap();
-    command
-        .current_dir(&root)
-        .env("GITTER_ALIGN", "never")
-        .args(["--json", "version"]);
-    assert!(command.output().unwrap().status.success());
     fs::remove_dir_all(root).unwrap();
 }
 
