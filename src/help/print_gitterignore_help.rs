@@ -8,17 +8,24 @@ macro_rules! gitterignore_template {
 {header}Gitterignore File Format{header:#}
 
 {usage}Description:{usage:#}
-  The {literal}{IGNORE_FILE}{literal:#} file specifies repositories to be ignored by gitter.
-  Each line is a pattern. Empty lines and lines starting with {literal}#{literal:#} are comments.
-  All paths are relative to the {IGNORE_FILE} file.
+  A {literal}{IGNORE_FILE}{literal:#} file names repositories that gitter leaves out. Put it in the
+  workspace, or in a directory below it. The format is the one of .gitignore.
 
 {header}Patterns:{header:#}
-  Patterns are interpreted based on their format:
+  {literal}name{literal:#}          - Directories with this name, at any depth.
+  {literal}/name{literal:#}         - Only the one next to the file. {literal}./name{literal:#} is the same.
+  {literal}path/to/repo{literal:#}  - This path, from the directory of the file.
+  {literal}prefix*{literal:#}       - Names that start with this. {literal}?{literal:#} is one character, {literal}[a-z]{literal:#} one of these.
+  {literal}dir_name/*{literal:#}    - Everything in this directory.
+  {literal}dir/**/name{literal:#}   - This name anywhere below the directory.
+  {literal}!pattern{literal:#}      - Brings back what a line above has ignored.
+  {literal}# text{literal:#}        - A comment.
 
-  {literal}path/to/repo{literal:#}  - Ignores repositories with exactly this relative path.
-  {literal}prefix*{literal:#}       - Ignores repositories whose relative path starts with this prefix.
-  {literal}dir_name/*{literal:#}    - Ignores repositories inside this top-level directory.
-  {literal}dir_prefix*/*{literal:#} - Ignores repositories inside top-level directories that start with this prefix.
+  The last pattern that matches counts. Everything in an ignored directory is ignored too, and
+  cannot be brought back. So to keep only some repositories, ignore the contents:
+
+  {literal}vendor/*{literal:#}
+  {literal}!vendor/ours{literal:#}
 "
     };
 }

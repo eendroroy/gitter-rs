@@ -153,13 +153,134 @@ fn ignore_file_patterns_exclude_repositories_and_preserve_nonmatches() {
 #[test]
 fn ignore_file_takes_paths_as_they_are_shown() {
     let workspace = Workspace::new();
-    for path in ["exact/repo", "prefix-one", "parent/repo", "kept"] {
+    for path in ["exact/repo", "prefix-one", "parent/repo", "kept", "sub/top", "top"] {
         workspace.add_repo(path);
     }
-    // `./` alone names no repository.
-    let rules = "./exact/repo\n./prefix*\n./parent/*\n./\n";
+    // `./` alone names no repository, and `./kept` only the one at the top.
+    let rules = "./exact/repo\n./prefix*\n./parent/*\n./\n./top\n";
     fs::write(workspace.0.join(".gitterignore"), rules).unwrap();
-    assert_eq!(workspace.list_template("{_repo_}"), "./kept\n");
+    assert_eq!(workspace.list_template("{_repo_}"), "./kept\n./sub/top\n");
+}
+
+/// The same rules as `.gitignore` for Git, and as `.gitterignore` for gitter, must leave out the same.
+#[test]
+fn patterns_mean_the_same_as_in_git() {
+    let paths = [
+        "api",
+        "api-old",
+        "apps/api",
+        "apps/web",
+        "apps/web/plugin",
+        "archive/2024/x",
+        "archive/y",
+        ".hidden/a",
+        "libs/a/api",
+        "libs/keep",
+        "libs/old1",
+        "libs/old2",
+        "libs/oldx",
+        "#hash",
+        "!bang",
+        "with space",
+        "mirror.git",
+        "{{name}}",
+        "a,b",
+    ];
+    let workspace = Workspace::new();
+    paths.iter().for_each(|path| workspace.add_repo(path));
+    // Without repositories in it, as Git does not look into those.
+    let plain = Workspace::new();
+    plain.add_repo(".");
+    paths.iter().for_each(|path| fs::create_dir_all(plain.0.join(path)).unwrap());
+
+    for (rules, nested) in [
+        ("api", ""),
+        ("/api", ""),
+        ("api/", ""),
+        ("apps/api", ""),
+        ("apps/", ""),
+        ("apps/*", ""),
+        ("api*", ""),
+        ("**/api", ""),
+        ("libs/**/api", ""),
+        ("archive/**", ""),
+        ("libs/old?", ""),
+        ("libs/old[0-9]", ""),
+        ("libs/old[!0-9]", ""),
+        ("*.git", ""),
+        (".*", ""),
+        ("*", ""),
+        ("# api\n\n\\#hash\n\\!bang", ""),
+        ("with space  ", ""),
+        ("libs/*\n!libs/keep", ""),
+        ("!libs/keep\nlibs/*", ""),
+        ("libs/\n!libs/keep", ""),
+        ("/*\n!/libs/", ""),
+        ("/*\n!/libs/", "*\n!keep"),
+        ("old*", "!old1"),
+        ("{{name}}", ""),
+        ("{a,b,api}\n\\{*", ""),
+        ("", "/a\n/api"),
+    ] {
+        for (root, name) in [(&workspace.0, ".gitterignore"), (&plain.0, ".gitignore")] {
+            fs::write(root.join(name), rules).unwrap();
+            fs::write(root.join("libs").join(name), nested).unwrap();
+        }
+        let mut git = Command::new("git");
+        git.envs(crate::GIT_TEST_ENV).current_dir(&plain.0);
+        git.args(["-c", "core.excludesFile=", "check-ignore", "--"]);
+        let output = git.args(paths.map(|path| format!("./{path}"))).output().unwrap();
+        // 1 if nothing is ignored.
+        assert!(matches!(output.status.code(), Some(0 | 1)), "{output:?}");
+        let ignored = String::from_utf8(output.stdout).unwrap();
+        let is_kept = |path: &&&str| !ignored.lines().any(|line| line[2..] == ***path);
+        let mut expected: Vec<_> = paths.iter().filter(is_kept).collect();
+        expected.sort();
+        let shown = workspace.list_template("{_repo_}");
+        let mut shown: Vec<_> = shown.lines().map(|line| line.trim_start_matches("./")).collect();
+        shown.sort();
+        assert_eq!(
+            shown,
+            expected.into_iter().copied().collect::<Vec<_>>(),
+            "{rules:?} {nested:?}"
+        );
+    }
+}
+
+#[test]
+fn the_workspace_itself_is_not_ignored_by_its_own_file() {
+    let workspace = Workspace::new();
+    workspace.add_repo(".");
+    workspace.add_repo("api");
+    fs::write(workspace.0.join(".gitterignore"), "*\n").unwrap();
+    assert_eq!(workspace.list_template("x").lines().count(), 1);
+}
+
+#[test]
+fn nothing_runs_if_the_ignore_file_cannot_be_used() {
+    let workspace = Workspace::new();
+    workspace.add_repo("api");
+    let run = || {
+        let mut gitter = Command::cargo_bin("gitter").unwrap();
+        gitter.envs(crate::GIT_TEST_ENV).current_dir(&workspace.0);
+        let output = gitter.args(["exec", "echo", "ran"]).output().unwrap();
+        assert_eq!((output.status.code(), output.stdout.as_slice()), (Some(1), &b""[..]));
+        String::from_utf8(output.stderr).unwrap()
+    };
+    let file = workspace.0.join(".gitterignore");
+    fs::write(&file, "# fine\nold[z-a]\n").unwrap();
+    let error = run();
+    assert!(error.starts_with("error: invalid pattern in "), "{error}");
+    assert!(error.contains(".gitterignore, line 2: "), "{error}");
+
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    assert!(run().starts_with("error: cannot read "));
+
+    // Bytes that are not UTF-8 or a mark at the start do not hide the lines after them.
+    fs::remove_dir(&file).unwrap();
+    fs::write(&file, b"\xef\xbb\xbfapi\r\n\xff\nx\n").unwrap();
+    assert_eq!(workspace.list_template("{_repo_}"), "");
 }
 
 #[test]

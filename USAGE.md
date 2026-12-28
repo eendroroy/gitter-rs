@@ -42,7 +42,7 @@ Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the 
 
 ## Ignore repositories
 
-[Ignore repositories](docs/ignoring-repositories.md) that `gitter` should never touch, with a `.gitterignore` file.
+[Ignore repositories](docs/ignoring-repositories.md) that `gitter` should never touch, with a `.gitterignore` file. It works like `.gitignore`.
 
 ## Configuration file
 

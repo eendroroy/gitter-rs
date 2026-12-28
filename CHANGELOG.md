@@ -8,7 +8,7 @@ What changed in each version of `gitter`, newest first.
 
 ## [0.6.0] - 2026-12-28
 
-You can now find work that you have not pushed, group your projects with labels, save the commands that you use often, and delete branches that are merged. After a failure, you can run a command again only where it failed. Slow servers no longer hold everything up, and other programs can use the results of a command. If you run `gitter git --json`, read the line marked **Breaking**.
+You can now find work that you have not pushed, group your projects with labels, save the commands that you use often, and delete branches that are merged. After a failure, you can run a command again only where it failed. Slow servers no longer hold everything up, and other programs can use the results of a command. If you have a `.gitterignore` file or run `gitter git --json`, read the lines marked **Breaking**.
 
 ### New
 
@@ -26,6 +26,7 @@ You can now find work that you have not pushed, group your projects with labels,
 
 ### Changed
 
+- **Breaking:** `.gitterignore` files now work like `.gitignore`, with `**`, `?`, `[a-z]` and `!` to bring a project back. A name without `/`, such as `legacy` or `old*`, now ignores directories at any depth: write `/legacy` for only the one next to the file. `parent/*` no longer ignores `parent` itself. A pattern that is not valid is an error. See [how it works](docs/ignoring-repositories.md).
 - `gitter meta remove` also takes absolute paths, as `gitter meta label` does.
 - **Breaking:** `--json` right after `gitter git` is an option of `gitter` now. To pass it to Git, write `gitter git -- --json`.
 

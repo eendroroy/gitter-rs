@@ -64,7 +64,8 @@ fn help_describes_gitterignore_patterns() {
             "path/to/repo",
             "prefix*",
             "dir_name/*",
-            "dir_prefix*/*",
+            "dir/**/name",
+            "!pattern",
         }
         stderr: { }
     );

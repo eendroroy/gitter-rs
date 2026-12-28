@@ -1,6 +1,7 @@
-use crate::directory::ignore::{IgnoreRule, ignore_patterns, is_ignored};
+use crate::directory::ignore::{ignore_rules, is_ignored};
 use crate::style::reason;
 use crate::{IGNORE_FILE, print_error};
+use ignore::gitignore::Gitignore;
 use std::fs;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
@@ -37,7 +38,8 @@ fn is_worktree_file(file: &Path) -> bool {
 /// Linked worktrees are found only if `worktrees` is set.
 pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<PathBuf> {
     let mut repositories: Vec<PathBuf> = vec![];
-    let mut active_ignore_rules_stack: Vec<(usize, Vec<IgnoreRule>)> = Vec::new();
+    // The `.gitterignore` files of the directories above the current one, with their depths.
+    let mut rules: Vec<(usize, Gitignore)> = Vec::new();
 
     let mut it = WalkDir::new(target_path).max_depth(depth + 1).into_iter();
 
@@ -50,32 +52,20 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<
         let current_entry_path = entry.path();
         let current_entry_depth = entry.depth();
 
-        while let Some((rule_depth, _)) = active_ignore_rules_stack.last() {
-            if current_entry_depth <= *rule_depth {
-                active_ignore_rules_stack.pop();
-            } else {
-                break;
-            }
+        while rules.last().is_some_and(|(depth, _)| current_entry_depth <= *depth) {
+            rules.pop();
         }
 
-        if entry.file_type().is_dir() {
-            let gitterignore_path = current_entry_path.join(IGNORE_FILE);
-            if gitterignore_path.exists() {
-                let rules = ignore_patterns(&gitterignore_path.to_string_lossy());
-                if !rules.is_empty() {
-                    active_ignore_rules_stack.push((current_entry_depth, rules));
-                }
+        // Patterns such as `.*` are not meant for the `.git` directory of a repository, which would
+        // no longer be found.
+        if entry.file_type().is_dir() && entry.file_name() != ".git" {
+            if is_ignored(current_entry_path, rules.iter().map(|(_, rules)| rules)) {
+                it.skip_current_dir();
+                continue;
             }
-        }
-
-        if entry.file_type().is_dir()
-            && !active_ignore_rules_stack.is_empty()
-            && active_ignore_rules_stack
-                .iter()
-                .any(|(_, rules)| is_ignored(current_entry_path, rules))
-        {
-            it.skip_current_dir();
-            continue;
+            if let Some(found) = ignore_rules(current_entry_path, IGNORE_FILE) {
+                rules.push((current_entry_depth, found));
+            }
         }
 
         if worktrees
