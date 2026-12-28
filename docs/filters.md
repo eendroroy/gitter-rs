@@ -10,6 +10,8 @@ gitter list -f 'path:services+ && (branch:main || branch:release+)'
 gitter list -f '!(name:test+ || name:temp+)'
 ```
 
+An empty filter is an error, so that a variable without a value, as in `-f "$FILTER"`, does not select every repository.
+
 Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `stash`, `state`, `remote`, and `author`. For text values:
 
 | Pattern | Match |

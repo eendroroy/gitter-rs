@@ -555,14 +555,17 @@ impl Filter {
     }
 }
 
-/// Parses a filter; `None` means "no filtering" (empty or unusable tokenizer input).
-pub fn parse_filter(filter_str: &str) -> Option<Filter> {
-    if filter_str.is_empty() {
-        return None;
+/// Parses the value of `--filter`, or exits with a message.
+pub fn parse_filter(filter_str: &str) -> Filter {
+    if filter_str.trim().is_empty() {
+        // Often a variable without a value. Running in every repository could do damage.
+        let tip = tip("leave out --filter to select every repository");
+        print_error!("invalid filter: it is empty{tip}");
+        std::process::exit(1);
     }
 
     match FilterParser::new(filter_str).and_then(|mut parser| parser.parse()) {
-        Ok(expr) => Some(Filter(expr)),
+        Ok(expr) => Filter(expr),
         Err(e) => {
             // Falling back to "no filter" would run commands in every repository.
             print_error!("invalid filter: {}{}", e, tip("see `gitter help filters`"));

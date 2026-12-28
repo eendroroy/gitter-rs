@@ -81,6 +81,22 @@ fn filter_errors_show_what_was_typed() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Such as from a variable without a value. It must not select every repository.
+#[test]
+fn an_empty_filter_is_an_error() {
+    let root = workspace("empty");
+    fs::write(root.join(".gitter.meta.toml"), "version = 1\n").unwrap();
+    let expected = "error: invalid filter: it is empty\n  tip: leave out --filter to select every \
+                    repository\n";
+    for filter in [&["-f", ""][..], &["-f="], &["--filter="], &["-f", "  "]] {
+        for command in [&["exec", "echo", "hi"][..], &["status"], &["ls"], &["meta", "sync"]] {
+            let args = [filter, command].concat();
+            assert_eq!(run(&root, &args), (1, String::new(), expected.into()), "{args:?}");
+        }
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn unknown_placeholders_in_templates_are_warned_about() {
     let root = workspace("tags");

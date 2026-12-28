@@ -15,6 +15,7 @@ What changed in each version of `gitter`, newest first.
 
 - **Breaking:** Paths of projects below the current folder start with `./`, such as `./libs/api`. So you can tell them from the current folder itself, which is shown by its name alone if it is a project. Commands, scripts and `--json` still get `libs/api`. If a script reads the text output, use `--json` or `--plain`.
 - If the current folder is a project itself, it comes first, and commands run in it first. With `--sort` or `--reverse`, it is sorted like the others.
+- **Breaking:** An empty filter or sort order is an error. `gitter -f "$FILTER" pull` ran in every project if `FILTER` had no value.
 - Filters and `.gitterignore` files also take paths that start with `./`, as they are shown.
 - **Breaking:** To install the latest code with Cargo, add the name of the package at the end: `cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs`. Without it, Cargo now stops and asks for the name.
 

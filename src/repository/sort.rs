@@ -34,10 +34,11 @@ pub fn sort_template(sort: &str) -> &str {
     }
     // Text without a placeholder is the same for all repositories, and so would not sort them.
     let has_tags = tags(sort).next().is_some() || !unknown_placeholders(sort).is_empty();
-    if !sort.is_empty() && !has_tags {
+    if !has_tags {
         let names = sort_names().collect::<Vec<_>>().join(", ");
         let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
-        print_error!("invalid sort order: {sort}{tip}");
+        let problem = if sort.trim().is_empty() { "it is empty" } else { sort };
+        print_error!("invalid sort order: {problem}{tip}");
         std::process::exit(1);
     }
     sort

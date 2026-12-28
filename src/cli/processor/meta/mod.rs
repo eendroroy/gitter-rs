@@ -50,7 +50,7 @@ fn write_or_fail(path: &Path, data: &MetaFile) {
 
 /// The recorded repositories that match `--filter`: all of them without one.
 fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
-    let Some(filter) = repo.filter.as_deref().and_then(parse_filter) else {
+    let Some(filter) = repo.filter.as_deref().map(parse_filter) else {
         return recorded.to_vec();
     };
     let base = open_directory(&repo.directory);

@@ -15,7 +15,7 @@ pub async fn find_repos(repo: &RepoArgs, extra: Needed) -> Repositories {
     let sort = sort_template(&repo.sort);
     let base_path = open_directory(&repo.directory);
     let repositories = find_repo_dirs(&base_path, repo.max_depth);
-    let filter = repo.filter.as_deref().and_then(parse_filter);
+    let filter = repo.filter.as_deref().map(parse_filter);
     let display = needed_for(&repo.info_template) | needed_for(sort) | extra;
     warn_unknown_placeholders("--sort", &repo.sort);
 
