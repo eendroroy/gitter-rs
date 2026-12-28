@@ -4,7 +4,7 @@ use crate::repository::repositories::Properties;
 use crate::style::tip;
 
 /// Also decides between repositories that are equal by another order.
-const BY_PATH: &str = "{_nesting_}{_path:r_}{_name_}";
+pub const BY_PATH: &str = "{_nesting_}{_path:r_}{_name_}";
 
 /// Short names for common orders. Where a filter has the same name, both mean the same detail.
 const NAMES: [(&str, &str); 12] = [

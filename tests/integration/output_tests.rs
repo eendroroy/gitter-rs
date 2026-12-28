@@ -289,6 +289,74 @@ fn the_working_directory_itself_comes_first_by_path() {
 }
 
 #[test]
+fn tree_shows_repositories_below_their_directories() {
+    let repos = ["web", "libs/api", "libs/zoé", "libs/api/inner", "a/b/cli"];
+    let root = workspace("tree", &repos.map(|repo| (repo, "")));
+    let tree = |args: &[&str]| stdout(&root, &[&["list", "--tree", "-d", "4"], args].concat());
+
+    let expected = "\
+.
+├─ web          no commits
+├─ a
+│  └─ b
+│     └─ cli    no commits
+└─ libs
+   ├─ api       no commits
+   │  └─ inner  no commits
+   └─ zoé       no commits
+";
+    let branch = ["-t", "{_repo_}  {_branch:n_}"];
+    assert_eq!(tree(&branch), expected);
+    // The tree always comes first.
+    assert_eq!(tree(&["-t", "{_branch:n_}"]), expected);
+    // Without other columns, no line ends in spaces.
+    let only = tree(&["-t", "{_repo_}", "-f", "name:api || name:web"]);
+    assert_eq!(only, ".\n├─ web\n└─ libs\n   └─ api\n");
+    let plain = tree(&[&branch[..], &["-a", "never", "-f", "path:a/+"]].concat());
+    assert_eq!(plain, ".\n└─ a\n   └─ b\n      └─ cli  no commits\n");
+
+    let reversed = tree(&["-t", "{_repo_}", "-r", "-f", "!name:inner"]);
+    let expected = "\
+.
+├─ libs
+│  ├─ zoé
+│  └─ api
+├─ a
+│  └─ b
+│     └─ cli
+└─ web
+";
+    assert_eq!(reversed, expected);
+    // In another order, a directory comes where its first repository does.
+    let by_name = tree(&["-t", "{_repo_}", "-s", "name", "-f", "!name:inner"]);
+    let expected = "\
+.
+├─ libs
+│  ├─ api
+│  └─ zoé
+├─ a
+│  └─ b
+│     └─ cli
+└─ web
+";
+    assert_eq!(by_name, expected);
+
+    // The working directory is the root, with its details if it is a repository.
+    git(&root, &["init", "-q", "-b", "main"]);
+    let own = root.file_name().unwrap().to_str().unwrap();
+    let whole = tree(&[&branch[..], &["-a", "never", "-f", "path:./"]].concat());
+    assert_eq!(whole, format!("{own}  no commits\n└─ web  no commits\n"));
+
+    let none = tree(&["-f", "name:none"]);
+    assert_eq!(none, "");
+    for other in ["--json", "--long"] {
+        let output = gitter(&root, &["list", "--tree", other]).output().unwrap();
+        assert_eq!(output.status.code(), Some(2), "{other}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn missing_values_show_only_in_info_lines() {
     let root = workspace("missing", &[("libs/api", "")]);
     git(&root.join("libs/api"), &["remote", "remove", "origin"]);

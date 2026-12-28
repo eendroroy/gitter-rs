@@ -45,6 +45,23 @@ gitter list --long
 `commit`, `author` and `date` describe the latest commit, and `user` is the name and email that Git would use for a new one. Every remote has a line, with its push URL if that is another one. Contributors are the authors of the commits in the current branch, told apart by email; a `.mailmap` file joins the addresses of one person. `code` counts the lines of code per language in the working tree, without empty lines, comments and ignored files. `status` also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone. A value that the repository does not have is shown as `-`. `--sort` and `--filter` work as usual, while `--info-template` and `--align` make no difference.
 
 ```sh
+gitter list --tree
+```
+
+`--tree` shows the repositories below the directories that contain them:
+
+```text
+.
+├─ scratch  main  8c5c2e75  2 h  Ada Lovelace
+├─ apps
+│  └─ web   main  1d86c6ac  3 d  Ada Lovelace
+└─ libs
+   └─ api   dev   f2e91f8e  4 d  Ada Lovelace
+```
+
+The first line is the workspace, with its details if it is a repository itself. Directories without a repository are left out. Each directory lists its repositories first and then its directories, both by name. With another `--sort`, they follow that order, and a directory comes where its first repository does. The tree takes the place of `{_repo_}` in `--info-template`, and is always the first column. `--tree` cannot be used with `--long` or `--json`.
+
+```sh
 gitter list --json
 ```
 

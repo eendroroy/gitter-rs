@@ -56,6 +56,7 @@ Look at your repositories:
 gitter ls -f 'dirty: || ahead:'      # only those with uncommitted or unpushed work
 gitter ls --sort time --reverse      # latest commit first
 gitter ls --long                     # every detail
+gitter ls --tree                     # as a tree of directories
 gitter ls --json                     # for scripts
 ```
 

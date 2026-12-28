@@ -13,5 +13,6 @@ pub mod json;
 pub mod needed;
 pub mod print_details;
 pub mod print_info;
+pub mod print_tree;
 pub mod repositories;
 pub mod sort;
