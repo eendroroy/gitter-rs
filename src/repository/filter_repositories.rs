@@ -107,6 +107,7 @@ enum FilterType {
     Unpushed,
     Upstream,
     Tag,
+    Worktree,
     Stash,
     State,
     Remote,
@@ -127,6 +128,7 @@ impl FilterType {
             "behind" => FilterType::Behind,
             "unpushed" => FilterType::Unpushed,
             "upstream" => FilterType::Upstream,
+            "worktree" => FilterType::Worktree,
             "tag" => FilterType::Tag,
             "stash" => FilterType::Stash,
             "state" => FilterType::State,
@@ -206,8 +208,10 @@ impl ParsedFilter {
             } else {
                 FilterCondition::CountExact(value_str.parse().ok()?)
             }
-        } else if matches!(filter_type, FilterType::State | FilterType::Upstream | FilterType::Tag)
-            && value_str.is_empty()
+        } else if matches!(
+            filter_type,
+            FilterType::State | FilterType::Upstream | FilterType::Tag | FilterType::Worktree
+        ) && value_str.is_empty()
         {
             FilterCondition::Any
         } else if filter_type == FilterType::Path {
@@ -243,6 +247,7 @@ impl ParsedFilter {
             FilterType::Upstream => self.evaluate_condition(&repo_prop.upstream),
             FilterType::Tag if repo_prop.tags.is_empty() => self.evaluate_condition(""),
             FilterType::Tag => repo_prop.tags.iter().any(|tag| self.evaluate_condition(tag)),
+            FilterType::Worktree => self.evaluate_condition(&repo_prop.main_name),
             FilterType::Stash => self.evaluate_count(Some(repo_prop.stash_count)),
             FilterType::State => self.evaluate_condition(&repo_prop.repo_state),
             FilterType::Remote if repo_prop.remotes.is_empty() => self.evaluate_condition(""),
@@ -337,7 +342,9 @@ impl Expression {
                 FilterType::Stash => Needed::COUNTS,
                 FilterType::State => Needed::STATE,
                 FilterType::Remote => Needed::REMOTE,
-                FilterType::Path | FilterType::Name | FilterType::Bare => Needed::NONE,
+                FilterType::Path | FilterType::Name | FilterType::Bare | FilterType::Worktree => {
+                    Needed::NONE
+                }
             },
             Expression::Not(expr) => expr.needed(),
             Expression::And(l, r) | Expression::Or(l, r) => l.needed() | r.needed(),

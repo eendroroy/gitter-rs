@@ -18,7 +18,24 @@ pub fn open_directory(path: &Path) -> PathBuf {
     })
 }
 
-pub fn find_repo_dirs(target_path: &Path, depth: usize) -> Vec<PathBuf> {
+/// Whether `file` is the `.git` file of a linked worktree. Those of submodules lead to `modules`.
+/// One whose repository is gone or moved cannot be used, and does not count.
+fn is_worktree_file(file: &Path) -> bool {
+    let read = || {
+        let text = fs::read_to_string(file).ok()?;
+        let git_dir = file.parent()?.join(text.strip_prefix("gitdir:")?.trim());
+        let is_linked = git_dir.parent()?.file_name()? == "worktrees";
+        Some(
+            is_linked
+                && git_dir.join("HEAD").is_file()
+                && git2::Repository::open(file.parent()?).is_ok(),
+        )
+    };
+    read().unwrap_or(false)
+}
+
+/// Linked worktrees are found only if `worktrees` is set.
+pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<PathBuf> {
     let mut repositories: Vec<PathBuf> = vec![];
     let mut active_ignore_rules_stack: Vec<(usize, Vec<IgnoreRule>)> = Vec::new();
 
@@ -58,6 +75,15 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize) -> Vec<PathBuf> {
                 .any(|(_, rules)| is_ignored(current_entry_path, rules))
         {
             it.skip_current_dir();
+            continue;
+        }
+
+        if worktrees
+            && entry.file_type().is_file()
+            && entry.file_name() == ".git"
+            && is_worktree_file(current_entry_path)
+        {
+            repositories.extend(current_entry_path.parent().map(Path::to_path_buf));
             continue;
         }
 

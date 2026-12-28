@@ -6,7 +6,8 @@
 
 - **It is too deep.** By default, `gitter` looks two levels down: `libs/api`, but not `work/libs/api`. Try `gitter ls -d 4`. To always look deeper, set `GITTER_MAX_DEPTH`. See [defaults](options.md#defaults).
 - **It is ignored.** Look for a `.gitterignore` file in the workspace and the directories below it. See [ignore repositories](ignoring-repositories.md).
-- **It is a submodule or a linked worktree.** Those have a `.git` file instead of a `.git` directory, and are not found. For submodules, use `gitter submodule foreach`.
+- **It is a linked worktree.** `gitter ls --worktrees` lists them too. See [linked worktrees](options.md#linked-worktrees).
+- **It is a submodule.** Those are not found. Use `gitter submodule foreach`.
 - **It is behind a symbolic link.** Links to directories are not followed. Start in the real directory with `--pwd`.
 
 ## "No repositories match the filter"

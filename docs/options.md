@@ -12,6 +12,7 @@ A command stops with an error if you give it an option that it does not use, suc
 | `-d`, `--max-depth <N>` | How deep to look for repositories: `1` finds those directly in the workspace, `2` also those one directory further down, and so on. Defaults to `2`. Repositories inside other repositories are found too. |
 | `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
 | `--failed` | Include only repositories in which the last command failed or was skipped. See [run again where it failed](#run-again-where-it-failed). |
+| `--worktrees` | Include linked worktrees. See [linked worktrees](#linked-worktrees). |
 | `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}`. |
 | `-s`, `--sort <ORDER>` | Sort by a detail, such as `time` or `size`, or by a template. Defaults to `path`: the workspace itself, then the least nested, then by path and name. See [sorting and templates](#sorting-and-templates). |
 | `-r`, `--reverse` | Reverse the selected sort order. |
@@ -126,6 +127,27 @@ An empty line separates the repositories, except in a dry run and with `-q`. Wit
 The command after `$` is quoted for POSIX shells such as `sh`, `bash` and `zsh`, so you can copy it. It shows the values of placeholders as plain text, even inside code for a shell, so check it before you paste it if a name may contain special characters.
 
 `-q` does not hide standard error or the command and repository information lines; use `--show-command never` and/or `--show-info never` to hide those separately.
+
+## Linked worktrees
+
+`git worktree add` creates another working directory for a repository. `gitter` leaves these out, unless you add `--worktrees`:
+
+```sh
+gitter ls --worktrees
+gitter ls --worktrees -f 'dirty: || state:'
+gitter --worktrees -f 'worktree:api' status --short
+```
+
+```text
+./api         main   1d86c6ac  2 h  Ada Lovelace  -
+./api-login   login  f2e91f8e  5 d  Ada Lovelace  api
+```
+
+The last column names the main repository. It is only there if at least one linked worktree is listed, and you did not set another `--info-template`. The placeholder for it is `{_worktree_}`. `list --json` has the path of the main repository in `worktree_of`, which is `null` for others.
+
+Like any repository, a linked worktree is only found in the workspace directory and up to `--max-depth`. Its main repository can be somewhere else.
+
+A repository and its worktrees share their branches and what was fetched. So commands such as `gitter --worktrees fetch` do the same work several times, and with `--jobs`, two of them can get in each other's way. `gitter ls --worktrees --fetch` fetches only once for each repository. `meta` and `tidy` never look at linked worktrees.
 
 ## Run again where it failed
 

@@ -51,6 +51,12 @@ pub struct RepoArgs {
     #[arg(long, global = true)]
     pub failed: bool,
 
+    /// Also the linked worktrees of repositories, from `git worktree add`
+    ///
+    /// The line about each one then also names its main repository.
+    #[arg(long, global = true)]
+    pub worktrees: bool,
+
     /// Align the columns
     ///
     /// The variable GITTER_ALIGN sets another default.
@@ -86,4 +92,13 @@ pub struct RepoArgs {
     /// Reverse the sort order
     #[arg(short, long, global = true)]
     pub reverse: bool,
+}
+
+impl RepoArgs {
+    /// Tells linked worktrees apart from other repositories, unless there is another template.
+    pub fn name_main_repos(&mut self) {
+        if self.worktrees && self.info_template == TEMPLATE {
+            self.info_template += "  {_worktree_}";
+        }
+    }
 }

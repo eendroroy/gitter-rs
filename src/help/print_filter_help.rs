@@ -35,6 +35,7 @@ macro_rules! help_template {
   - {literal}upstream{literal:#} Filters by the upstream of the current branch, e.g. {literal}upstream:origin/main{literal:#}; {literal}upstream:{literal:#} matches any,
              and {literal}upstream:gone{literal:#} one that was deleted.
   - {literal}tag{literal:#}      Filters by a tag from the metafile, not a tag of Git. {literal}tag:{literal:#} matches any.
+  - {literal}worktree{literal:#} Filters by the main repository of a linked worktree, with {literal}--worktrees{literal:#}. {literal}worktree:{literal:#} matches any.
   - {literal}stash{literal:#}    Filters by number of stash entries.
   - {literal}state{literal:#}    Filters by in-progress operation, e.g. {literal}state:rebase{literal:#}; {literal}state:{literal:#} matches any.
   - {literal}remote{literal:#}   Filters by the fetch url of any remote.

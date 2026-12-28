@@ -4,9 +4,9 @@ use crate::repository::helper::{
     BARE, DIRTY, Remote, SHALLOW, Tracking, age_unit, get_absolute_path, get_absolute_time,
     get_bare, get_branch_count, get_branch_name, get_commit_count, get_commit_summary,
     get_contributor_count, get_current_branch, get_current_commit_info, get_dirty, get_languages,
-    get_relative_path, get_relative_time, get_remote_count, get_remotes, get_repo_name,
-    get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count, get_tracking,
-    get_unpushed, get_user, get_worktree_count, humanize_size,
+    get_main_repo, get_relative_path, get_relative_time, get_remote_count, get_remotes,
+    get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count,
+    get_tracking, get_unpushed, get_user, get_worktree_count, humanize_size,
 };
 use crate::repository::needed::Needed;
 use crate::repository::sort::sort_key;
@@ -67,6 +67,10 @@ pub struct Properties {
     pub worktree_count: usize,
     pub stash_count: usize,
     pub tags: Vec<String>, // from the metafile
+    /// For a linked worktree: the main repository, relative to the working directory if it is below.
+    pub worktree_of: String,
+    /// The name of that repository.
+    pub main_name: String,
 }
 
 /// The tags of the metafile, by the path of the repository.
@@ -113,6 +117,16 @@ impl Properties {
         self.tags.join(",")
     }
 
+    /// `worktree_of` as people read it.
+    pub fn shown_main(&self) -> String {
+        let is_path = Path::new(&self.worktree_of).is_absolute() || self.worktree_of == ".";
+        if is_path {
+            self.worktree_of.clone()
+        } else {
+            shown_path(&self.worktree_of)
+        }
+    }
+
     /// The branch as info lines show it.
     pub fn branch_text(&self) -> &str {
         if self.on_branch || self.is_detached {
@@ -154,6 +168,14 @@ impl Properties {
             is_bare,
             ..Default::default()
         };
+        if let Some(main) = get_main_repo(&repository) {
+            let below = main.strip_prefix(base_path).unwrap_or(&main);
+            props.worktree_of = match below.to_string_lossy() {
+                path if path.is_empty() => ".".to_string(),
+                path => path.into_owned(),
+            };
+            props.main_name = get_repo_name(&main);
+        }
         props.fill(&mut repository, needed);
         Some(props)
     }
@@ -288,6 +310,7 @@ pub struct PropertyLengths {
     pub worktree_count: usize,
     pub stash_count: usize,
     pub tags: usize,
+    pub main_name: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -432,6 +455,7 @@ impl Repositories {
             self.lens.remote_count = max(self.lens.remote_count, digit_len(s.remote_count));
             self.lens.tag_count = max(self.lens.tag_count, digit_len(s.tag_count));
             self.lens.worktree_count = max(self.lens.worktree_count, digit_len(s.worktree_count));
+            self.lens.main_name = max(self.lens.main_name, display_width(or_missing(&s.main_name)));
             self.lens.tags = max(self.lens.tags, display_width(or_missing(&s.tags_text())));
             self.lens.stash_count = max(self.lens.stash_count, digit_len(s.stash_count));
         });

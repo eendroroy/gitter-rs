@@ -45,6 +45,7 @@ pub fn to_json(p: &Properties) -> Value {
         })).collect::<Vec<_>>(),
         "remote_count": p.remote_count,
         "tag_count": p.tag_count,
+        "worktree_of": text(&p.worktree_of),
         "worktree_count": p.worktree_count,
         "stash_count": p.stash_count,
         "tags": p.tags,

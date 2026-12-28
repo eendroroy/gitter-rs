@@ -55,11 +55,14 @@ fn build(variables: bool) -> Command {
     let meta = root.find_subcommand("meta").expect("a command of gitter");
     let names: Vec<_> = meta.get_subcommands().map(|c| c.get_name().to_string()).collect();
     for path in [&["meta"][..], &["help"], &["completion"]] {
-        hide(&mut root, path, &[&["failed"]]);
+        hide(&mut root, path, &[&["failed", "worktrees"]]);
     }
     for name in &names {
-        hide(&mut root, &["meta", name], &[&["failed"]]);
+        hide(&mut root, &["meta", name], &[&["failed", "worktrees"]]);
     }
+
+    // The branches of a linked worktree are those of its main repository.
+    hide(&mut root, &["tidy"], &[&["worktrees"]]);
 
     root.build(); // gives the commands the other common options
     root

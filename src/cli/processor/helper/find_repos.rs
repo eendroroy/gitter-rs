@@ -28,7 +28,7 @@ pub async fn find_repos_with(
     let sort = sort_template(&repo.sort);
     let base_path = open_directory(&repo.directory);
     let filter = repo.filter.as_deref().map(parse_filter);
-    let mut repositories = find_repo_dirs(&base_path, repo.max_depth);
+    let mut repositories = find_repo_dirs(&base_path, repo.max_depth, repo.worktrees);
     if repo.failed {
         repositories = only_failed(repositories, &base_path);
     }

@@ -38,6 +38,7 @@ In an info line, a value that the repository does not have is shown as `-`, and 
 | `{_state_}` | In-progress operation (merge, rebase, cherry-pick, ...) |
 | `{_shallow_}` | `shallow` for a shallow clone |
 | `{_remote:c_}` | Number of remotes |
+| `{_worktree_}` | Name of the main repository of a [linked worktree](options.md#linked-worktrees), empty for others |
 | `{_tag:c_}` | Number of tags |
 | `{_worktree:c_}` | Number of linked worktrees |
 | `{_stash:c_}` | Number of stash entries |

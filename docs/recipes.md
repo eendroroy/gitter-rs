@@ -12,7 +12,7 @@ To keep one of them, [save it under a name](commands.md#save-commands).
 gitter ls -f 'dirty: || unpushed: || stash: || state:'
 ```
 
-This lists repositories with uncommitted changes, commits that are on no remote, stashed work, or an unfinished merge or rebase. To see which commits those are:
+This lists repositories with uncommitted changes, commits that are on no remote, stashed work, or an unfinished merge or rebase. Add `--worktrees` to look into linked worktrees as well. To see which commits those are:
 
 ```sh
 gitter -f 'unpushed:' log --oneline --branches --not --remotes

@@ -12,6 +12,9 @@ pub fn print_details(p: &Properties, style: &Palette) {
 
     println!("{}", style.repo(&p.shown_repo()));
     field("path", &p.repo_path);
+    if !p.worktree_of.is_empty() {
+        field("main", &format!("{}  this is a linked worktree of it", style.repo(&p.shown_main())));
+    }
 
     let branch_style = match p {
         _ if p.on_branch => &style.branch,

@@ -6,6 +6,7 @@ use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
 use crate::print_warn;
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::repositories::shown_path;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
@@ -22,11 +23,13 @@ pub fn fetch(repo: &RepoArgs, args: &FetchArgs, more: impl IntoIterator<Item = P
     let _ = repo.filter.as_deref().map(parse_filter);
 
     let base = open_directory(&repo.directory);
-    let mut dirs = find_repo_dirs(&base, repo.max_depth);
+    let mut dirs = find_repo_dirs(&base, repo.max_depth, repo.worktrees);
     dirs.extend(more);
     dirs.sort();
     dirs.dedup();
-    dirs.retain(|dir| has_remote(dir));
+    // Linked worktrees share what is fetched, so once is enough, and more would wait for a lock.
+    let mut seen = HashSet::new();
+    dirs.retain(|dir| common_with_remote(dir).is_some_and(|common| seen.insert(common)));
 
     let commands: Vec<_> = dirs
         .iter()
@@ -52,10 +55,12 @@ pub fn fetch(repo: &RepoArgs, args: &FetchArgs, more: impl IntoIterator<Item = P
     });
 }
 
-fn has_remote(dir: &Path) -> bool {
-    git2::Repository::open(dir)
-        .and_then(|repository| repository.remotes())
-        .is_ok_and(|remotes| !remotes.is_empty())
+/// Where the repository keeps its remote-tracking branches, or `None` if it has no remote.
+fn common_with_remote(dir: &Path) -> Option<PathBuf> {
+    let repository = git2::Repository::open(dir).ok()?;
+    let common = repository.commondir();
+    let has_remote = !repository.remotes().ok()?.is_empty();
+    has_remote.then(|| common.canonicalize().unwrap_or_else(|_| common.to_path_buf()))
 }
 
 fn shown(dir: &Path, base: &Path) -> String {

@@ -30,6 +30,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     let path = reject_unused(&matches);
     let mut cli = Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit());
     merge_how(&mut cli, &path);
+    cli.repo.name_main_repos();
     cli
 }
 

@@ -322,6 +322,13 @@ define_holders! {
     }
 
     {
+        "worktree", "{_worktree_}", "Name of the main repository of a linked worktree.",
+
+        |s, _c| s.main_name.clone(),
+        |s, _c, l| apply_optional(&s.main_name, l.map(|i| i.main_name), &STYLE.upstream)
+    }
+
+    {
         "upstream", "{_upstream_}", "Upstream tracking branch of HEAD (empty if none).",
 
         |s, _c| s.upstream.clone(),
