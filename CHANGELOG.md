@@ -6,6 +6,12 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.5.0] - 2026-12-28
+
+You can now see your projects as a tree, spot the ones with uncommitted changes at a glance, and set your own defaults. `gitter` also stops at mistakes that it used to ignore, before it runs anything in the wrong projects. If you use `gitter` in scripts or aliases, read the lines marked **Breaking** first.
+
 ### New
 
 - Set your own defaults with the variables `GITTER_MAX_DEPTH`, `GITTER_INFO_TEMPLATE`, `GITTER_SORT` and `GITTER_ALIGN`.
@@ -305,7 +311,8 @@ The first version. It can:
 - skip the projects you name in a `.gitterignore` file;
 - complete commands for you when you press Tab, and explain itself with built-in help.
 
-[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.4.0...development
+[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.5.0...development
+[0.5.0]: https://github.com/eendroroy/gitter-rs/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/eendroroy/gitter-rs/compare/0.3.4...0.4.0
 [0.3.4]: https://github.com/eendroroy/gitter-rs/compare/0.3.3...0.3.4
 [0.3.3]: https://github.com/eendroroy/gitter-rs/compare/0.3.2...0.3.3
