@@ -26,6 +26,7 @@ You can now find work that you have not pushed, group your projects with labels,
 
 ### Changed
 
+- `gitter meta remove` also takes absolute paths, as `gitter meta label` does.
 - **Breaking:** `--json` right after `gitter git` is an option of `gitter` now. To pass it to Git, write `gitter git -- --json`.
 
 ## [0.5.0] - 2026-12-28

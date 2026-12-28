@@ -16,7 +16,7 @@ pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
         (false, Some(_)) => fail("give either repositories or --filter, not both"),
         (true, Some(_)) => matching(repo, &data.repos).into_iter().map(|meta| meta.path).collect(),
         (false, None) => {
-            let found = find_recorded(&data.repos, &args.repos);
+            let found = find_recorded(repo, &data.repos, &args.repos);
             found.into_iter().map(|index| data.repos[index].path.clone()).collect()
         }
     };

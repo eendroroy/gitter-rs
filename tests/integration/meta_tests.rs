@@ -885,3 +885,41 @@ fn labels_must_be_known_and_valid() {
     let o = sb.gitter(&["--file", "other.toml", "dump", "-f", "label:x", "--dry-run"]);
     assert_eq!(out(&o).lines().count(), 1, "{} {}", out(&o), err(&o));
 }
+
+#[test]
+fn recorded_repositories_can_be_named_by_absolute_path() {
+    let sb = labeled("absolute");
+    let ws = sb.ws.to_str().unwrap();
+    let real = sb.ws.canonicalize().unwrap();
+    let real = real.to_str().unwrap();
+    // `web` is not there, and the path of the workspace may lead through a symbolic link.
+    for path in [format!("{ws}/libs/api/"), format!("{real}/libs/db"), format!("{ws}/web")] {
+        let o = sb.gitter(&["label", "a", &path]);
+        assert!(o.status.success() && err(&o) == "1 updated\n", "{path}: {}", err(&o));
+    }
+    // Also from somewhere else.
+    let elsewhere = Command::cargo_bin("gitter")
+        .unwrap()
+        .current_dir(&sb.root)
+        .args(["-C", ws, "meta", "unlabel", "a", &format!("{ws}/libs/api")])
+        .output()
+        .unwrap();
+    assert_eq!(err(&elsewhere), "1 updated\n");
+
+    let before = sb.metafile();
+    for (path, expected) in [
+        (ws.to_string(), "is the workspace itself"),
+        (sb.remote.clone(), "is not in the workspace"),
+        // Not `libs/api`, which only has the same name.
+        (format!("{ws}/api"), "is not in the metafile"),
+    ] {
+        for command in [&["label", "b"][..], &["remove"]] {
+            let o = sb.gitter(&[command, &[&path]].concat());
+            assert_eq!(o.status.code(), Some(1), "{path}");
+            assert!(err(&o).contains(expected), "{path}: {}", err(&o));
+        }
+    }
+    assert_eq!(sb.metafile(), before);
+    assert!(sb.gitter(&["remove", &format!("{ws}/libs/db")]).status.success());
+    assert!(!sb.metafile().contains("libs/db"));
+}

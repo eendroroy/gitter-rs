@@ -45,7 +45,7 @@ url = "https://example.com/team/cli.git"
 
 - `init` creates an empty metafile. `--force` overwrites an existing file; `--dry-run` prints the target without writing.
 - `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided.
-- `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. Alias: `rm`.
+- `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. A path is relative to the workspace, or absolute. Alias: `rm`.
 - `label` gives recorded repositories a [label](#labels), and `unlabel` takes it away. Name the repositories as for `remove`, or select them with `--filter`.
 - `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read. Repositories without a remote are skipped, as there is nothing to clone them from.
 - `sync` clones the recorded repositories that are missing. It does not update the others; use `gitter pull` for that. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`), and can also go before `meta`: `gitter -j8 meta sync`; `--no-checkout` skips checking out recorded branches. It never clones through a symbolic link or into a git directory.
