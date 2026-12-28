@@ -5,8 +5,7 @@
 `meta` commands maintain `.gitter.meta.toml` in the workspace. `--file <FILE>` selects a different metafile, before or after the subcommand. `-C`/`--pwd` selects the workspace. Without a subcommand, `gitter meta` shows the status.
 
 ```sh
-gitter meta [--json]
-gitter meta status [--json]
+gitter meta [--json] [--fetch]
 gitter meta init [--force] [--dry-run]
 gitter meta add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--label LABELS] [--clone] [--dry-run]
 gitter meta remove <REPO>... [--dry-run]
@@ -63,6 +62,8 @@ Labels group repositories that do not share a folder or a name:
 gitter meta label backend libs/api apps/server   # by path or name
 gitter meta label backend,daily libs/api         # several labels at once
 gitter meta label libs -f 'path:libs/'           # all that match a filter
+gitter meta unlabel daily libs/api               # take one away
+gitter meta list                                 # which has which?
 gitter -f 'label:backend && !dirty:' pull
 gitter ls -t '{_repo_}  {_labels_}'
 ```
@@ -76,7 +77,7 @@ url = "https://example.com/team/api.git"
 labels = ["backend", "libs"]
 ```
 
-A label has letters, digits and any of `-_./`. `dump` keeps the labels of the repositories that stay. `label:` reads `.gitter.meta.toml` in the workspace, and in `gitter meta` the one from `--file`.
+A label has letters, digits and any of `-_./`, and starts with a letter or digit. Do not put spaces after the commas. New labels are added to those that a repository already has. `dump` keeps the labels of the repositories that stay. `label:` reads `.gitter.meta.toml` in the workspace, and in `gitter meta` the one from `--file`.
 
 A metafile with labels has `version = 2`. Versions of `gitter` before 0.6.0 do not know labels and refuse to read it, so that they cannot lose them.
 
@@ -90,6 +91,13 @@ wrong-branch  ./libs/api   main  on dev
 missing       ./tools/cli  -
 untracked     ./scratch
 1 ok, 1 missing, 1 wrong-branch, 1 untracked
+```
+
+`list` ends with a column for the labels, if any repository has one:
+
+```text
+./libs/api   main  https://example.com/team/api.git  backend daily
+./tools/cli  -     https://example.com/team/cli.git  -
 ```
 
 Rows go to standard output and the totals to standard error, so the rows can be piped. A dry run says `clone` where a real one says `cloned`. `--align never` turns off the padding. `status` and `sync` exit with status 1 if there is a problem: a `missing`, `wrong-remote` or `wrong-branch` repository for `status`, a `wrong-remote` or `failed` one for `sync`. `dirty` and `untracked` are not problems.

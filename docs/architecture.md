@@ -48,7 +48,7 @@ Up to 20 repositories are read at once, on the thread pool of Tokio. `--jobs` ha
 
 ### Commands run directly or captured
 
-Without `--jobs`, a command gets the terminal itself, so it can use colors and ask for input. With it, `run_parallel` captures the output, and prints it in the order of the repositories, as soon as all before it are done.
+Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout` or `--json`, `run_parallel` captures the output, and prints it in the order of the repositories, as soon as all before it are done.
 
 ### Values never become code
 
@@ -87,4 +87,4 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 
 1. Add it to the arguments in `cli/gitter`. The text of its doc comment is its help.
 2. Common options appear in the help of every command. If yours makes no difference to some, hide it there in `command.rs`.
-3. Add it to [options](options.md) or [commands](commands.md).
+3. Add it to [options](options.md) or [commands](commands.md), and a common one also to [configuration file](configuration.md#saved-commands).

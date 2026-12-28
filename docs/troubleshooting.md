@@ -4,7 +4,7 @@
 
 ## A repository is not listed
 
-- **It is too deep.** By default, `gitter` looks two levels down: `libs/api`, but not `work/libs/api`. Try `gitter ls -d 4`. To always look deeper, set `GITTER_MAX_DEPTH`. See [defaults](options.md#defaults).
+- **It is too deep.** By default, `gitter` looks two levels down: `libs/api`, but not `work/libs/api`. Try `gitter ls -d 4`. To always look deeper, set `max-depth` in the [configuration file](configuration.md#defaults), or the variable `GITTER_MAX_DEPTH`.
 - **It is ignored.** Look for a `.gitterignore` file in the workspace and the directories below it. See [ignore repositories](ignoring-repositories.md).
 - **It is a linked worktree.** `gitter ls --worktrees` lists them too. See [linked worktrees](options.md#linked-worktrees).
 - **It is a submodule.** Those are not found. Use `gitter submodule foreach`.
@@ -34,10 +34,11 @@ The same is true for the program of `gitter exec`. If Git needs an option that `
 
 ## `gitter ls` is slow
 
-To find uncommitted changes, `gitter` looks at all files of each repository. In very large ones, leave `{_dirty_}` out of the line, once with `-t` or always with a variable:
+To find uncommitted changes, `gitter` looks at all files of each repository. In very large ones, leave `{_dirty_}` out of the line, once with `-t` or always in the [configuration file](configuration.md):
 
-```sh
-export GITTER_INFO_TEMPLATE='{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}'
+```toml
+[defaults]
+info-template = "{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}"
 ```
 
 ## `pull` fails in some repositories
@@ -65,6 +66,10 @@ The program does not exist, or is not in your `PATH`. Aliases and functions of y
 ## A placeholder stays as it is
 
 `gitter` does not know it. Look for the right spelling in `gitter help placeholders`. In a script file, placeholders are only filled in with `--placeholder`.
+
+## Every command says `invalid configuration`
+
+There is a mistake in your configuration file. The message names the file and the problem. `gitter help config` still works, and shows what the file can have. See [configuration file](configuration.md).
 
 ## `gitter meta` finds no metafile
 

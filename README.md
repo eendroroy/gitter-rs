@@ -15,7 +15,9 @@ Run a command in all your Git repositories, and see which ones have uncommitted 
 - Picks repositories by name, path, branch, language, age, uncommitted or unpushed work, and more
 - Fills in details of the repository, such as its name or branch, in commands and scripts
 - Shows what would run with `--dry-run`
-- Records your repositories in a file, to check them or clone them again later
+- Records your repositories in a file, to check them, clone them again later, or group them with labels
+- Saves commands that you use often under a name
+- Runs a command again only where it failed, and deletes branches that are merged
 - Prints aligned, colored lines that you can change, or JSON for scripts
 
 ## Installation
@@ -77,6 +79,16 @@ Keep a list of your repositories in a file, `.gitter.meta.toml`:
 gitter meta dump                     # record the repositories found here
 gitter meta                          # compare them with the list
 gitter meta sync                     # clone the ones that are missing
+gitter meta label backend api web    # group some of them
+gitter -f 'label:backend' pull       # and use the group
+```
+
+Clean up and try again:
+
+```bash
+gitter --failed pull                 # only where the last command failed
+gitter tidy                          # show branches that are merged
+gitter tidy --delete                 # delete them
 ```
 
 ## Documentation
