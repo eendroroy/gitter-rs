@@ -4,19 +4,25 @@ use clap::{Args, ValueHint};
 /// come before the command or right after it, and later ones belong to the program that is run.
 #[derive(Args, Debug, Default, Clone, Copy)]
 pub struct HowArgs {
-    /// Show what would run in each repository, without running it
+    /// Show what would run, without running it
     #[arg(short = 'n', long)]
     pub dry_run: bool,
 
-    /// Number of repositories to run in at once. Above 1, commands get no input [default: 1]
+    /// Number of repositories to run in at once [default: 1]
+    ///
+    /// Above 1, commands get no input.
     #[arg(short, long, value_name = "N", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u16).range(1..))]
     pub jobs: Option<u16>,
 
-    /// Skip the remaining repositories after a failure. Commands that already run may finish
+    /// Skip the remaining repositories after a failure
+    ///
+    /// Commands that already run may finish.
     #[arg(long)]
     pub fail_fast: bool,
 
-    /// Print only what the commands print, unless --show-info or --show-command says otherwise
+    /// Print only what the commands print
+    ///
+    /// If --show-info or --show-command is also given, that one decides.
     #[arg(long)]
     pub plain: bool,
 }

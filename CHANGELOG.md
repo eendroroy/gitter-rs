@@ -25,6 +25,7 @@ What changed in each version of `gitter`, newest first.
 - Filters and `.gitterignore` files also take paths that start with `./`, as they are shown.
 - `gitter meta --json` shows the status as JSON, and `gitter -j8 meta sync` works like `gitter meta sync -j8`.
 - `gitter -c color.ui=never log` tells you how to use `-c` of Git: `gitter -- -c color.ui=never log`.
+- `-h` is short now, and `--help` and `gitter help list` have all details.
 - `--color` also applies to the help and to error messages about options.
 - **Breaking:** To install the latest code with Cargo, add the name of the package at the end: `cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs`. Without it, Cargo now stops and asks for the name.
 

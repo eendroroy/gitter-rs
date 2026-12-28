@@ -188,7 +188,28 @@ mod commands {
             let usage = format!("\nUsage: gitter {} ", command.join(" "));
             assert!(help.contains(&usage), "{help}");
             assert_eq!(common_options(&help), expected, "{command:?}");
-            assert_eq!(gitter(&[&["help"], command].concat()), (status, help, err), "{command:?}");
+            // The full help is the same with `gitter help`.
+            let full = gitter(&[command, &["--help"]].concat());
+            assert_eq!(full.0, Some(0), "{command:?}");
+            assert!(full.1.contains(&usage), "{}", full.1);
+            assert_eq!(gitter(&[&["help"], command].concat()), full, "{command:?}");
+        }
+    }
+
+    #[test]
+    fn details_are_only_in_the_full_help() {
+        for command in [&["list"][..], &["exec"], &[]] {
+            let (_, short, _) = gitter(&[command, &["-h"]].concat());
+            let (_, full, _) = gitter(&[command, &["--help"]].concat());
+            for detail in ["{_repo_}  {_branch:n_}", "GITTER_MAX_DEPTH", "GITTER_SORT", "`auto`"] {
+                assert!(!short.contains(detail), "{detail}: {short}");
+                assert!(full.contains(detail), "{detail}: {full}");
+            }
+            // The template of the program, on one line or not.
+            let words = full.split_whitespace().collect::<Vec<_>>().join(" ");
+            let template = "[default: \"{_repo_} {_branch:n_} {_hash:8_} {_time:r_} {_author:n_} \
+                            {_bare_}\"]";
+            assert!(words.contains(template), "{full}");
         }
     }
 

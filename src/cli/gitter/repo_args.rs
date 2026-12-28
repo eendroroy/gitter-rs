@@ -3,19 +3,23 @@ use crate::cli::gitter::sort_parser::SortParser;
 use clap::{Args, ValueHint};
 use std::path::PathBuf;
 
+const TEMPLATE: &str = "{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}";
+
+// The first paragraph is the help for `-h`, and all of them are the one for `--help`.
 #[derive(Args, Debug, Clone)]
 pub struct RepoArgs {
     /// Directory in which to look for repositories
     #[arg(short = 'C', long = "pwd", alias = "cwd", default_value = ".", value_hint = ValueHint::DirPath, global = true)]
     pub directory: PathBuf,
 
-    /// How deep to look: 1 finds repositories directly in the directory, 2 also those one level
-    /// further down, and so on
-    #[arg(short = 'd', long = "max-depth", value_name = "N", default_value = "2", env = "GITTER_MAX_DEPTH", hide_env_values = true, value_hint = ValueHint::Other, global = true)]
+    /// How many levels of directories to look in
+    ///
+    /// 1 finds repositories directly in the directory, 2 also those one level further down, and so
+    /// on. The variable GITTER_MAX_DEPTH sets another default.
+    #[arg(short = 'd', long = "max-depth", value_name = "N", default_value = "2", env = "GITTER_MAX_DEPTH", hide_env = true, value_hint = ValueHint::Other, global = true)]
     pub max_depth: usize,
 
-    /// The line about each repository, with placeholders (see `gitter help placeholders`). `\s` is
-    /// a space that is always kept
+    /// The line about each repository, with placeholders
     #[arg(
         short = 't',
         long,
@@ -23,35 +27,48 @@ pub struct RepoArgs {
         value_name = "TEMPLATE",
         value_hint = ValueHint::Other,
         env = "GITTER_INFO_TEMPLATE",
-        hide_env_values = true,
-        default_value = "{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}"
+        hide_env = true,
+        default_value = TEMPLATE,
+        hide_default_value = true,
+        long_help = format!(
+            "The line about each repository, with placeholders\n\n\
+             See `gitter help placeholders`. `\\s` is a space that is always kept. The variable \
+             GITTER_INFO_TEMPLATE sets another default.\n\n[default: \"{TEMPLATE}\"]"
+        )
     )]
     pub info_template: String,
 
-    /// Only the repositories that match the expression (see `gitter help filters`)
+    /// Only the repositories that match the expression
+    ///
+    /// For example `name:api+ && !dirty:`. See `gitter help filters`.
     #[arg(short, long, value_name = "EXPRESSION", value_hint = ValueHint::Other, global = true)]
     pub filter: Option<String>,
 
     /// Align the columns
+    ///
+    /// The variable GITTER_ALIGN sets another default.
     #[arg(
         short,
         long,
         value_name = "WHEN",
         default_value = "always",
         env = "GITTER_ALIGN",
-        hide_env_values = true,
+        hide_env = true,
         global = true
     )]
     pub align: BoolChoice,
 
-    /// Sort by path, name, branch, author, language, remote, time, size, commits, ahead, behind or
-    /// stash, or by a template of placeholders. Numbers, sizes and times are sorted by value
+    /// Sort by a detail such as name, time or size
+    ///
+    /// One of path, name, branch, author, language, remote, time, size, commits, ahead, behind and
+    /// stash, or a template of placeholders. Numbers, sizes and times are sorted by value. The
+    /// variable GITTER_SORT sets another default.
     #[arg(
         short,
         long,
         value_name = "ORDER",
         env = "GITTER_SORT",
-        hide_env_values = true,
+        hide_env = true,
         default_value = "path",
         value_parser = SortParser,
         hide_possible_values = true,

@@ -2,7 +2,6 @@ use crate::cli::gitter::{HelpArgs, HelpTopic, command};
 use crate::help::{
     print_completion_help, print_filter_help, print_gitterignore_help, print_placeholder_help,
 };
-use crate::print_error;
 use clap::ValueEnum;
 use clap::error::ErrorKind;
 
@@ -32,19 +31,20 @@ pub fn help(args: &HelpArgs) {
     }
 
     let mut root = command();
-    let mut command = &mut root;
-    if let Some(topic) = args.topic.and_then(|topic| topic.to_possible_value()) {
-        command = command.find_subcommand_mut(topic.get_name()).expect("a command of gitter");
-    }
-    if let Some(name) = &args.subcommand {
+    let topic = args.topic.and_then(|topic| topic.to_possible_value());
+    let path: Vec<&str> = topic.iter().map(|topic| topic.get_name()).collect();
+    if let (Some(name), Some(topic)) = (&args.subcommand, path.first()) {
+        let command = root.find_subcommand_mut(topic).expect("a command of gitter");
         if command.find_subcommand(name).is_none() {
             let path = command.get_bin_name().unwrap_or_default();
             let message = format!("`{path}` has no command `{name}`");
             command.error(ErrorKind::InvalidSubcommand, message).exit();
         }
-        command = command.find_subcommand_mut(name).expect("found above");
     }
-    if let Err(e) = command.print_help() {
-        print_error!("cannot print help: {}", e);
+    // The same as `gitter <COMMAND> --help`, for which clap returns the help as an error.
+    let path = path.into_iter().chain(args.subcommand.as_deref());
+    match root.try_get_matches_from(["gitter"].into_iter().chain(path).chain(["--help"])) {
+        Ok(_) => unreachable!("--help always gives the help"),
+        Err(help) => help.exit(),
     }
 }

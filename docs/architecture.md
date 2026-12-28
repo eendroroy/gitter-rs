@@ -27,7 +27,7 @@ run_per_repo              run the command in each repository, list failures
 
 | Directory in `src` | What it does |
 | --- | --- |
-| `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `unused` stops if an option is given to a command that does not use it. `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, and `command.rs` hides options that make no difference to a command from its help. |
+| `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
 | `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. |
 | `directory` | Finds repositories, and reads `.gitterignore`. |
 | `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters, sort orders, and the output of `list`. `helper` reads each detail with [git2](https://docs.rs/git2). |

@@ -165,4 +165,4 @@ gitter help list
 gitter help meta sync
 ```
 
-`gitter help` followed by a command explains that command, as `gitter list -h` does. The help of a command leaves out the common options that it does not accept, such as `--quiet` for `list`. No other word can follow a topic. The topics describe placeholders, `.gitterignore` files, filter expressions, and shell completion setup.
+`gitter help` followed by a command explains that command, as `gitter list --help` does. `-h` prints a shorter version, with one line for most options. The help of a command leaves out the common options that it does not accept, such as `--quiet` for `list`. No other word can follow a topic. The topics describe placeholders, `.gitterignore` files, filter expressions, and shell completion setup.
