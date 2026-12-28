@@ -146,7 +146,10 @@ fn columns_line_up_for_accents_and_wide_characters() {
     assert_eq!(list, "plain|Ada Lovelace|\nzoé  |Zoë Å       |\n日本 |山田        |\n");
 
     let rows = stdout(&root, &["meta", "dump", "-n"]);
-    assert_eq!(rows, "add     plain  main  u\nadd     zoé    main  u\nadd     日本   main  u\n");
+    assert_eq!(
+        rows,
+        "add     ./plain  main  u\nadd     ./zoé    main  u\nadd     ./日本   main  u\n"
+    );
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -205,22 +208,83 @@ fn info_line_has_a_column_for_each_detail() {
     };
 
     let aligned = "\
-tool      detached    <commit>  <age>  Ada Li
-web       no commits  -            -  -
-libs/api  main        <commit>  <age>  Zoë     bare
+./tool      detached    <commit>  <age>  Ada Li
+./web       no commits  -            -  -
+./libs/api  main        <commit>  <age>  Zoë     bare
 ";
     let row = |line: &str| line.split_whitespace().collect::<Vec<_>>().join(" ");
     let lines = shown(&["list"]);
     let columns = |line: &str| line.find(['<', '-']).unwrap();
     for (line, expected) in lines.lines().zip(aligned.lines()) {
         assert_eq!(row(line), row(expected), "{lines}");
-        assert_eq!(columns(line), 22, "{lines}");
+        assert_eq!(columns(line), 24, "{lines}");
         assert_eq!(line, line.trim_end(), "{lines}");
     }
     assert_eq!(lines.lines().count(), 3, "{lines}");
 
     let plain = stdout(&root, &["list", "-a", "never", "-f", "name:web"]);
-    assert_eq!(plain, "web  no commits  -  -  -\n");
+    assert_eq!(plain, "./web  no commits  -  -  -\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn paths_start_with_a_dot_except_for_the_working_directory_itself() {
+    let root = workspace("dot", &[("web", ""), ("libs/b", "")]);
+    git(&root, &["init", "-q"]);
+    let own = root.file_name().unwrap().to_str().unwrap();
+    let shown = format!("{own}\n./web\n./libs/b\n");
+    let list = ["list", "-a", "never", "-t", "{_repo_}"];
+    assert_eq!(stdout(&root, &list), shown);
+    let long = stdout(&root, &["list", "--long"]);
+    let titles: Vec<_> = long.lines().filter(|l| !l.is_empty() && !l.starts_with(' ')).collect();
+    assert_eq!(titles, shown.lines().collect::<Vec<_>>());
+
+    // What is not only for people stays as it was.
+    let values = stdout(&root, &["--plain", "exec", "echo", "{_repo_}"]);
+    assert_eq!(values, format!("{own}\nweb\nlibs/b\n"));
+    let json = stdout(&root, &["list", "--json"]);
+    for path in [r#""path": ".""#, r#""path": "web""#, r#""path": "libs/b""#] {
+        assert!(json.contains(path), "{json}");
+    }
+
+    // Shown paths can be used in filters.
+    for (filter, expected) in [
+        ("path:./libs/", "./libs/b\n"),
+        ("path:./li+", "./libs/b\n"),
+        ("path:./ && name:web", "./web\n"),
+        ("path:./+", shown.as_str()),
+    ] {
+        assert_eq!(stdout(&root, &[&list[..], &["-f", filter]].concat()), expected, "{filter}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn the_working_directory_itself_comes_first_by_path() {
+    // By name, `0` is before the working directory, `gitter-…`, and `web` after it.
+    let root = workspace("first", &[("0", "Ada"), ("web", "Ada"), ("libs/b", "Ada")]);
+    git(&root, &["init", "-q"]);
+    let own = root.file_name().unwrap().to_str().unwrap();
+    let list = ["list", "-a", "never", "-t", "{_repo_}"];
+    for (order, expected) in [
+        (&[][..], "OWN ./0 ./web ./libs/b"),
+        (&["--sort", "path"], "OWN ./0 ./web ./libs/b"),
+        // Another order treats it like the others.
+        (&["--reverse"], "./libs/b ./web ./0 OWN"),
+        (&["--sort", "name"], "./0 ./libs/b OWN ./web"),
+        (&["--sort", "name", "--reverse"], "./web OWN ./libs/b ./0"),
+        // It has no commits, and the others have one each.
+        (&["--sort", "commits", "--reverse"], "./libs/b ./web ./0 OWN"),
+        // All are equal, and so sorted by path.
+        (&["--sort", "stash"], "OWN ./0 ./web ./libs/b"),
+    ] {
+        let shown = stdout(&root, &[&list[..], order].concat());
+        let expected = expected.replace("OWN", own);
+        assert_eq!(shown.lines().collect::<Vec<_>>().join(" "), expected, "{order:?}");
+    }
+    // Commands run in this order too.
+    let names = stdout(&root, &["--plain", "exec", "echo", "{_name_}"]);
+    assert_eq!(names, format!("{own}\n0\nweb\nb\n"));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -233,9 +297,9 @@ fn missing_values_show_only_in_info_lines() {
     let template = "{_repo_} {_dirty_}{_bare_}{_state_}{_shallow_}|{_upstream_} {_ahead_} {_behind_} \
                     {_remote:n_} {_hash:f_} {_author:e_} {_time:rc_} {_time:a_} {_commit:s_}";
     let line = stdout(&root, &["list", "-t", template]);
-    assert_eq!(line, "libs/api |- - - - - - - - -\n");
+    assert_eq!(line, "./libs/api |- - - - - - - - -\n");
     let line = stdout(&root.join("libs"), &["list", "-t", "<{_path:r_}{_name_}> {_repo_}"]);
-    assert_eq!(line, "<api> api\n");
+    assert_eq!(line, "<api> ./api\n");
 
     let values = "{_repo_} {_branch:n_} [{_hash:8_}{_author:n_}{_time:r_}{_upstream_}]";
     let hidden = ["-i", "never", "-c", "never"];

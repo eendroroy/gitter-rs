@@ -55,7 +55,7 @@ fn values_may_be_attached_to_short_options() {
     };
 
     let list = "-C .local -d 1 -f name:repo_00 -r ls";
-    assert!(run(list).starts_with("repo_00 "), "{}", run(list));
+    assert!(run(list).starts_with("./repo_00 "), "{}", run(list));
     for same in [
         "-C.local -d1 -fname:repo_00 -r ls",
         "-C=.local -d=1 -f=name:repo_00 -r ls",

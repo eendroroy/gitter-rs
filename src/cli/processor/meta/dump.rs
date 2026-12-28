@@ -6,6 +6,7 @@ use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
+use crate::repository::repositories::shown_path;
 use std::path::Path;
 
 pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
@@ -54,14 +55,16 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     let changes = diff(&old, &data.repos);
     let rows = changes
         .iter()
-        .map(|(_, meta, _)| (meta.path.as_str(), meta.branch.as_deref().unwrap_or("-")))
-        .chain(skipped.iter().map(|path| (path.as_str(), "")));
+        .map(|(_, meta, _)| (shown_path(&meta.path), meta.branch.as_deref().unwrap_or("-")))
+        .chain(skipped.iter().map(|path| (shown_path(path), "")));
     let marks = [Mark::Add, Mark::Update, Mark::Remove, Mark::Skip];
     let mut report = Report::new(repo, Columns::new(repo, rows), &marks, args.dry_run);
     for (mark, meta, was) in &changes {
         report.repo(*mark, meta, &format!("{}{}", STYLE.remote_fetch.apply(&meta.url), was));
     }
-    skipped.iter().for_each(|path| report.path(Mark::Skip, path, "no remote"));
+    skipped
+        .iter()
+        .for_each(|path| report.path(Mark::Skip, &shown_path(path), "no remote"));
     report.summary("The metafile is up to date.");
 }
 

@@ -124,7 +124,7 @@ fn exec_missing_program_is_reported_without_panic() {
             "definitely-missing-gitter-cmd"
         }
         stdout: { }
-        stderr: { "failed  .local/repo_00  not started: " }
+        stderr: { "failed  ./.local/repo_00  not started: " }
     );
 }
 

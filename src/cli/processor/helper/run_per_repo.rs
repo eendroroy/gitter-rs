@@ -57,7 +57,7 @@ where
             Ok(status) => status.to_string().replacen(": ", " ", 1),
             Err(e) => format!("not started: {}", reason(&e)),
         };
-        failures.push((repos.props[index].repo(), problem));
+        failures.push((repos.props[index].shown_repo(), problem));
         false
     };
 

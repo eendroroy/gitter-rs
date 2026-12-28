@@ -27,7 +27,7 @@ gitter list --long
 `-l` or `--long` prints all details of each repository, on a line each:
 
 ```text
-libs/api
+./libs/api
   path      /home/ada/work/libs/api
   branch    dev
   upstream  origin/dev  2 ahead, 0 behind
@@ -48,7 +48,7 @@ libs/api
 gitter list --json
 ```
 
-`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. `commit.time` is in the local time zone, and `commit.timestamp` has the same time in seconds since 1970. `size` is a text for people, and `size_bytes` the same as a number. `languages` lists every language with its lines of code, and `language` is the first of them. `--json` and `--long` also read all files and the whole history to count lines, commits and contributors, so they can be slower than a plain list.
+`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, without the `./` of the other output, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. `commit.time` is in the local time zone, and `commit.timestamp` has the same time in seconds since 1970. `size` is a text for people, and `size_bytes` the same as a number. `languages` lists every language with its lines of code, and `language` is the first of them. `--json` and `--long` also read all files and the whole history to count lines, commits and contributors, so they can be slower than a plain list.
 
 ## Run Git commands
 

@@ -24,6 +24,8 @@ pub fn ignore_patterns(ignore_file: &str) -> Vec<IgnoreRule> {
 
     for l in reader.lines().map_while(Result::ok) {
         let trimmed_line = l.trim();
+        // As in the output, where paths start with it.
+        let trimmed_line = trimmed_line.strip_prefix("./").unwrap_or(trimmed_line);
         if trimmed_line.is_empty() || trimmed_line.starts_with('#') {
             continue;
         }

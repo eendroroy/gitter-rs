@@ -88,7 +88,7 @@ fn meta_without_a_subcommand_shows_the_status() {
     sb.gitter(&["add", &sb.remote, "-N", "lib"]);
     let o = sb.gitter(&[]);
     assert!(!o.status.success());
-    assert_eq!(out(&o), "missing       lib  -\n");
+    assert_eq!(out(&o), "missing       ./lib  -\n");
     assert_eq!(err(&o), "1 missing\n");
 }
 
@@ -99,9 +99,9 @@ fn meta_rows_are_aligned_unless_told_otherwise() {
     sb.gitter(&["add", "u2", "-p", "libs", "-N", "b"]);
 
     let o = sb.gitter(&["list"]);
-    assert_eq!(out(&o), "a       main  u1\nlibs/b  -     u2\n");
+    assert_eq!(out(&o), "./a       main  u1\n./libs/b  -     u2\n");
     let o = sb.gitter(&["list", "--align", "never"]);
-    assert_eq!(out(&o), "a  main  u1\nlibs/b  -  u2\n");
+    assert_eq!(out(&o), "./a  main  u1\n./libs/b  -  u2\n");
 }
 
 #[test]
@@ -127,9 +127,9 @@ fn meta_dump_reports_every_change_it_makes() {
 
     let o = sb.gitter(&["dump", "--replace", "--dry-run"]);
     let rows = out(&o);
-    assert!(rows.contains("remove  gone "), "{rows}");
-    assert!(rows.contains("update  lib ") && rows.contains("(branch was dev)"), "{rows}");
-    assert!(rows.contains("skip    local") && rows.contains("no remote"), "{rows}");
+    assert!(rows.contains("remove  ./gone "), "{rows}");
+    assert!(rows.contains("update  ./lib ") && rows.contains("(branch was dev)"), "{rows}");
+    assert!(rows.contains("skip    ./local") && rows.contains("no remote"), "{rows}");
     assert_eq!(err(&o), "1 to update, 1 to remove, 1 to skip (dry run, nothing changed)\n");
     assert_eq!(sb.metafile(), before);
 
@@ -181,7 +181,7 @@ fn meta_add_dry_run_writes_nothing() {
     let sb = Sandbox::new("adddry");
     let o = sb.gitter(&["add", &sb.remote, "--dry-run", "--clone"]);
     assert!(o.status.success());
-    assert!(out(&o).contains("clone  remote"));
+    assert!(out(&o).contains("clone  ./remote"));
     assert!(!sb.ws.join(".gitter.meta.toml").exists());
     assert!(!sb.ws.join("remote").exists());
 }
@@ -583,7 +583,7 @@ fn meta_totals_have_a_fixed_order() {
     )
     .unwrap();
     let o = sb.gitter(&["dump", "--replace", "--dry-run"]);
-    assert!(out(&o).starts_with("remove  a "), "{}", out(&o));
+    assert!(out(&o).starts_with("remove  ./a "), "{}", out(&o));
     let totals = "6 to add, 1 to update, 1 to remove, 1 to skip (dry run, nothing changed)\n";
     assert_eq!(err(&o), totals);
 }
@@ -614,7 +614,7 @@ fn meta_status_and_list_follow_the_filter() {
 
     // Problems elsewhere do not count.
     let o = sb.gitter(&["-f", "name:clean"]);
-    assert_eq!((out(&o).as_str(), err(&o).as_str()), ("ok            clean  main\n", "1 ok\n"));
+    assert_eq!((out(&o).as_str(), err(&o).as_str()), ("ok            ./clean  main\n", "1 ok\n"));
     assert!(o.status.success());
 
     let o = sb.gitter(&["-f", "name:gone && active:<7d"]);

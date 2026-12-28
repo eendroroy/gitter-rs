@@ -10,7 +10,7 @@ pub fn print_details(p: &Properties, style: &Palette) {
     };
     let optional = |value: &str| style.missing.apply(or_missing(value));
 
-    println!("{}", style.repo(&p.repo()));
+    println!("{}", style.repo(&p.shown_repo()));
     field("path", &p.repo_path);
 
     let branch_style = match p {

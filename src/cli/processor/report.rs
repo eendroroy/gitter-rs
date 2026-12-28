@@ -1,6 +1,7 @@
 use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::meta::Metadata;
+use crate::repository::repositories::shown_path;
 use crate::style::{display_width, padding};
 use anstream::{eprintln, println};
 use colored::{Color, Colorize};
@@ -79,19 +80,22 @@ pub struct Columns {
 
 impl Columns {
     /// Columns that fit `rows` of a path and a branch, or unaligned ones with `--align never`.
-    pub fn new<'a>(repo: &RepoArgs, rows: impl IntoIterator<Item = (&'a str, &'a str)>) -> Self {
+    pub fn new<P: AsRef<str>, B: AsRef<str>>(
+        repo: &RepoArgs,
+        rows: impl IntoIterator<Item = (P, B)>,
+    ) -> Self {
         let mut columns = Columns::default();
         if repo.align == BoolChoice::Always {
             for (path, branch) in rows {
-                columns.path = columns.path.max(display_width(path));
-                columns.branch = columns.branch.max(display_width(branch));
+                columns.path = columns.path.max(display_width(path.as_ref()));
+                columns.branch = columns.branch.max(display_width(branch.as_ref()));
             }
         }
         columns
     }
 
     pub fn of(repo: &RepoArgs, repos: &[Metadata]) -> Self {
-        Self::new(repo, repos.iter().map(|m| (m.path.as_str(), branch_text(m))))
+        Self::new(repo, repos.iter().map(|m| (shown_path(&m.path), branch_text(m))))
     }
 
     pub fn line(&self, meta: &Metadata, note: &str) -> String {
@@ -100,7 +104,8 @@ impl Columns {
             Some(_) => STYLE.branch.apply(branch),
             None => branch.dimmed().to_string(),
         };
-        let mut line = pad(STYLE.repo(&meta.path), &meta.path, self.path);
+        let path = shown_path(&meta.path);
+        let mut line = pad(STYLE.repo(&path), &path, self.path);
         line.push_str("  ");
         if note.is_empty() {
             line.push_str(&styled);
@@ -161,7 +166,7 @@ impl Report {
         }
     }
 
-    /// A repository that the metafile knows nothing about.
+    /// A repository that the metafile knows nothing about, with its path as it is to be shown.
     pub fn path(&mut self, mark: Mark, path: &str, note: &str) {
         let styled = STYLE.repo(path);
         if note.is_empty() {

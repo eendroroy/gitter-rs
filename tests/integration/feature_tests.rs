@@ -419,7 +419,7 @@ fn a_failing_command_runs_everywhere_and_exits_with_1() {
         let err = String::from_utf8_lossy(&o.stderr);
         assert_eq!(o.status.code(), Some(1), "{args:?}: {err}");
         assert_eq!(stdout(&o).lines().count(), 1, "{args:?}");
-        assert!(err.contains("failed  plain  exit "), "{args:?}: {err}");
+        assert!(err.contains("failed  ./plain  exit "), "{args:?}: {err}");
         assert!(err.ends_with("\n1 ok, 1 failed\n"), "{args:?}: {err}");
 
         let o = gitter(&root, &[&["-f", "name:work"][..], args].concat());

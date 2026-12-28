@@ -54,10 +54,10 @@ url = "https://example.com/team/cli.git"
 All of them print one row per repository: what happened, its path, its recorded branch (`-` if there is none), and details such as the URL. `list` has no first column.
 
 ```text
-ok            apps/web   main
-wrong-branch  libs/api   main  on dev
-missing       tools/cli  -
-untracked     scratch
+ok            ./apps/web   main
+wrong-branch  ./libs/api   main  on dev
+missing       ./tools/cli  -
+untracked     ./scratch
 1 ok, 1 missing, 1 wrong-branch, 1 untracked
 ```
 

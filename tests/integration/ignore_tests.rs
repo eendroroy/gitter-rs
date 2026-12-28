@@ -151,6 +151,18 @@ fn ignore_file_patterns_exclude_repositories_and_preserve_nonmatches() {
 }
 
 #[test]
+fn ignore_file_takes_paths_as_they_are_shown() {
+    let workspace = Workspace::new();
+    for path in ["exact/repo", "prefix-one", "parent/repo", "kept"] {
+        workspace.add_repo(path);
+    }
+    // `./` alone names no repository.
+    let rules = "./exact/repo\n./prefix*\n./parent/*\n./\n";
+    fs::write(workspace.0.join(".gitterignore"), rules).unwrap();
+    assert_eq!(workspace.list_template("{_repo_}"), "./kept\n");
+}
+
+#[test]
 fn list_renders_old_commit_age_and_large_repository_size() {
     let workspace = Workspace::new();
     workspace.add_old_large_repo("aged/repository");

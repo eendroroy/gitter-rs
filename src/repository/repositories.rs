@@ -72,10 +72,25 @@ pub fn or_missing(value: &str) -> &str {
     if value.is_empty() { MISSING } else { value }
 }
 
+/// How output shows a path below the working directory. Commands, JSON and the metafile get it
+/// without the `./`.
+pub fn shown_path(path: &str) -> String {
+    format!("./{path}")
+}
+
 impl Properties {
     /// Path and name, relative to the working directory.
     pub fn repo(&self) -> String {
         format!("{}{}", self.relative_path, self.name)
+    }
+
+    /// `repo` as people read it. Only the working directory itself has no `./` in front.
+    pub fn shown_repo(&self) -> String {
+        if self.is_workspace {
+            self.name.clone()
+        } else {
+            shown_path(&self.repo())
+        }
     }
 
     pub fn lines_of_code(&self) -> usize {
@@ -347,7 +362,7 @@ impl Repositories {
         };
 
         self.props.iter().for_each(|s| {
-            self.lens.repo = max(self.lens.repo, display_width(&s.repo()));
+            self.lens.repo = max(self.lens.repo, display_width(&s.shown_repo()));
             self.lens.absolute_path = max(self.lens.absolute_path, display_width(&s.absolute_path));
             self.lens.relative_path = max(self.lens.relative_path, display_width(&s.relative_path));
             self.lens.nesting = max(self.lens.nesting, digit_len(s.nesting));

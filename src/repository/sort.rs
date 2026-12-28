@@ -68,9 +68,9 @@ impl SortValue {
 
 /// The values of the placeholders in `template`, to compare one after the other.
 pub fn sort_key(template: &str, props: &Properties) -> Vec<SortValue> {
-    [template, BY_PATH]
-        .iter()
-        .flat_map(|template| tags(template))
-        .map(|(key, tag)| SortValue::new(key, tag, props))
-        .collect()
+    let values = |template| tags(template).map(|(key, tag)| SortValue::new(key, tag, props));
+    // By path, the working directory itself comes before what is below it.
+    let below = SortValue::Number(i64::from(!props.is_workspace));
+    let own = if template == BY_PATH { "" } else { template };
+    values(own).chain([below]).chain(values(BY_PATH)).collect()
 }

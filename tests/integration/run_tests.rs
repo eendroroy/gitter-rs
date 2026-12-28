@@ -26,7 +26,7 @@ fn workspace(name: &str) -> PathBuf {
 /// Exit code, stdout and stderr, with only the name of a repository in its info line.
 fn run(root: &Path, args: &[&str]) -> (i32, String, String) {
     let mut command = Command::cargo_bin("gitter").unwrap();
-    command.current_dir(root).args(["-t", "{_path:r_}{_name_}"]);
+    command.current_dir(root).args(["-t", "{_repo_}"]);
     if !args.contains(&"-a") {
         command.args(["-a", "never"]);
     }
@@ -42,15 +42,15 @@ fn run(root: &Path, args: &[&str]) -> (i32, String, String) {
 fn whole_output_of_a_clean_run() {
     let root = workspace("clean");
     let out = "\
-tool
+./tool
 $ echo 'in tool'
 in tool
 
-apps/web
+./apps/web
 $ echo 'in web'
 in web
 
-libs/api
+./libs/api
 $ echo 'in api'
 in api
 ";
@@ -63,18 +63,22 @@ fn whole_output_of_a_run_with_failures() {
     let root = workspace("failures");
     let code = "case {_name_} in web) exit 3;; api) kill -9 $$;; esac";
     let show = |name| format!("$ sh -c 'case {name} in web) exit 3;; api) kill -9 $$;; esac'\n");
-    let out =
-        format!("tool\n{}\napps/web\n{}\nlibs/api\n{}", show("tool"), show("web"), show("api"));
+    let out = format!(
+        "./tool\n{}\n./apps/web\n{}\n./libs/api\n{}",
+        show("tool"),
+        show("web"),
+        show("api")
+    );
     let err = "
-failed  apps/web  exit status 3
-failed  libs/api  signal 9 (SIGKILL)
+failed  ./apps/web  exit status 3
+failed  ./libs/api  signal 9 (SIGKILL)
 1 ok, 2 failed
 ";
     assert_eq!(run(&root, &["exec", "sh", "-c", code]), (1, out, err.into()));
 
     let program = "gitter-no-such-program";
     let (status, _, err) = run(&root, &["-f", "name:tool", "exec", program]);
-    let expected = "\nfailed  tool  not started: No such file or directory\n1 failed\n";
+    let expected = "\nfailed  ./tool  not started: No such file or directory\n1 failed\n";
     assert_eq!((status, err.as_str()), (1, expected));
     fs::remove_dir_all(root).unwrap();
 }
@@ -85,15 +89,15 @@ fn failed_repositories_line_up_unless_told_otherwise() {
     let args = ["-i", "never", "-c", "never", "exec", "false"];
     let aligned = run(&root, &[&["-a", "always"], &args[..]].concat());
     let rows = "\
-failed  tool      exit status 1
-failed  apps/web  exit status 1
-failed  libs/api  exit status 1
+failed  ./tool      exit status 1
+failed  ./apps/web  exit status 1
+failed  ./libs/api  exit status 1
 3 failed
 ";
     // Without info lines and commands, there is nothing to separate.
     assert_eq!(aligned, (1, String::new(), rows.into()));
 
-    let plain = rows.replace("tool      ", "tool  ");
+    let plain = rows.replace("./tool      ", "./tool  ");
     assert_eq!(run(&root, &args), (1, String::new(), plain));
     fs::remove_dir_all(root).unwrap();
 }
@@ -102,7 +106,7 @@ failed  libs/api  exit status 1
 fn output_without_a_final_newline_does_not_run_into_the_next_repository() {
     let root = workspace("newline");
     let (_, out, _) = run(&root, &["-c", "never", "exec", "printf", "hi"]);
-    assert_eq!(out, "tool\nhi\napps/web\nhi\nlibs/api\nhi");
+    assert_eq!(out, "./tool\nhi\n./apps/web\nhi\n./libs/api\nhi");
 
     let (_, out, _) = run(&root, &["-i", "never", "exec", "printf", "hi"]);
     assert_eq!(out, "$ printf hi\nhi\n$ printf hi\nhi\n$ printf hi\nhi");
@@ -116,18 +120,18 @@ fn output_without_a_final_newline_does_not_run_into_the_next_repository() {
 #[test]
 fn quiet_and_dry_runs_have_no_empty_lines() {
     let root = workspace("quiet");
-    let out = "tool\n$ echo hi\napps/web\n$ echo hi\nlibs/api\n$ echo hi\n";
+    let out = "./tool\n$ echo hi\n./apps/web\n$ echo hi\n./libs/api\n$ echo hi\n";
     assert_eq!(run(&root, &["-q", "exec", "echo", "hi"]), (0, out.into(), String::new()));
 
     let total = "3 repositories (dry run, nothing run)\n";
     assert_eq!(run(&root, &["-n", "exec", "echo", "hi"]), (0, out.into(), total.into()));
 
     let one = "1 repository (dry run, nothing run)\n";
-    let out = "tool\n$ git pull\n";
+    let out = "./tool\n$ git pull\n";
     assert_eq!(run(&root, &["-n", "-f", "name:tool", "pull"]), (0, out.into(), one.into()));
 
     let (_, _, err) = run(&root, &["-q", "exec", "false"]);
-    assert!(err.starts_with("failed  tool  "), "{err}");
+    assert!(err.starts_with("failed  ./tool  "), "{err}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -289,7 +293,7 @@ fn fail_fast_skips_the_repositories_after_a_failure() {
         file.exists() && fs::remove_file(file).is_ok()
     };
     let quiet = ["-i", "never", "-c", "never"];
-    let failed = "failed  apps/web  exit status 1\n";
+    let failed = "failed  ./apps/web  exit status 1\n";
 
     let all = run(&root, &[&quiet[..], &["bash", code]].concat());
     assert_eq!(all, (1, String::new(), format!("{failed}2 ok, 1 failed\n")));
@@ -303,8 +307,9 @@ fn fail_fast_skips_the_repositories_after_a_failure() {
 
     // The skipped ones are not shown either.
     let (_, out, err) = run(&root, &["--fail-fast", "exec", "gitter-no-such-program"]);
-    assert_eq!(out, "tool\n$ gitter-no-such-program\n");
-    let expected = "\nfailed  tool  not started: No such file or directory\n2 skipped, 1 failed\n";
+    assert_eq!(out, "./tool\n$ gitter-no-such-program\n");
+    let expected =
+        "\nfailed  ./tool  not started: No such file or directory\n2 skipped, 1 failed\n";
     assert_eq!(err, expected);
 
     // Without a failure, and in a dry run, it changes nothing.
@@ -331,11 +336,11 @@ fn fail_fast_lets_running_jobs_finish() {
     let quiet = ["-i", "never", "-c", "never", "bash"];
     let (status, out, err) = run(&root, &[&quiet[..], &["-j2", "--fail-fast", code]].concat());
     assert_eq!((status, out.as_str()), (1, "web is done\n"));
-    assert_eq!(err, "failed  tool  exit status 1\n1 ok, 1 skipped, 1 failed\n");
+    assert_eq!(err, "failed  ./tool  exit status 1\n1 ok, 1 skipped, 1 failed\n");
 
     let (status, out, err) = run(&root, &[&quiet[..], &["-j2", code]].concat());
     assert_eq!((status, out.as_str()), (1, "web is done\napi ran\n"));
-    assert_eq!(err, "failed  tool  exit status 1\n2 ok, 1 failed\n");
+    assert_eq!(err, "failed  ./tool  exit status 1\n2 ok, 1 failed\n");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -375,7 +380,7 @@ fn plain_prints_only_what_the_commands_print() {
         assert_eq!(out, ["$ echo hi\nhi\n"; 3].join("\n"), "{args:?}");
     }
     let info = ["--plain", "-i", "always", "exec", "echo", "hi"];
-    assert_eq!(run(&root, &info).1, "tool\nhi\n\napps/web\nhi\n\nlibs/api\nhi\n");
+    assert_eq!(run(&root, &info).1, "./tool\nhi\n\n./apps/web\nhi\n\n./libs/api\nhi\n");
 
     // A dry run still shows the commands.
     let (_, out, _) = run(&root, &["--plain", "-n", "exec", "echo", "hi"]);

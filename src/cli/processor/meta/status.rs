@@ -6,6 +6,7 @@ use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
 use crate::repository::needed::Needed;
+use crate::repository::repositories::shown_path;
 use anstream::println;
 use serde_json::json;
 use std::collections::HashSet;
@@ -28,7 +29,9 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
         let state = inspect(meta, &base);
         report.repo(state.mark, meta, &state.note(meta));
     }
-    untracked.iter().for_each(|path| report.path(Mark::Untracked, path, ""));
+    untracked
+        .iter()
+        .for_each(|path| report.path(Mark::Untracked, &shown_path(path), ""));
 
     report.summary(&no_rows(recorded.len()));
     if report.has_problems() {

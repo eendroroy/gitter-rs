@@ -10,7 +10,7 @@ These options can be used with repository commands and may appear before or afte
 | `-d`, `--max-depth <N>` | How deep to look for repositories: `1` finds those directly in the workspace, `2` also those one directory further down, and so on. Defaults to `2`. Repositories inside other repositories are found too. |
 | `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
 | `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}`. |
-| `-s`, `--sort <ORDER>` | Sort by a detail, such as `time` or `size`, or by a template. Defaults to `path`: the least nested first, then by path and name. See [sorting and templates](#sorting-and-templates). |
+| `-s`, `--sort <ORDER>` | Sort by a detail, such as `time` or `size`, or by a template. Defaults to `path`: the workspace itself, then the least nested, then by path and name. See [sorting and templates](#sorting-and-templates). |
 | `-r`, `--reverse` | Reverse the selected sort order. |
 | `-a`, `--align <WHEN>` | Align output columns: `always` or `never`. Defaults to `always`. |
 | `-c`, `--show-command <WHEN>` | Show or hide the executed command: `always` or `never`. Defaults to `always`. |
@@ -38,7 +38,7 @@ gitter ls -s '{_language_}{_commit:c_}'
 
 | Name | Order | Same as the template |
 | --- | --- | --- |
-| `path` | Least nested first, then by path and name | `{_nesting_}{_path:r_}{_name_}` |
+| `path` | The workspace first if it is a repository itself, then the least nested, then by path and name | `{_nesting_}{_path:r_}{_name_}` |
 | `name`, `branch`, `author`, `language`, `remote` | By text; `remote` is the fetch URL | `{_name_}`, `{_branch:n_}`, `{_author:n_}`, `{_language_}`, `{_remote:f_}` |
 | `time` | Oldest latest commit first | `{_time:a_}` |
 | `size` | Smallest first | `{_size_}` |
@@ -81,8 +81,8 @@ With `--jobs`, commands run in several repositories at the same time. The result
 `git`, `exec`, `bash` and `script` run in every selected repository even if some fail. The failures are then listed on standard error with a total, and `gitter` exits with status 1 if the command failed or could not be started in any repository. This includes commands that use a non-zero status as an answer, such as `git diff --quiet` or `grep` without a match. A dry run does not run the command, so it reports no command failures, only how many repositories there are.
 
 ```text
-failed  libs/api  exit status 1
-failed  tools/x   not started: No such file or directory
+failed  ./libs/api  exit status 1
+failed  ./tools/x   not started: No such file or directory
 4 ok, 2 failed
 ```
 

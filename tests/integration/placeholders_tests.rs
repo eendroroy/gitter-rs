@@ -8,7 +8,7 @@ fn script_prints_all_repository_placeholders() {
             "./scripts/print_placeholders.sh",
         }
         stdout: {
-            r"^\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
             r"^\$ bash .*/scripts/print_placeholders.sh # with placeholders filled in",
             r"\{ _remote:n_ \}   -- origin",
             r"\{ _remote:f_ \}   -- .*/\.local/repo_06",

@@ -199,6 +199,14 @@ impl ParsedFilter {
             }
         } else if filter_type == FilterType::State && value_str.is_empty() {
             FilterCondition::Any
+        } else if filter_type == FilterType::Path {
+            // As in the output, where paths start with it.
+            let plain = |path: String| path.strip_prefix("./").map(str::to_string).unwrap_or(path);
+            match value.condition() {
+                FilterCondition::Exact(path) => FilterCondition::Exact(plain(path)),
+                FilterCondition::StartsWith(path) => FilterCondition::StartsWith(plain(path)),
+                other => other,
+            }
         } else {
             value.condition()
         };

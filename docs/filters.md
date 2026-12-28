@@ -19,7 +19,7 @@ Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `ba
 | `+value` | Ends with `value` |
 | `+value+` | Contains `value` |
 
-`path:` compares the directory that contains the repository, relative to the workspace and ending in `/`. A repository `services/api` matches `path:services/` or `path:services+`, and one at the top of the workspace has an empty path.
+`path:` compares the directory that contains the repository, relative to the workspace and ending in `/`. A repository `services/api` matches `path:services/` or `path:services+`, and one at the top of the workspace has an empty path. You can also start with `./`, as in the output: `path:./services/`.
 
 Quote a value that contains spaces or any of `( ) & | !`, and keep `+` wildcards outside the quotes:
 

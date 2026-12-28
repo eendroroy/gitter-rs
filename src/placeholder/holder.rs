@@ -134,11 +134,11 @@ macro_rules! define_holders {
 
 define_holders! {
     {
-        "repo", "{_repo_}", "Path and name of the repository, relative to the working directory.",
+        "repo", "{_repo_}", "Path and name of the repository, relative to the working directory. Info lines show it with `./` in front.",
 
         |s, _c| s.repo(),
         |s, _c, l| {
-            let repo = s.repo();
+            let repo = s.shown_repo();
             STYLE.repo(&repo) + &padding(&repo, l.map_or(0, |i| i.repo))
         }
     }

@@ -11,7 +11,7 @@ In an info line, a value that the repository does not have is shown as `-`, and 
 | `{_remote:n_}` | Remote name |
 | `{_remote:f_}` | Fetch URL |
 | `{_remote:p_}` | Push URL |
-| `{_repo_}` | Path and name of the repository, relative to the workspace |
+| `{_repo_}` | Path and name of the repository, relative to the workspace. An info line shows `./libs/api`, everything else gets `libs/api` |
 | `{_name_}` | Repository directory name |
 | `{_path:r_}` | Directory that contains the repository, relative to the workspace, ending in `/` (empty at the top) |
 | `{_path:a_}` | Absolute path of the directory that contains the repository, ending in `/` |

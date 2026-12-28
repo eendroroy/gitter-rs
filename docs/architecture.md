@@ -58,6 +58,8 @@ A metafile can come from someone else too. `Metadata::validate` refuses paths ou
 
 ### Output
 
+People see paths with `./` in front, from `shown_repo` and `shown_path`. Commands, JSON and the metafile get them without it, from `repo`.
+
 Results go to standard output; notes, totals, warnings and errors to standard error. The exception is `run_per_repo`, which prints the line about each repository to standard output, next to the output of its command.
 
 Text is always built with colors. `anstream` removes them when printing, for each stream on its own, if they are not wanted. So print with `anstream::println!`, and measure text with `display_width`, not `len`.
