@@ -1,4 +1,4 @@
-name: Rust CI
+name: Release
 
 on:
   push:
@@ -15,6 +15,7 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+# `release-notes` and `release-build` are aliases from .cargo/config.toml.
 jobs:
   # Fails if the changelog has no text for this version, and then nothing is released.
   notes:
@@ -30,7 +31,7 @@ jobs:
 
       - name: Take the notes from the changelog
         run: |
-          cargo xtask release-notes "$GITHUB_REF_NAME" > release-notes.md
+          cargo release-notes "$GITHUB_REF_NAME" > release-notes.md
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload artifact
@@ -98,7 +99,7 @@ jobs:
       - name: Build
         env:
           CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
-        run: cargo build --verbose --release --target ${{ matrix.rust_target }}
+        run: cargo release-build --target ${{ matrix.rust_target }}
 
       # 6. Smart Test Suite execution (skips cross-compiled ARM targets that cannot run on host runner)
       # Skip tests

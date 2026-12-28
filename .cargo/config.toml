@@ -1,6 +1,19 @@
+# Short names for the tasks of this project. README.md explains them.
 [alias]
 xtask = "run --quiet --package xtask --"
+check-all = "xtask check"
+
 cov = "llvm-cov"
 cov-html = "llvm-cov --html"
 cov-show = "llvm-cov --open"
 cov-summary = "llvm-cov --summary-only"
+
+dist-mac = "xtask mac"
+dist-linux = "xtask linux"
+dist-win = "xtask win"
+dist-all = "xtask all"
+
+# The release workflow uses release-notes and release-build.
+release-check = "xtask release-check"
+release-notes = "xtask release-notes"
+release-build = "build --release --verbose"

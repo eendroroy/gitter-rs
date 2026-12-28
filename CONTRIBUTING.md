@@ -49,7 +49,7 @@ To measure speed, see the [benchmarks](benches/README.md).
 
 ## Other tasks
 
-`cargo xtask` lists all tasks. They are written in Rust, in the `xtask` directory, so there is nothing to install for most of them.
+`cargo xtask` lists all tasks. They are written in Rust, in the `xtask` directory, so there is nothing to install for most of them. Some have a [short name](.cargo/README.md) too, such as `cargo release-check` or `cargo dist-mac`.
 
 | Task | What it does |
 | --- | --- |
@@ -60,9 +60,9 @@ To measure speed, see the [benchmarks](benches/README.md).
 | `cargo xtask release-check 0.5.0` | Checks that this version is ready to be released, and shows how. It does not tag, push or publish anything |
 | `cargo xtask release-notes 0.5.0` | Prints the text for the release page |
 
-The builds for Linux and Windows need [cross](https://github.com/cross-rs/cross) and Docker, and those for Mac need a Mac. The downloads of a release are not made this way, but by the [release workflow](.github/workflows/rust-ci.yml). It builds some of them for other targets, such as `x86_64-unknown-linux-gnu` instead of `x86_64-unknown-linux-musl`.
+The builds for Linux and Windows need [cross](https://github.com/cross-rs/cross) and Docker, and those for Mac need a Mac. The downloads of a release are not made this way, but by the [release workflow](.github/workflows/release.yml). It builds some of them for other targets, such as `x86_64-unknown-linux-gnu` instead of `x86_64-unknown-linux-musl`.
 
-The workflow also takes the text of the release page from the [changelog](CHANGELOG.md), with `cargo xtask release-notes`. It keeps the text as the artifact `release-notes`. If the changelog has no part for the version, nothing is released. A pre-release such as `0.5.0.rc.1` gets the "Unreleased" part.
+The workflow also takes the text of the release page from the [changelog](CHANGELOG.md), with `cargo release-notes`. It keeps the text as the artifact `release-notes`. If the changelog has no part for the version, nothing is released. A pre-release such as `0.5.0.rc.1` gets the "Unreleased" part.
 
 ## Commit messages
 
