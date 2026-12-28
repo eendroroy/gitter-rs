@@ -15,7 +15,7 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
                 "path": meta.path,
                 "url": meta.url,
                 "branch": meta.branch,
-                "tags": meta.tags,
+                "labels": meta.labels,
             })
         });
         println!("{:#}", all.collect::<serde_json::Value>());
@@ -28,8 +28,8 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
     let columns = Columns::of(repo, &repos);
     for meta in &repos {
         let mut note = STYLE.remote_fetch.apply(&meta.url);
-        if !meta.tags.is_empty() {
-            note += &format!("  {}", STYLE.tags.apply(&meta.tags_text()));
+        if !meta.labels.is_empty() {
+            note += &format!("  {}", STYLE.labels.apply(&meta.labels_text()));
         }
         println!("{}", columns.line(meta, &note));
     }

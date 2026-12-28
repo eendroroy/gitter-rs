@@ -113,7 +113,10 @@ fn meta_list_prints_json() {
     sb.gitter(&["add", "u", "-N", "a"]);
     let list: serde_json::Value =
         serde_json::from_slice(&sb.gitter(&["list", "--json"]).stdout).unwrap();
-    assert_eq!(list, serde_json::json!([{ "path": "a", "tags": [], "url": "u", "branch": null }]));
+    assert_eq!(
+        list,
+        serde_json::json!([{ "path": "a", "labels": [], "url": "u", "branch": null }])
+    );
 }
 
 #[test]
@@ -758,7 +761,7 @@ fn json_before_the_subcommand_is_for_the_subcommand() {
 }
 
 /// Three recorded repositories: `libs/api`, `libs/db` and `web`, of which `web` is not cloned.
-fn tagged(name: &str) -> Sandbox {
+fn labeled(name: &str) -> Sandbox {
     let sb = Sandbox::new(name);
     for args in [["--path", "libs", "--name", "api"], ["--path", "libs", "--name", "db"]] {
         assert!(
@@ -782,102 +785,103 @@ fn gitter_in(sb: &Sandbox, args: &[&str]) -> Output {
 }
 
 #[test]
-fn tags_select_repositories() {
-    let sb = tagged("tags");
-    let o = sb.gitter(&["tag", "backend", "libs/api", "web"]);
+fn labels_select_repositories() {
+    let sb = labeled("labels");
+    let o = sb.gitter(&["label", "backend", "libs/api", "web"]);
     assert!(o.status.success(), "{}", err(&o));
     assert_eq!(out(&o), "updated  ./libs/api  -  backend\nupdated  ./web       -  backend\n");
-    assert!(sb.gitter(&["tag", "team/core", "-f", "path:libs/"]).status.success());
+    assert!(sb.gitter(&["label", "team/core", "-f", "path:libs/"]).status.success());
     // Nothing changes if they have it already.
     let before = sb.metafile();
-    let o = sb.gitter(&["tag", "backend", "web"]);
-    assert_eq!((out(&o).as_str(), err(&o).as_str()), ("", "The tags are up to date.\n"));
+    let o = sb.gitter(&["label", "backend", "web"]);
+    assert_eq!((out(&o).as_str(), err(&o).as_str()), ("", "The labels are up to date.\n"));
     assert_eq!(sb.metafile(), before);
 
     let names = |args: &[&str]| {
-        let o = gitter_in(&sb, &[&["ls", "-a", "never", "-t", "{_name_} {_tags_}"], args].concat());
+        let o =
+            gitter_in(&sb, &[&["ls", "-a", "never", "-t", "{_name_} {_labels_}"], args].concat());
         assert!(o.status.success(), "{args:?} {}", err(&o));
         out(&o)
     };
     assert_eq!(names(&[]), "api backend,team/core\ndb team/core\n");
-    assert_eq!(names(&["-f", "tag:backend"]), "api backend,team/core\n");
-    assert_eq!(names(&["-f", "tag:team+ && !tag:backend"]), "db team/core\n");
-    assert_eq!(names(&["-f", "tag:"]), names(&[]));
-    assert_eq!(names(&["-f", "tag:back"]), "");
-    let o = gitter_in(&sb, &["--plain", "-f", "tag:backend", "exec", "echo", "{_tags_}"]);
+    assert_eq!(names(&["-f", "label:backend"]), "api backend,team/core\n");
+    assert_eq!(names(&["-f", "label:team+ && !label:backend"]), "db team/core\n");
+    assert_eq!(names(&["-f", "label:"]), names(&[]));
+    assert_eq!(names(&["-f", "label:back"]), "");
+    let o = gitter_in(&sb, &["--plain", "-f", "label:backend", "exec", "echo", "{_labels_}"]);
     assert_eq!(out(&o), "backend,team/core\n");
 
-    // The commands for the metafile know the tags of what is not cloned.
-    let o = sb.gitter(&["list", "-f", "tag:backend", "--json"]);
+    // The commands for the metafile know the labels of what is not cloned.
+    let o = sb.gitter(&["list", "-f", "label:backend", "--json"]);
     let list: serde_json::Value = serde_json::from_slice(&o.stdout).unwrap();
-    assert_eq!(list[0]["tags"], serde_json::json!(["backend", "team/core"]));
+    assert_eq!(list[0]["labels"], serde_json::json!(["backend", "team/core"]));
     assert_eq!(list[1]["path"], "web");
-    let o = sb.gitter(&["status", "-f", "tag:backend"]);
+    let o = sb.gitter(&["status", "-f", "label:backend"]);
     assert!(out(&o).contains("missing") && !out(&o).contains("libs/db"), "{}", out(&o));
 
     let list: serde_json::Value =
         serde_json::from_slice(&gitter_in(&sb, &["ls", "--json"]).stdout).unwrap();
-    assert_eq!(list[1]["tags"], serde_json::json!(["team/core"]));
+    assert_eq!(list[1]["labels"], serde_json::json!(["team/core"]));
     let long = out(&gitter_in(&sb, &["ls", "--long", "-f", "name:api"]));
-    assert!(long.contains("\n  tags      backend, team/core\n"), "{long}");
+    assert!(long.contains("\n  labels    backend, team/core\n"), "{long}");
 }
 
 #[test]
-fn metafile_keeps_tags() {
-    let sb = tagged("keep-tags");
-    // Without tags, versions that do not know them can still read the file.
+fn metafile_keeps_labels() {
+    let sb = labeled("keep-labels");
+    // Without labels, versions that do not know them can still read the file.
     assert!(sb.metafile().starts_with("version = 1\n"), "{}", sb.metafile());
-    assert!(sb.gitter(&["tag", "a", "libs/api", "web", "--dry-run"]).status.success());
-    assert!(!sb.metafile().contains("tags ="));
-    assert!(sb.gitter(&["tag", "a", "libs/api", "web"]).status.success());
+    assert!(sb.gitter(&["label", "a", "libs/api", "web", "--dry-run"]).status.success());
+    assert!(!sb.metafile().contains("labels ="));
+    assert!(sb.gitter(&["label", "a", "libs/api", "web"]).status.success());
     assert!(sb.metafile().starts_with("version = 2\n"), "{}", sb.metafile());
 
     for args in [&["dump"][..], &["dump", "--prune"], &["dump", "--replace"]] {
         let o = sb.gitter(args);
         assert!(o.status.success(), "{}", err(&o));
-        assert!(sb.metafile().contains("tags = [\"a\"]"), "{args:?} {}", sb.metafile());
+        assert!(sb.metafile().contains("labels = [\"a\"]"), "{args:?} {}", sb.metafile());
     }
-    let o = sb.gitter(&["untag", "a", "api"]);
-    assert!(out(&o).ends_with("no tags\n"), "{}", out(&o));
+    let o = sb.gitter(&["unlabel", "a", "api"]);
+    assert!(out(&o).ends_with("no labels\n"), "{}", out(&o));
     assert!(sb.metafile().starts_with("version = 1\n"), "{}", sb.metafile());
 
     assert!(
-        sb.gitter(&["add", &sb.remote, "--name", "new", "--tag", "b", "--tag", "a"])
+        sb.gitter(&["add", &sb.remote, "--name", "new", "--label", "b", "--label", "a"])
             .status
             .success()
     );
-    assert!(sb.metafile().contains("tags = [\n    \"a\",\n    \"b\",\n]"), "{}", sb.metafile());
+    assert!(sb.metafile().contains("labels = [\n    \"a\",\n    \"b\",\n]"), "{}", sb.metafile());
 }
 
 #[test]
-fn tags_must_be_known_and_valid() {
-    let sb = tagged("bad-tags");
+fn labels_must_be_known_and_valid() {
+    let sb = labeled("bad-labels");
     let fails = |args: &[&str], text: &str| {
         let o = gitter_in(&sb, args);
         assert!(!o.status.success() && err(&o).contains(text), "{args:?} {}", err(&o));
         assert_eq!(out(&o), "", "{args:?}");
     };
-    for tag in ["a b", "a,b", "'a'", "a+", "$(x)", ".a", "", "a:b"] {
-        fails(&["meta", "tag", tag, "web"], "must have only letters");
+    for label in ["a b", "a,b", "'a'", "a+", "$(x)", ".a", "", "a:b"] {
+        fails(&["meta", "label", label, "web"], "must have only letters");
     }
-    assert!(!sb.metafile().contains("tags ="));
-    fails(&["meta", "tag", "a"], "no repositories given");
-    fails(&["meta", "tag", "a", "web", "-f", "name:web"], "not both");
-    fails(&["meta", "tag", "a", "nope"], "nope is not in the metafile");
+    assert!(!sb.metafile().contains("labels ="));
+    fails(&["meta", "label", "a"], "no repositories given");
+    fails(&["meta", "label", "a", "web", "-f", "name:web"], "not both");
+    fails(&["meta", "label", "a", "nope"], "nope is not in the metafile");
 
-    // `!tag:x` would match everything if the tags were not known.
+    // `!label:x` would match everything if the labels were not known.
     fs::write(sb.ws.join(".gitter.meta.toml"), "version = 1\nrepos = 5\n").unwrap();
-    fails(&["-f", "!tag:x", "exec", "echo", "ran"], "the filter needs the tags");
-    let o = gitter_in(&sb, &["ls", "-t", "{_name_} {_tags_}"]);
-    assert!(o.status.success() && err(&o).contains("no tags: invalid metafile"), "{}", err(&o));
+    fails(&["-f", "!label:x", "exec", "echo", "ran"], "the filter needs the labels");
+    let o = gitter_in(&sb, &["ls", "-t", "{_name_} {_labels_}"]);
+    assert!(o.status.success() && err(&o).contains("no labels: invalid metafile"), "{}", err(&o));
     fs::remove_file(sb.ws.join(".gitter.meta.toml")).unwrap();
-    fails(&["-f", "!tag:x", "exec", "echo", "ran"], "no metafile at");
+    fails(&["-f", "!label:x", "exec", "echo", "ran"], "no metafile at");
     let o = gitter_in(&sb, &["ls", "--json"]);
     assert_eq!(err(&o), "");
 
     // `--file` is also where the filter of `meta` looks.
-    let other = "version = 2\n[[repos]]\npath = \"libs/api\"\nurl = \"u\"\ntags = [\"x\"]\n";
+    let other = "version = 2\n[[repos]]\npath = \"libs/api\"\nurl = \"u\"\nlabels = [\"x\"]\n";
     fs::write(sb.ws.join("other.toml"), other).unwrap();
-    let o = sb.gitter(&["--file", "other.toml", "dump", "-f", "tag:x", "--dry-run"]);
+    let o = sb.gitter(&["--file", "other.toml", "dump", "-f", "label:x", "--dry-run"]);
     assert_eq!(out(&o).lines().count(), 1, "{} {}", out(&o), err(&o));
 }

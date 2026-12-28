@@ -41,11 +41,11 @@ If some of them failed, for example because of the network, try only those again
 
 ```sh
 gitter meta dump                                # record the repositories, if you have not yet
-gitter meta tag backend libs/api apps/server
-gitter -f 'tag:backend' fetch
+gitter meta label backend libs/api apps/server
+gitter -f 'label:backend' fetch
 ```
 
-See [tags](metafile.md#tags).
+See [labels](metafile.md#labels).
 
 ## Start a branch in several repositories
 

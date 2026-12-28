@@ -315,10 +315,10 @@ define_holders! {
     }
 
     {
-        "tags", "{_tags_}", "Tags from the metafile, separated by commas.",
+        "labels", "{_labels_}", "Labels from the metafile, separated by commas.",
 
-        |s, _c| s.tags_text(),
-        |s, _c, l| apply_optional(&s.tags_text(), l.map(|i| i.tags), &STYLE.tags)
+        |s, _c| s.labels_text(),
+        |s, _c, l| apply_optional(&s.labels_text(), l.map(|i| i.labels), &STYLE.labels)
     }
 
     {

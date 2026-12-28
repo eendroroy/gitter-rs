@@ -33,7 +33,7 @@ In an info line, a value that the repository does not have is shown as `-`, and 
 | `{_upstream_}` | Upstream tracking branch (empty if none) |
 | `{_ahead_}` | Commits ahead of upstream |
 | `{_behind_}` | Commits behind upstream |
-| `{_tags_}` | [Tags](metafile.md#tags) from the metafile, separated by commas |
+| `{_labels_}` | [Labels](metafile.md#labels) from the metafile, separated by commas |
 | `{_unpushed_}` | Commits of all local branches that are on no remote (empty for a mirror) |
 | `{_state_}` | In-progress operation (merge, rebase, cherry-pick, ...) |
 | `{_shallow_}` | `shallow` for a shallow clone |

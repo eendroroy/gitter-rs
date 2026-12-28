@@ -106,7 +106,7 @@ enum FilterType {
     Behind,
     Unpushed,
     Upstream,
-    Tag,
+    Label,
     Worktree,
     Stash,
     State,
@@ -129,7 +129,7 @@ impl FilterType {
             "unpushed" => FilterType::Unpushed,
             "upstream" => FilterType::Upstream,
             "worktree" => FilterType::Worktree,
-            "tag" => FilterType::Tag,
+            "label" => FilterType::Label,
             "stash" => FilterType::Stash,
             "state" => FilterType::State,
             "remote" => FilterType::Remote,
@@ -210,7 +210,7 @@ impl ParsedFilter {
             }
         } else if matches!(
             filter_type,
-            FilterType::State | FilterType::Upstream | FilterType::Tag | FilterType::Worktree
+            FilterType::State | FilterType::Upstream | FilterType::Label | FilterType::Worktree
         ) && value_str.is_empty()
         {
             FilterCondition::Any
@@ -245,8 +245,10 @@ impl ParsedFilter {
                 !repo_prop.upstream_gone.is_empty()
             }
             FilterType::Upstream => self.evaluate_condition(&repo_prop.upstream),
-            FilterType::Tag if repo_prop.tags.is_empty() => self.evaluate_condition(""),
-            FilterType::Tag => repo_prop.tags.iter().any(|tag| self.evaluate_condition(tag)),
+            FilterType::Label if repo_prop.labels.is_empty() => self.evaluate_condition(""),
+            FilterType::Label => {
+                repo_prop.labels.iter().any(|label| self.evaluate_condition(label))
+            }
             FilterType::Worktree => self.evaluate_condition(&repo_prop.main_name),
             FilterType::Stash => self.evaluate_count(Some(repo_prop.stash_count)),
             FilterType::State => self.evaluate_condition(&repo_prop.repo_state),
@@ -338,7 +340,7 @@ impl Expression {
                 FilterType::Active | FilterType::Author => Needed::COMMIT,
                 FilterType::Ahead | FilterType::Behind | FilterType::Upstream => Needed::TRACKING,
                 FilterType::Unpushed => Needed::UNPUSHED,
-                FilterType::Tag => Needed::TAGS,
+                FilterType::Label => Needed::LABELS,
                 FilterType::Stash => Needed::COUNTS,
                 FilterType::State => Needed::STATE,
                 FilterType::Remote => Needed::REMOTE,

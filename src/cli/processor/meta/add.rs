@@ -21,9 +21,9 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
 
     let path = normalize_path(&format!("{}/{}", args.path.to_string_lossy(), name));
     let mut meta = Metadata::new(&path, &args.url, args.branch.clone());
-    meta.tags = args.tags.clone();
-    meta.tags.sort();
-    meta.tags.dedup();
+    meta.labels = args.labels.clone();
+    meta.labels.sort();
+    meta.labels.dedup();
     meta.validate().unwrap_or_else(|e| fail(e));
 
     if data.repos.iter().any(|r| r.path == meta.path) {

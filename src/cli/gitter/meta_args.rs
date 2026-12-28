@@ -33,10 +33,10 @@ pub enum MetaCommand {
     /// Remove repositories from the metafile (never deletes them from disk)
     #[command(visible_alias = "rm")]
     Remove(MetaRemoveArgs),
-    /// Give repositories of the metafile a tag, for the filter `tag:`
-    Tag(MetaTagArgs),
-    /// Take a tag away from repositories of the metafile
-    Untag(MetaTagArgs),
+    /// Give repositories of the metafile a label, for the filter `label:`
+    Label(MetaLabelArgs),
+    /// Take a label away from repositories of the metafile
+    Unlabel(MetaLabelArgs),
     /// Record the repositories found in the workspace
     #[command(alias = "save")]
     Dump(MetaDumpArgs),
@@ -83,7 +83,7 @@ impl MetaArgs {
             MetaCommand::Init(args) => Some(&mut args.dry_run),
             MetaCommand::Add(args) => Some(&mut args.dry_run),
             MetaCommand::Remove(args) => Some(&mut args.dry_run),
-            MetaCommand::Tag(args) | MetaCommand::Untag(args) => Some(&mut args.dry_run),
+            MetaCommand::Label(args) | MetaCommand::Unlabel(args) => Some(&mut args.dry_run),
             MetaCommand::Dump(args) => Some(&mut args.dry_run),
             MetaCommand::Sync(args) => Some(&mut args.dry_run),
             MetaCommand::Status(_) | MetaCommand::List(_) => None,
@@ -120,9 +120,9 @@ pub struct MetaAddArgs {
     #[arg(short, long, value_hint = ValueHint::Other)]
     pub branch: Option<String>,
 
-    /// Tag for the filter `tag:`; can be given several times
-    #[arg(long = "tag", value_name = "TAG", value_hint = ValueHint::Other)]
-    pub tags: Vec<String>,
+    /// Label for the filter `label:`; can be given several times
+    #[arg(long = "label", value_name = "LABEL", value_hint = ValueHint::Other)]
+    pub labels: Vec<String>,
 
     /// Clone the repository right away
     #[arg(long)]
@@ -145,10 +145,10 @@ pub struct MetaRemoveArgs {
 }
 
 #[derive(Args, Debug)]
-pub struct MetaTagArgs {
-    /// The tag: letters, digits and any of `-_./`
+pub struct MetaLabelArgs {
+    /// The label: letters, digits and any of `-_./`
     #[arg(value_hint = ValueHint::Other)]
-    pub tag: String,
+    pub label: String,
 
     /// Repository paths or names; without any, those that match --filter
     #[arg(value_name = "REPO", value_hint = ValueHint::Other)]

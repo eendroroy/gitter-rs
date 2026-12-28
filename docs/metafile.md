@@ -8,10 +8,10 @@
 gitter meta [--json]
 gitter meta status [--json]
 gitter meta init [--force] [--dry-run]
-gitter meta add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--tag TAG]... [--clone] [--dry-run]
+gitter meta add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--label LABEL]... [--clone] [--dry-run]
 gitter meta remove <REPO>... [--dry-run]
-gitter meta tag <TAG> [REPO...] [--dry-run]
-gitter meta untag <TAG> [REPO...] [--dry-run]
+gitter meta label <LABEL> [REPO...] [--dry-run]
+gitter meta unlabel <LABEL> [REPO...] [--dry-run]
 gitter meta dump [--prune|--replace] [--dry-run]
 gitter meta sync [--no-checkout] [-j|--jobs N] [--dry-run]
 gitter meta status [--json] [--fetch]
@@ -46,24 +46,24 @@ url = "https://example.com/team/cli.git"
 - `init` creates an empty metafile. `--force` overwrites an existing file; `--dry-run` prints the target without writing.
 - `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided.
 - `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. Alias: `rm`.
-- `tag` gives recorded repositories a [tag](#tags), and `untag` takes it away. Name the repositories as for `remove`, or select them with `--filter`.
+- `label` gives recorded repositories a [label](#labels), and `unlabel` takes it away. Name the repositories as for `remove`, or select them with `--filter`.
 - `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read. Repositories without a remote are skipped, as there is nothing to clone them from.
 - `sync` clones the recorded repositories that are missing. It does not update the others; use `gitter pull` for that. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`), and can also go before `meta`: `gitter -j8 meta sync`; `--no-checkout` skips checking out recorded branches. It never clones through a symbolic link or into a git directory.
 - `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. A `wrong-branch` row says what is checked out instead: `on <branch>`, `HEAD is detached`, or `no commits yet`. `--json` prints the same results as an array, with the remote or branch it found in `actual` if that is a wrong one. If there is none, `actual` is `null` and `reason` says why: `no-remote`, `detached` or `no-commits`. Every entry has the keys `path`, `url`, `branch`, `status`, `actual` and `reason`; `url` and `branch` are `null` for an untracked repository. Totals always come in the same order. `--fetch` runs `git fetch` in all repositories first, for filters such as `behind:`; see [`gitter list --fetch`](commands.md#list-repositories).
-- `list` prints recorded repositories, with their tags. `--json` prints them as an array. Alias: `ls`.
+- `list` prints recorded repositories, with their labels. `--json` prints them as an array. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
 
-`status`, `sync` and `list` follow `--filter`, so `gitter meta sync -f 'path:libs/'` clones only what belongs in `libs`. The filter checks the repository on disk. If it is not cloned yet, the filter checks its recorded path, name, URL and branch, and everything else counts as empty: `dirty:` does not match it, and `! dirty:` does. `dump` records only the repositories that match. `tag` and `untag` change those that match. `init`, `add` and `remove` do not accept a filter.
+`status`, `sync` and `list` follow `--filter`, so `gitter meta sync -f 'path:libs/'` clones only what belongs in `libs`. The filter checks the repository on disk. If it is not cloned yet, the filter checks its recorded path, name, URL and branch, and everything else counts as empty: `dirty:` does not match it, and `! dirty:` does. `dump` records only the repositories that match. `label` and `unlabel` change those that match. `init`, `add` and `remove` do not accept a filter.
 
-## Tags
+## Labels
 
-Tags group repositories that do not share a folder or a name:
+Labels group repositories that do not share a folder or a name:
 
 ```sh
-gitter meta tag backend libs/api apps/server   # by path or name
-gitter meta tag libs -f 'path:libs/'           # all that match a filter
-gitter -f 'tag:backend && !dirty:' pull
-gitter ls -t '{_repo_}  {_tags_}'
+gitter meta label backend libs/api apps/server   # by path or name
+gitter meta label libs -f 'path:libs/'           # all that match a filter
+gitter -f 'label:backend && !dirty:' pull
+gitter ls -t '{_repo_}  {_labels_}'
 ```
 
 In the metafile, they are a list:
@@ -72,12 +72,12 @@ In the metafile, they are a list:
 [[repos]]
 path = "libs/api"
 url = "https://example.com/team/api.git"
-tags = ["backend", "libs"]
+labels = ["backend", "libs"]
 ```
 
-A tag has letters, digits and any of `-_./`. `dump` keeps the tags of the repositories that stay. `tag:` reads `.gitter.meta.toml` in the workspace, and in `gitter meta` the one from `--file`.
+A label has letters, digits and any of `-_./`. `dump` keeps the labels of the repositories that stay. `label:` reads `.gitter.meta.toml` in the workspace, and in `gitter meta` the one from `--file`.
 
-A metafile with tags has `version = 2`. Versions of `gitter` before 0.6.0 do not know tags and refuse to read it, so that they cannot lose them.
+A metafile with labels has `version = 2`. Versions of `gitter` before 0.6.0 do not know labels and refuse to read it, so that they cannot lose them.
 
 ## Output
 

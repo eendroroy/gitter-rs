@@ -37,8 +37,8 @@ pub use how_args::HowArgs;
 pub use limit::Limit;
 pub use list_args::ListArgs;
 pub use meta_args::{
-    MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaListArgs, MetaRemoveArgs,
-    MetaStatusArgs, MetaSyncArgs, MetaTagArgs,
+    MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaLabelArgs, MetaListArgs,
+    MetaRemoveArgs, MetaStatusArgs, MetaSyncArgs,
 };
 pub use mistyped::reject_mistyped;
 pub use output_args::OutputArgs;

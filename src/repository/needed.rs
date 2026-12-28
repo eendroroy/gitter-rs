@@ -22,7 +22,7 @@ impl Needed {
     pub const UNPUSHED: Needed = Needed(1 << 14);
 
     /// From the metafile, not from the repository.
-    pub const TAGS: Needed = Needed(1 << 15);
+    pub const LABELS: Needed = Needed(1 << 15);
 
     pub const ALL: Needed = Needed((1 << 16) - 1);
 
@@ -52,7 +52,7 @@ impl Needed {
             "size" => Self::SIZE,
             "language" => Self::LANGUAGE,
             "upstream" | "ahead" | "behind" => Self::TRACKING,
-            "tags" => Self::TAGS,
+            "labels" => Self::LABELS,
             "unpushed" => Self::UNPUSHED,
             "state" | "shallow" => Self::STATE,
             "remote:c" | "tag:c" | "worktree:c" | "stash:c" => Self::COUNTS,

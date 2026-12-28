@@ -48,7 +48,7 @@ pub fn to_json(p: &Properties) -> Value {
         "worktree_of": text(&p.worktree_of),
         "worktree_count": p.worktree_count,
         "stash_count": p.stash_count,
-        "tags": p.tags,
+        "labels": p.labels,
         "user_name": text(&p.user_name),
         "user_email": text(&p.user_email),
         "size": text(&p.repo_size),

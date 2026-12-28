@@ -12,7 +12,7 @@ gitter list -f '!(name:test+ || name:temp+)'
 
 An empty filter is an error, so that a variable without a value, as in `-f "$FILTER"`, does not select every repository.
 
-Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `unpushed`, `upstream`, `tag`, `worktree`, `stash`, `state`, `remote`, and `author`. For text values:
+Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `unpushed`, `upstream`, `label`, `worktree`, `stash`, `state`, `remote`, and `author`. For text values:
 
 | Pattern | Match |
 | --- | --- |
@@ -42,7 +42,7 @@ gitter list -f 'active:2d'
 
 `ahead:`, `behind:`, `unpushed:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL of any remote and `author:` the latest commit author's name or email, using the text patterns above.
 
-`tag:` matches repositories by their [tags](metafile.md#tags) in the metafile, such as `tag:backend`. It has nothing to do with the tags of Git. `tag:` alone matches those with any tag. Without a metafile, it is an error.
+`label:` matches repositories by their [labels](metafile.md#labels) in the metafile, such as `label:backend`. `label:` alone matches those with any label. Without a metafile, it is an error.
 
 `worktree:` matches linked worktrees, and `worktree:api` those of the repository `api`. They are only found with [`--worktrees`](options.md#linked-worktrees).
 

@@ -66,15 +66,15 @@ pub struct Properties {
     pub tag_count: usize,
     pub worktree_count: usize,
     pub stash_count: usize,
-    pub tags: Vec<String>, // from the metafile
+    pub labels: Vec<String>, // from the metafile
     /// For a linked worktree: the main repository, relative to the working directory if it is below.
     pub worktree_of: String,
     /// The name of that repository.
     pub main_name: String,
 }
 
-/// The tags of the metafile, by the path of the repository.
-pub type Tags = HashMap<PathBuf, Vec<String>>;
+/// The labels of the metafile, by the path of the repository.
+pub type Labels = HashMap<PathBuf, Vec<String>>;
 
 /// Stands for a value that a repository does not have, in info lines.
 const MISSING: &str = "-";
@@ -113,8 +113,8 @@ impl Properties {
         self.languages.iter().map(|(_, lines)| lines).sum()
     }
 
-    pub fn tags_text(&self) -> String {
-        self.tags.join(",")
+    pub fn labels_text(&self) -> String {
+        self.labels.join(",")
     }
 
     /// `worktree_of` as people read it.
@@ -309,7 +309,7 @@ pub struct PropertyLengths {
     pub tag_count: usize,
     pub worktree_count: usize,
     pub stash_count: usize,
-    pub tags: usize,
+    pub labels: usize,
     pub main_name: usize,
 }
 
@@ -361,14 +361,14 @@ impl Repositories {
         path: &Path,
         filter: Option<&Filter>,
         display: Needed,
-        tags: Tags,
+        labels: Labels,
     ) -> Self {
         let base_path = Arc::new(path.to_owned());
         let first = filter.map_or(display, Filter::needed);
 
         let mut props = run_bounded(repositories, move |repo| {
             let mut props = Properties::new(&repo, &base_path, first)?;
-            props.tags = tags.get(&repo).cloned().unwrap_or_default();
+            props.labels = labels.get(&repo).cloned().unwrap_or_default();
             Some(props)
         })
         .await;
@@ -456,7 +456,7 @@ impl Repositories {
             self.lens.tag_count = max(self.lens.tag_count, digit_len(s.tag_count));
             self.lens.worktree_count = max(self.lens.worktree_count, digit_len(s.worktree_count));
             self.lens.main_name = max(self.lens.main_name, display_width(or_missing(&s.main_name)));
-            self.lens.tags = max(self.lens.tags, display_width(or_missing(&s.tags_text())));
+            self.lens.labels = max(self.lens.labels, display_width(or_missing(&s.labels_text())));
             self.lens.stash_count = max(self.lens.stash_count, digit_len(s.stash_count));
         });
     }

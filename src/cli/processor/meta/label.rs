@@ -1,13 +1,13 @@
 use super::remove::find_recorded;
 use super::{fail, load_or_fail, matching, no_rows, write_or_fail};
-use crate::cli::gitter::{MetaTagArgs, RepoArgs};
+use crate::cli::gitter::{MetaLabelArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::Metadata;
 use crate::style::tip;
 use std::path::Path;
 
-/// Adds the tag to repositories of the metafile, or removes it if `add` is false.
-pub fn tag(repo: &RepoArgs, file: &Path, args: &MetaTagArgs, add: bool) {
+/// Adds the label to repositories of the metafile, or removes it if `add` is false.
+pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
     let mut data = load_or_fail(file);
     let chosen: Vec<String> = match (args.repos.is_empty(), &repo.filter) {
         (true, None) => {
@@ -24,15 +24,15 @@ pub fn tag(repo: &RepoArgs, file: &Path, args: &MetaTagArgs, add: bool) {
     let recorded = data.repos.len();
     let mut changed: Vec<Metadata> = Vec::new();
     for meta in data.repos.iter_mut().filter(|meta| chosen.contains(&meta.path)) {
-        if meta.tags.contains(&args.tag) == add {
+        if meta.labels.contains(&args.label) == add {
             continue;
         }
         if add {
-            meta.tags.push(args.tag.clone());
-            meta.tags.sort();
+            meta.labels.push(args.label.clone());
+            meta.labels.sort();
             meta.validate().unwrap_or_else(|e| fail(e));
         } else {
-            meta.tags.retain(|tag| *tag != args.tag);
+            meta.labels.retain(|label| *label != args.label);
         }
         changed.push(meta.clone());
     }
@@ -43,13 +43,17 @@ pub fn tag(repo: &RepoArgs, file: &Path, args: &MetaTagArgs, add: bool) {
     let columns = Columns::of(repo, &changed);
     let mut report = Report::new(repo, columns, &[Mark::Update], args.dry_run);
     for meta in &changed {
-        let tags = if meta.tags.is_empty() { "no tags".into() } else { meta.tags_text() };
-        report.repo(Mark::Update, meta, &tags);
+        let labels = if meta.labels.is_empty() {
+            "no labels".into()
+        } else {
+            meta.labels_text()
+        };
+        report.repo(Mark::Update, meta, &labels);
     }
     let none = if chosen.is_empty() {
         no_rows(recorded)
     } else {
-        "The tags are up to date.".to_string()
+        "The labels are up to date.".to_string()
     };
     report.summary(&none);
 }

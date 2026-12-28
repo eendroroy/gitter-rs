@@ -5,7 +5,7 @@ use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::needed::Needed;
-use crate::repository::repositories::{Repositories, Tags};
+use crate::repository::repositories::{Labels, Repositories};
 use crate::repository::sort::sort_template;
 use crate::style::tip;
 use crate::{print_error, print_warn};
@@ -18,7 +18,7 @@ pub async fn find_repos(repo: &RepoArgs, info: bool, extra: Needed) -> Repositor
     find_repos_with(repo, &store::resolve(&repo.directory, &None), info, extra).await
 }
 
-/// `find_repos` with the tags from another metafile than the one of the workspace.
+/// `find_repos` with the labels from another metafile than the one of the workspace.
 pub async fn find_repos_with(
     repo: &RepoArgs,
     metafile: &Path,
@@ -36,36 +36,40 @@ pub async fn find_repos_with(
         | extra
         | if info { needed_for(&repo.info_template) } else { Needed::NONE };
     warn_unknown_placeholders("--sort", &repo.sort);
-    let selects = filter.as_ref().is_some_and(|filter| filter.needed().has(Needed::TAGS));
-    let tags = if selects || display.has(Needed::TAGS) {
-        read_tags(metafile, &base_path, selects)
+    let selects = filter.as_ref().is_some_and(|filter| filter.needed().has(Needed::LABELS));
+    let labels = if selects || display.has(Needed::LABELS) {
+        read_labels(metafile, &base_path, selects)
     } else {
-        Tags::new()
+        Labels::new()
     };
 
     let mut repos =
-        Repositories::new(repositories, &base_path, filter.as_ref(), display, tags).await;
+        Repositories::new(repositories, &base_path, filter.as_ref(), display, labels).await;
 
     repos.sort(sort, repo.reverse);
     repos.compute_lengths();
     repos
 }
 
-/// If the filter `selects` by tags, they must be known: without them, `!tag:x` would match every
+/// If the filter `selects` by labels, they must be known: without them, `!label:x` would match every
 /// repository. Otherwise, they are only something to show.
-fn read_tags(metafile: &Path, base: &Path, selects: bool) -> Tags {
+fn read_labels(metafile: &Path, base: &Path, selects: bool) -> Labels {
     if !selects && !metafile.exists() {
-        return Tags::new();
+        return Labels::new();
     }
     match store::load(metafile) {
-        Ok(data) => data.repos.into_iter().map(|meta| (base.join(&meta.path), meta.tags)).collect(),
+        Ok(data) => data
+            .repos
+            .into_iter()
+            .map(|meta| (base.join(&meta.path), meta.labels))
+            .collect(),
         Err(e) if selects => {
-            print_error!("the filter needs the tags of the metafile: {e}");
+            print_error!("the filter needs the labels of the metafile: {e}");
             std::process::exit(1);
         }
         Err(e) => {
-            print_warn!("no tags: {e}");
-            Tags::new()
+            print_warn!("no labels: {e}");
+            Labels::new()
         }
     }
 }

@@ -45,7 +45,7 @@ pub fn load_or_default(path: &Path) -> Result<MetaFile, String> {
 }
 
 pub fn write(path: &Path, data: &MetaFile) -> Result<(), String> {
-    let version = if data.repos.iter().any(|repo| !repo.tags.is_empty()) { 2 } else { 1 };
+    let version = if data.repos.iter().any(|repo| !repo.labels.is_empty()) { 2 } else { 1 };
     let data = MetaFile {
         version,
         repos: data.repos.clone(),

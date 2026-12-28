@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 use std::path::{Component, Path};
 
 /// The newest version that can be read. Files get the oldest one that has all they need, so that
-/// older versions of gitter can read them too: 2 is only for tags, which 1 would lose.
+/// older versions of gitter can read them too: 2 is only for labels, which 1 would lose.
 pub const META_VERSION: u32 = 2;
 
 /// A repository recorded in the metafile. `path` is the repository directory
@@ -14,7 +14,7 @@ pub struct Metadata {
     pub url: String,
     pub branch: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub tags: Vec<String>,
+    pub labels: Vec<String>,
 }
 
 /// Also reads the pre-versioned layout where `path` was the parent directory and `name` the leaf.
@@ -27,7 +27,7 @@ struct RawMetadata {
     #[serde(default)]
     branch: Option<String>,
     #[serde(default)]
-    tags: Vec<String>,
+    labels: Vec<String>,
 }
 
 impl From<RawMetadata> for Metadata {
@@ -40,7 +40,7 @@ impl From<RawMetadata> for Metadata {
             path,
             url: raw.url,
             branch: raw.branch,
-            tags: raw.tags,
+            labels: raw.labels,
         }
     }
 }
@@ -51,7 +51,7 @@ impl Metadata {
             path: normalize_path(path),
             url: url.to_string(),
             branch,
-            tags: Vec::new(),
+            labels: Vec::new(),
         }
     }
 
@@ -70,9 +70,9 @@ impl Metadata {
         if self.branch.as_deref().is_some_and(|b| b.starts_with('-')) {
             return Err(format!("branch of {:?} must not start with '-'", self.path));
         }
-        if let Some(tag) = self.tags.iter().find(|tag| !is_tag(tag)) {
+        if let Some(label) = self.labels.iter().find(|label| !is_label(label)) {
             return Err(format!(
-                "tag {tag:?} of {:?} must have only letters, digits and any of `-_./`, and start \
+                "label {label:?} of {:?} must have only letters, digits and any of `-_./`, and start \
                  with a letter or digit",
                 self.path
             ));
@@ -80,9 +80,9 @@ impl Metadata {
         Ok(())
     }
 
-    /// The tags as people and commands get them.
-    pub fn tags_text(&self) -> String {
-        self.tags.join(",")
+    /// The labels as people and commands get them.
+    pub fn labels_text(&self) -> String {
+        self.labels.join(",")
     }
 
     pub fn name(&self) -> &str {
@@ -102,10 +102,10 @@ fn default_version() -> u32 {
     1
 }
 
-/// So that a tag needs no quotes in a filter, and a list of them is clear.
-fn is_tag(tag: &str) -> bool {
-    tag.starts_with(char::is_alphanumeric)
-        && tag.chars().all(|c| c.is_alphanumeric() || "-_./".contains(c))
+/// So that a label needs no quotes in a filter, and a list of them is clear.
+fn is_label(label: &str) -> bool {
+    label.starts_with(char::is_alphanumeric)
+        && label.chars().all(|c| c.is_alphanumeric() || "-_./".contains(c))
 }
 
 impl Default for MetaFile {

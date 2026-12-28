@@ -2,11 +2,11 @@ mod add;
 mod clone;
 mod dump;
 mod init;
+mod label;
 mod list;
 mod remove;
 mod status;
 mod sync;
-mod tag;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::directory::find_repo_dirs::open_directory;
@@ -35,8 +35,8 @@ pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
         Some(MetaCommand::Init(a)) => init::init(repo, file, a),
         Some(MetaCommand::Add(a)) => add::add(repo, file, a),
         Some(MetaCommand::Remove(a)) => remove::remove(repo, file, a),
-        Some(MetaCommand::Tag(a)) => tag::tag(repo, file, a, true),
-        Some(MetaCommand::Untag(a)) => tag::tag(repo, file, a, false),
+        Some(MetaCommand::Label(a)) => label::label(repo, file, a, true),
+        Some(MetaCommand::Unlabel(a)) => label::label(repo, file, a, false),
         Some(MetaCommand::Dump(a)) => dump::dump(repo, file, a).await,
         Some(MetaCommand::Sync(a)) => sync::sync(repo, file, a).await,
         Some(MetaCommand::Status(a)) => status::status(repo, file, a).await,
@@ -70,7 +70,7 @@ fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
     let matches = |meta: &&Metadata| {
         let found = Properties::new(&base.join(&meta.path), &base, filter.needed());
         let mut props = found.unwrap_or_else(|| not_cloned(meta));
-        props.tags = meta.tags.clone();
+        props.labels = meta.labels.clone();
         filter.matches(&props)
     };
     recorded.iter().filter(matches).cloned().collect()

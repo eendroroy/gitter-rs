@@ -43,7 +43,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         let mut meta = Metadata::new(&path, &status.remote_fetch, branch);
         // Only the metafile knows them.
         if let Some(was) = old.iter().find(|was| was.path == meta.path) {
-            meta.tags = was.tags.clone();
+            meta.labels = was.labels.clone();
         }
         match data.repos.iter_mut().find(|m| m.path == meta.path) {
             Some(existing) => *existing = meta,
