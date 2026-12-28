@@ -91,7 +91,10 @@ Use `--` when a Git option conflicts with a `gitter` option or should be passed 
 
 ```sh
 gitter -- -c color.ui=never log -1
+gitter -- -C src status --short
 ```
+
+This matters most for `-c` and `-C`. Without `--`, `-c` is `--show-command`, and `-C` is the workspace and not a directory in each repository, also after `gitter git`.
 
 ## Run an arbitrary program
 

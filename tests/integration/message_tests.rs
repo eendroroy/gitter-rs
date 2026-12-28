@@ -413,3 +413,27 @@ fn mistyped_options_are_not_code() {
     assert_eq!(code(&["--", "echo", "hi"]), (0, "hi\n".into(), String::new()));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn the_setting_option_of_git_gets_a_tip() {
+    let root = workspace("setting");
+    let tip = "  tip: for the option of git, write `gitter -- -c color.ui=never …`\n";
+    for args in [
+        &["-c", "color.ui=never", "status"][..],
+        &["-ccolor.ui=never", "status"],
+        &["git", "-c", "color.ui=never", "status"],
+        &["-c", "color.ui=never", "git", "status"],
+    ] {
+        let (status, _, err) = run(&root, args);
+        assert_eq!(status, 2, "{args:?}");
+        assert!(err.contains(tip), "{args:?}: {err}");
+    }
+    for args in [&["-c", "neve", "status"][..], &["exec", "-c", "a=b", "true"], &["-d", "a=b"]] {
+        let (status, _, err) = run(&root, args);
+        assert_eq!(status, 2, "{args:?}");
+        assert!(!err.contains("of git"), "{args:?}: {err}");
+    }
+    let args = ["-n", "-i", "never", "--", "-c", "color.ui=never", "status"];
+    assert_eq!(run(&root, &args).1, "$ git -c color.ui=never status\n");
+    fs::remove_dir_all(root).unwrap();
+}

@@ -21,6 +21,7 @@ What changed in each version of `gitter`, newest first.
 - **Breaking:** An option before the command that neither `gitter` nor Git knows is an error. Git printed its usage text for each project. `gitter git --new-option log` still passes everything to Git.
 - **Breaking:** An unknown option after `gitter bash` is an error, as after `gitter exec`. `gitter bash --dryrun 'rm x'` gave `--dryrun rm x` to Bash.
 - Filters and `.gitterignore` files also take paths that start with `./`, as they are shown.
+- `gitter -c color.ui=never log` tells you how to use `-c` of Git: `gitter -- -c color.ui=never log`.
 - `--color` also applies to the help and to error messages about options.
 - **Breaking:** To install the latest code with Cargo, add the name of the package at the end: `cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs`. Without it, Cargo now stops and asks for the name.
 

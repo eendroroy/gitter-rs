@@ -10,11 +10,15 @@ use std::path::PathBuf;
 pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     let args: Vec<OsString> = args.into_iter().collect();
     // Not only once the arguments are parsed, as clap prints help and errors before that.
-    anstream::ColorChoice::from(color(&args)).write_global();
+    let given = Given::read(&args);
+    anstream::ColorChoice::from(given.color).write_global();
     let parse =
         |args: &[OsString]| command().try_get_matches_from(expand_attached_values(args.to_vec()));
     let mut matches = parse(&args).unwrap_or_else(|mut error| {
         add_variable(&mut error);
+        if given.for_git {
+            add_git_tip(&mut error);
+        }
         if error.use_stderr()
             && let Some((index, option)) = command_as_value(&args)
             // The value was taken for a command, whose own errors would hide that it is missing.
@@ -31,35 +35,48 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit())
 }
 
-/// The value of `--color`, also if the rest is not valid. clap reports an invalid value.
-fn color(args: &[OsString]) -> ColorChoice {
-    let mut command = command();
-    let mut color = ColorChoice::default();
-    let mut index = 1;
-    while let Some(text) = args.get(index).and_then(|arg| arg.to_str()).filter(|arg| *arg != "--") {
-        index += 1;
-        let value = match read(&command, text) {
-            Next::Subcommand(subcommand) => {
-                command = *subcommand;
-                None
-            }
-            Next::OptionAndValue(option) => {
-                index += 1;
-                args.get(index - 1)
-                    .filter(|_| option.get_id() == "color")
-                    .and_then(|v| v.to_str())
-            }
-            Next::Option => text.strip_prefix("--color="),
-            Next::Expanded(_) => None,
-            // The rest belongs to git, a program or a snippet.
-            Next::Rest if command.get_positionals().any(Arg::is_trailing_var_arg_set) => break,
-            Next::Rest => None,
+/// What can be read without clap, also if the arguments are not valid.
+#[derive(Default)]
+struct Given {
+    color: ColorChoice,
+    /// Everything before the first command goes to git too, if there is none.
+    for_git: bool,
+}
+
+impl Given {
+    fn read(args: &[OsString]) -> Self {
+        let mut command = command();
+        let mut given = Self {
+            for_git: true,
+            ..Self::default()
         };
-        color = value
-            .and_then(|value| ColorChoice::from_str(value, false).ok())
-            .unwrap_or(color);
+        let mut index = 1;
+        let texts = |index: usize| args.get(index).and_then(|arg| arg.to_str());
+        while let Some(text) = texts(index).filter(|text| *text != "--") {
+            index += 1;
+            let color = match read(&command, text) {
+                Next::Subcommand(subcommand) => {
+                    command = *subcommand;
+                    given.for_git = command.get_name() == "git";
+                    None
+                }
+                Next::OptionAndValue(option) => {
+                    index += 1;
+                    texts(index - 1).filter(|_| option.get_id() == "color")
+                }
+                Next::Option => text.strip_prefix("--color="),
+                Next::Expanded(_) => None,
+                // The rest belongs to git, a program or a snippet.
+                Next::Rest if command.get_positionals().any(Arg::is_trailing_var_arg_set) => break,
+                Next::Rest => None,
+            };
+            // clap reports an invalid value.
+            if let Some(color) = color.and_then(|text| ColorChoice::from_str(text, false).ok()) {
+                given.color = color;
+            }
+        }
+        given
     }
-    color
 }
 
 /// Names the environment variable that an invalid value comes from, as clap only names the option.
@@ -75,6 +92,21 @@ fn add_variable(error: &mut Error) {
         .find(|name| std::env::var_os(name).is_some_and(|value| value == invalid.as_str()));
     if let Some(name) = variable {
         let tip = format!("the value may come from the variable {}", name.display());
+        error.insert(ContextKind::Suggested, ContextValue::StyledStrs(vec![tip.into()]));
+    }
+}
+
+/// `-c` is also an option of git, which takes a setting: `gitter -c color.ui=never log`.
+fn add_git_tip(error: &mut Error) {
+    let command = command();
+    let Some(option) = command.get_arguments().find(|arg| arg.get_short() == Some('c')) else {
+        return;
+    };
+    if error.get(ContextKind::InvalidArg) == Some(&shown(option))
+        && let Some(ContextValue::String(value)) = error.get(ContextKind::InvalidValue)
+        && value.contains('=')
+    {
+        let tip = format!("for the option of git, write `gitter -- -c {value} …`");
         error.insert(ContextKind::Suggested, ContextValue::StyledStrs(vec![tip.into()]));
     }
 }
