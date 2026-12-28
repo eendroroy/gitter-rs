@@ -6,8 +6,9 @@ use crate::meta::Metadata;
 use crate::style::tip;
 use std::path::Path;
 
-/// Adds the label to repositories of the metafile, or removes it if `add` is false.
+/// Adds the labels to repositories of the metafile, or removes them if `add` is false.
 pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
+    let labels: Vec<&str> = args.labels.split(',').collect();
     let mut data = load_or_fail(file);
     let chosen: Vec<String> = match (args.repos.is_empty(), &repo.filter) {
         (true, None) => {
@@ -24,17 +25,18 @@ pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
     let recorded = data.repos.len();
     let mut changed: Vec<Metadata> = Vec::new();
     for meta in data.repos.iter_mut().filter(|meta| chosen.contains(&meta.path)) {
-        if meta.labels.contains(&args.label) == add {
-            continue;
-        }
+        let before = meta.labels.len();
         if add {
-            meta.labels.push(args.label.clone());
+            meta.labels.extend(labels.iter().map(|label| label.to_string()));
             meta.labels.sort();
+            meta.labels.dedup();
             meta.validate().unwrap_or_else(|e| fail(e));
         } else {
-            meta.labels.retain(|label| *label != args.label);
+            meta.labels.retain(|label| !labels.contains(&label.as_str()));
         }
-        changed.push(meta.clone());
+        if meta.labels.len() != before {
+            changed.push(meta.clone());
+        }
     }
     if !args.dry_run && !changed.is_empty() {
         write_or_fail(file, &data);

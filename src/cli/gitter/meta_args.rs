@@ -120,8 +120,8 @@ pub struct MetaAddArgs {
     #[arg(short, long, value_hint = ValueHint::Other)]
     pub branch: Option<String>,
 
-    /// Label for the filter `label:`; can be given several times
-    #[arg(long = "label", value_name = "LABEL", value_hint = ValueHint::Other)]
+    /// Label for the filter `label:`, or several, separated by commas
+    #[arg(long = "label", value_name = "LABEL", value_delimiter = ',', value_hint = ValueHint::Other)]
     pub labels: Vec<String>,
 
     /// Clone the repository right away
@@ -146,9 +146,10 @@ pub struct MetaRemoveArgs {
 
 #[derive(Args, Debug)]
 pub struct MetaLabelArgs {
-    /// The label: letters, digits and any of `-_./`
+    // One text, as clap allows no list before another one.
+    /// The label, or several, separated by commas: letters, digits and any of `-_./`
     #[arg(value_hint = ValueHint::Other)]
-    pub label: String,
+    pub labels: String,
 
     /// Repository paths or names; without any, those that match --filter
     #[arg(value_name = "REPO", value_hint = ValueHint::Other)]

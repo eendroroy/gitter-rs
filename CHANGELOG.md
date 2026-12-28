@@ -14,7 +14,7 @@ You can now find work that you have not pushed, group your projects with labels,
 
 - `unpushed:` finds projects with commits that are on no remote, also on a branch that was never pushed: `gitter ls -f 'unpushed:'`. `{_unpushed_}` shows how many, `--sort unpushed` sorts by it, and `gitter list --long` and `--json` have it too.
 - `upstream:` finds projects by the upstream of the current branch. `upstream:gone` means that it was deleted, often after a merge.
-- Labels group projects in the metafile: `gitter meta label backend libs/api apps/server`, and then `gitter -f 'label:backend' pull`. `gitter meta unlabel` takes them away, `gitter meta add --label` sets them at once, and `{_labels_}` shows them. Older versions of `gitter` cannot read a metafile with labels; without labels, nothing changes.
+- Labels group projects in the metafile: `gitter meta label backend libs/api apps/server`, and then `gitter -f 'label:backend' pull`. Separate several labels with commas: `gitter meta label backend,daily libs/api`. `gitter meta unlabel` takes them away, `gitter meta add --label` sets them at once, and `{_labels_}` shows them. Older versions of `gitter` cannot read a metafile with labels; without labels, nothing changes.
 - `gitter --json` prints the results of a command for other programs, with the output and exit status for each project: `gitter --json rev-parse HEAD`. It also works before `list` and `meta`.
 - `--timeout` stops a command that takes too long, with the programs it started, and goes on with the other projects: `gitter --timeout 30s fetch`.
 - `gitter ls --fetch` and `gitter meta --fetch` run `git fetch` in all projects first, so that they compare with what the remotes have now: `gitter ls --fetch -f 'behind:'`.

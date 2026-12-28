@@ -861,7 +861,7 @@ fn labels_must_be_known_and_valid() {
         assert!(!o.status.success() && err(&o).contains(text), "{args:?} {}", err(&o));
         assert_eq!(out(&o), "", "{args:?}");
     };
-    for label in ["a b", "a,b", "'a'", "a+", "$(x)", ".a", "", "a:b"] {
+    for label in ["a b", "a,,b", "a, b", "a,", "'a'", "a+", "$(x)", ".a", "", "a:b"] {
         fails(&["meta", "label", label, "web"], "must have only letters");
     }
     assert!(!sb.metafile().contains("labels ="));
@@ -922,4 +922,27 @@ fn recorded_repositories_can_be_named_by_absolute_path() {
     assert_eq!(sb.metafile(), before);
     assert!(sb.gitter(&["remove", &format!("{ws}/libs/db")]).status.success());
     assert!(!sb.metafile().contains("libs/db"));
+}
+
+#[test]
+fn several_labels_are_separated_by_commas() {
+    let sb = labeled("commas");
+    let label = |args: &[&str]| {
+        let o = sb.gitter(args);
+        assert!(o.status.success(), "{args:?}: {}", err(&o));
+        (out(&o).split_whitespace().last().unwrap_or("").to_string(), err(&o))
+    };
+    assert_eq!(label(&["label", "b,a,b", "web"]), ("a,b".into(), "1 updated\n".into()));
+    // Only what is new is added.
+    assert_eq!(label(&["label", "b,c", "web"]).0, "a,b,c");
+    assert_eq!(label(&["label", "a,c", "web"]), ("".into(), "The labels are up to date.\n".into()));
+    assert_eq!(label(&["unlabel", "a,c,x", "web"]).0, "b");
+    // The next word is a repository, also after a comma-separated list.
+    assert_eq!(label(&["label", "x,y", "api", "db"]).1, "2 updated\n");
+    label(&["add", &sb.remote, "--name", "new", "--label", "p,q", "--label", "r"]);
+    assert_eq!(label(&["list", "-f", "label:p && label:r"]).0, "p,q,r");
+    // If one is not valid, none is added.
+    let before = sb.metafile();
+    assert_eq!(sb.gitter(&["label", "ok,not ok", "web"]).status.code(), Some(1));
+    assert_eq!(sb.metafile(), before);
 }
