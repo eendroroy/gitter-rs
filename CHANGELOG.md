@@ -19,6 +19,7 @@ What changed in each version of `gitter`, newest first.
 - **Breaking:** An empty filter or sort order is an error. `gitter -f "$FILTER" pull` ran in every project if `FILTER` had no value.
 - **Breaking:** Options that a command does not use are errors, instead of being ignored. For example, `gitter -f name:api meta remove web` removed `web` anyway. If an alias passes such options, use the new `GITTER_` variables instead.
 - Filters and `.gitterignore` files also take paths that start with `./`, as they are shown.
+- `--color` also applies to the help and to error messages about options.
 - **Breaking:** To install the latest code with Cargo, add the name of the package at the end: `cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs`. Without it, Cargo now stops and asks for the name.
 
 ## [0.4.0] - 2026-12-28

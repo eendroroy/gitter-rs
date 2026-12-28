@@ -39,7 +39,6 @@ async fn main() {
     // separately for stdout and stderr, where it is not wanted.
     colored::control::set_override(true);
     let mut cli = parse_args(std::env::args_os());
-    anstream::ColorChoice::from(cli.output.color).write_global();
 
     let (repo, mut output) = (&cli.repo, cli.output.clone());
     let mut command = match (cli.command, cli.git_args) {

@@ -84,6 +84,48 @@ fn environment_and_option_decide_on_color() {
 }
 
 #[test]
+fn color_option_applies_to_help_and_errors() {
+    let root = workspace("early", &[("a", "Ada")]);
+    let colored = |args: &[&str], force: bool| {
+        let mut command = gitter(&root, args);
+        if force {
+            command.env("CLICOLOR_FORCE", "1");
+        }
+        let output = command.output().unwrap();
+        let text = [output.stdout, output.stderr].concat();
+        assert!(!text.is_empty(), "{args:?}");
+        String::from_utf8(text).unwrap().contains(ESCAPE)
+    };
+    for args in [
+        &["--help"][..],
+        &["ls", "-h"],
+        &["help", "git"],
+        &["ls", "--bad"],
+        &["-d", "x", "ls"],
+        &["meta", "add"],
+        &["-r", "completion", "bash"],
+        &["lst"],
+    ] {
+        assert!(!colored(args, false), "{args:?}");
+        assert!(colored(args, true), "{args:?}");
+        for (color, expected) in [("always", true), ("never", false)] {
+            let option = format!("--color={color}");
+            for option in [&["--color", color][..], &[&option]] {
+                let args = [option, args].concat();
+                assert_eq!(colored(&args, !expected), expected, "{args:?}");
+            }
+        }
+    }
+    // After the command, and after a mistake.
+    assert!(!colored(&["ls", "--bad", "--color", "never"], true));
+    assert!(colored(&["meta", "add", "--color=always"], false));
+    // The last one counts. An invalid one is an error of its own.
+    assert!(!colored(&["--color", "always", "ls", "--color", "never", "--bad"], true));
+    assert!(!colored(&["--color", "maybe", "ls"], false));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn color_option_after_a_git_command_belongs_to_git() {
     let root = workspace("gitcolor", &[("a", "Ada")]);
     let args = ["-i", "never", "-c", "never", "log", "--color=always", "--format=%Cred%s"];
