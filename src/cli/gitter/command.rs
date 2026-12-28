@@ -6,7 +6,7 @@ const ORDER: [&str; 2] = ["sort", "reverse"];
 const OUTPUT: [&str; 4] = ["info_template", "show_command", "show_info", "quiet"];
 
 /// The command line. Unlike `Gitter::command`, the help of a command leaves out the common options
-/// that it does not use. They are still accepted, also before the command.
+/// that it does not use, and `reject_unused` stops if one of them is given.
 pub fn command() -> Command {
     // As usual, a variable without a value is like one that is not set.
     let mut root = Gitter::command().mut_args(|arg| {

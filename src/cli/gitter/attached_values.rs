@@ -1,3 +1,4 @@
+use super::unused::reject_unused;
 use super::{Gitter, command};
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
 use clap::{Arg, Command, FromArgMatches};
@@ -8,11 +9,9 @@ use std::path::PathBuf;
 /// Parses the command line, or exits with a message.
 pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     let args: Vec<OsString> = args.into_iter().collect();
-    let parse = |args: &[OsString]| {
-        let mut matches = command().try_get_matches_from(expand_attached_values(args.to_vec()))?;
-        Gitter::from_arg_matches_mut(&mut matches)
-    };
-    parse(&args).unwrap_or_else(|mut error| {
+    let parse =
+        |args: &[OsString]| command().try_get_matches_from(expand_attached_values(args.to_vec()));
+    let mut matches = parse(&args).unwrap_or_else(|mut error| {
         add_variable(&mut error);
         if error.use_stderr()
             && let Some((index, option)) = command_as_value(&args)
@@ -25,7 +24,9 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
             error.exit()
         }
         error.exit()
-    })
+    });
+    reject_unused(&matches);
+    Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit())
 }
 
 /// Names the environment variable that an invalid value comes from, as clap only names the option.

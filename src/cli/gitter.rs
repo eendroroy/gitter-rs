@@ -14,6 +14,7 @@ mod run_args;
 mod script_args;
 mod shell;
 mod sort_parser;
+mod unused;
 
 use clap::builder::Styles;
 use clap::builder::styling::AnsiColor::{Blue, Cyan, Green, Red, Yellow};

@@ -193,21 +193,53 @@ mod commands {
     }
 
     #[test]
-    fn options_without_effect_are_still_accepted() {
-        let quiet = ["-q", "-c", "never", "-i", "never", "-t", "x"];
-        let search = ["-d", "1", "-s", "name", "-r", "-f", "name:x", "-a", "never"];
-        for command in [&["completion", "bash"][..], &["help", "filters"]] {
-            let expected = gitter(command);
-            assert_eq!(expected.0, Some(0));
-            for options in [&quiet[..], &search] {
-                assert_eq!(gitter(&[command, options].concat()), expected, "{command:?}");
-                assert_eq!(gitter(&[options, command].concat()), expected, "{command:?}");
+    fn options_without_effect_are_errors() {
+        let output = [&["-q"][..], &["-c", "never"], &["-i", "never"]];
+        let template = [&["-t", "x"][..]];
+        let search = [&["-d1"][..], &["-s", "name"], &["-r"]];
+        let filter = [&["-f", "name:x"][..]];
+        let align = [&["-a", "never"][..]];
+        let long = |option: &[&str]| match option[0] {
+            "-q" => "quiet",
+            "-c" => "show-command",
+            "-i" => "show-info",
+            "-t" => "info-template",
+            "-d1" => "max-depth",
+            "-s" => "sort",
+            "-r" => "reverse",
+            "-f" => "filter",
+            _ => "align",
+        };
+        let printed = [&output[..], &template].concat();
+        let recorded = [&printed[..], &search].concat();
+        let named = [&recorded[..], &filter].concat();
+        let all = [&named[..], &align].concat();
+        for (command, name, unused) in [
+            (&["ls"][..], "list", &output[..]),
+            (&["meta"], "meta", &printed),
+            (&["meta", "status"], "meta status", &printed),
+            (&["meta", "dump", "-n"], "meta dump", &printed),
+            (&["meta", "sync", "-n"], "meta sync", &recorded),
+            (&["meta", "ls"], "meta list", &recorded),
+            (&["meta", "rm", "-n", "x"], "meta remove", &named),
+            (&["meta", "add", "-n", "x"], "meta add", &named),
+            (&["meta", "init", "-n"], "meta init", &all),
+            (&["completion", "bash"], "completion", &all),
+            (&["help", "filters"], "help", &all),
+        ] {
+            for option in unused {
+                let expected = format!(
+                    "error: `gitter {name}` does not use --{}\n  tip: see `gitter help {name}`\n",
+                    long(option)
+                );
+                let expected = (Some(2), String::new(), expected);
+                assert_eq!(gitter(&[command, option].concat()), expected, "{command:?}");
+                assert_eq!(gitter(&[option, command].concat()), expected, "{command:?}");
             }
-        }
-        for command in [&["list"][..], &["meta", "sync"], &["meta", "init", "-n"]] {
-            for options in [&quiet[..], &search] {
-                let (status, _, err) = gitter(&[command, options].concat());
-                assert_ne!(status, Some(2), "{command:?} {options:?}: {err}");
+            // These change nothing by mistake.
+            for harmless in [&["--color", "never"][..], &["-C", "."]] {
+                let (status, _, err) = gitter(&[harmless, command].concat());
+                assert_ne!(status, Some(2), "{command:?} {harmless:?}: {err}");
             }
         }
     }

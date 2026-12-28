@@ -4,6 +4,8 @@
 
 These options can be used with repository commands and may appear before or after the command name. A value can follow its short option directly: `-d3` is the same as `-d 3`.
 
+A command stops with an error if you give it an option that it does not use, such as `--filter` for `meta remove`. The help of each command lists the options that it uses: `gitter help meta remove`. `--pwd` and `--color` are accepted everywhere.
+
 | Option | Explanation |
 | --- | --- |
 | `-C`, `--pwd <DIRECTORY>` | Search this workspace directory instead of the current directory. |

@@ -111,8 +111,8 @@ fn cwd_alias_matches_pwd_option() {
         String::from_utf8_lossy(&out.stdout).to_string()
     };
 
-    let with_pwd = run(&["--pwd", ".local", "-f", "name:repo_00", "-i", "never", "list"]);
-    let with_cwd = run(&["--cwd", ".local", "-f", "name:repo_00", "-i", "never", "list"]);
+    let with_pwd = run(&["--pwd", ".local", "-f", "name:repo_00", "list"]);
+    let with_cwd = run(&["--cwd", ".local", "-f", "name:repo_00", "list"]);
 
     assert_eq!(with_pwd, with_cwd);
 }
