@@ -38,7 +38,7 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
             let labels = if meta.labels.is_empty() {
                 STYLE.missing.apply(or_missing(""))
             } else {
-                STYLE.labels.apply(&meta.labels_text())
+                STYLE.labels.apply(&meta.labels.join(" "))
             };
             note += &format!("{}  {labels}", padding(&meta.url, width));
         }

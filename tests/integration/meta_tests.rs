@@ -940,7 +940,7 @@ fn several_labels_are_separated_by_commas() {
     // The next word is a repository, also after a comma-separated list.
     assert_eq!(label(&["label", "x,y", "api", "db"]).1, "2 updated\n");
     label(&["add", &sb.remote, "--name", "new", "--label", "p,q", "--label", "r"]);
-    assert_eq!(label(&["list", "-f", "label:p && label:r"]).0, "p,q,r");
+    assert!(out(&sb.gitter(&["list", "-f", "label:p && label:r"])).ends_with("  p q r\n"));
     // If one is not valid, none is added.
     let before = sb.metafile();
     assert_eq!(sb.gitter(&["label", "ok,not ok", "web"]).status.code(), Some(1));
@@ -960,11 +960,11 @@ fn labels_line_up_in_the_list() {
     write("\"one\", \"two\"");
     assert_eq!(
         out(&sb.gitter(&["list"])),
-        "./a     -  https://x.y/a     one,two\n./long  -  https://x.y/long  -\n"
+        "./a     -  https://x.y/a     one two\n./long  -  https://x.y/long  -\n"
     );
     assert_eq!(
         out(&sb.gitter(&["list", "--align", "never"])),
-        "./a  -  https://x.y/a  one,two\n./long  -  https://x.y/long  -\n"
+        "./a  -  https://x.y/a  one two\n./long  -  https://x.y/long  -\n"
     );
     // Without labels, there is no column for them.
     write("");
