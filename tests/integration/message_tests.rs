@@ -301,3 +301,53 @@ fn git_commands_are_not_taken_for_mistakes() {
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "$ git lst\n");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn variables_set_defaults() {
+    let root = std::env::temp_dir().join(format!("gitter-variables-{}", std::process::id()));
+    for repo in ["b", "a", "libs/c"] {
+        let init = Command::new("git").args(["init", "-q"]).arg(root.join(repo)).output();
+        assert!(init.unwrap().status.success());
+    }
+    let run = |variables: &[(&str, &str)], args: &[&str]| {
+        let mut command = Command::cargo_bin("gitter").unwrap();
+        command.current_dir(&root).envs(variables.iter().copied()).args(args);
+        let output = command.env_remove("CLICOLOR_FORCE").output().unwrap();
+        (
+            output.status.code().unwrap(),
+            String::from_utf8(output.stdout).unwrap(),
+            String::from_utf8(output.stderr).unwrap(),
+        )
+    };
+    let shown = |variables: &[(&str, &str)], args: &[&str]| {
+        let (status, out, err) = run(variables, args);
+        assert_eq!((status, err.as_str()), (0, ""), "{variables:?} {args:?}");
+        out.lines().collect::<Vec<_>>().join("|")
+    };
+    let template = ("GITTER_INFO_TEMPLATE", "{_repo_}  {_branch:c_}");
+    assert_eq!(shown(&[template], &["ls"]), "./a       0|./b       0|./libs/c  0");
+    let depth = ("GITTER_MAX_DEPTH", "1");
+    assert_eq!(shown(&[template, depth], &["ls"]), "./a  0|./b  0");
+    let narrow = [template, ("GITTER_ALIGN", "never"), ("GITTER_SORT", "{_nesting_}{_name_}")];
+    assert_eq!(shown(&narrow, &["ls", "-r"]), "./libs/c  0|./b  0|./a  0");
+    // Options come first, before and after the command.
+    let expected = "./a|./b|./libs/c";
+    for args in [&["-d2", "-t", "{_repo_}", "ls"][..], &["ls", "-d2", "-t", "{_repo_}"]] {
+        assert_eq!(shown(&[template, depth], args), expected, "{args:?}");
+    }
+    // Without a value, a variable is not set.
+    let empty = [("GITTER_MAX_DEPTH", ""), ("GITTER_SORT", ""), ("GITTER_ALIGN", "")];
+    assert_eq!(shown(&empty, &["ls", "-t", "{_repo_}"]), expected);
+    // Also with a command that has no use for them.
+    assert_eq!(run(&[depth, template], &["meta", "init", "-n"]).0, 0);
+
+    for (name, value) in [("GITTER_MAX_DEPTH", "deep"), ("GITTER_ALIGN", "maybe")] {
+        let (status, out, err) = run(&[(name, value)], &["ls"]);
+        assert_eq!((status, out.as_str()), (2, ""));
+        assert!(err.contains(&format!("invalid value '{value}'")), "{err}");
+        assert!(err.contains(&format!("the value may come from the variable {name}")), "{err}");
+    }
+    let (_, _, err) = run(&[], &["-d", "deep", "ls"]);
+    assert!(!err.contains("variable"), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}

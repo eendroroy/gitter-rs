@@ -12,7 +12,8 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
         let mut matches = command().try_get_matches_from(expand_attached_values(args.to_vec()))?;
         Gitter::from_arg_matches_mut(&mut matches)
     };
-    parse(&args).unwrap_or_else(|error| {
+    parse(&args).unwrap_or_else(|mut error| {
+        add_variable(&mut error);
         if error.use_stderr()
             && let Some((index, option)) = command_as_value(&args)
             // The value was taken for a command, whose own errors would hide that it is missing.
@@ -25,6 +26,28 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
         }
         error.exit()
     })
+}
+
+/// Names the environment variable that an invalid value comes from, as clap only names the option.
+fn add_variable(error: &mut Error) {
+    let Some(ContextValue::String(invalid)) = error.get(ContextKind::InvalidValue) else {
+        return;
+    };
+    let command = command();
+    let variable = command
+        .get_arguments()
+        .filter(|arg| error.get(ContextKind::InvalidArg) == Some(&shown(arg)))
+        .filter_map(Arg::get_env)
+        .find(|name| std::env::var_os(name).is_some_and(|value| value == invalid.as_str()));
+    if let Some(name) = variable {
+        let tip = format!("the value may come from the variable {}", name.display());
+        error.insert(ContextKind::Suggested, ContextValue::StyledStrs(vec![tip.into()]));
+    }
+}
+
+/// An option as clap writes it in an error.
+fn shown(arg: &Arg) -> ContextValue {
+    ContextValue::String(arg.to_string())
 }
 
 /// Before the command, clap takes a value that is the name of a command for that command, and the

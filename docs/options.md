@@ -26,6 +26,24 @@ Put `--dry-run`, `--jobs`, `--fail-fast` and `--plain` before the command or Git
 
 Before the command, write a value that is also the name of a command with `=`: `gitter --pwd=script list` for a directory called `script`. After the command, `gitter list -C script` works too.
 
+## Defaults
+
+To use other defaults, set these variables, for example in the startup file of your shell:
+
+```sh
+export GITTER_MAX_DEPTH=4
+export GITTER_SORT=name
+```
+
+| Variable | Default for |
+| --- | --- |
+| `GITTER_MAX_DEPTH` | `--max-depth` |
+| `GITTER_INFO_TEMPLATE` | `--info-template` |
+| `GITTER_SORT` | `--sort` |
+| `GITTER_ALIGN` | `--align` |
+
+An option on the command line comes first. There is no variable for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
+
 ## Sorting and templates
 
 ```sh

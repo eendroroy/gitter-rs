@@ -8,6 +8,7 @@ What changed in each version of `gitter`, newest first.
 
 ### New
 
+- Set your own defaults with the variables `GITTER_MAX_DEPTH`, `GITTER_INFO_TEMPLATE`, `GITTER_SORT` and `GITTER_ALIGN`.
 - `gitter list --tree` shows your projects as a tree, below the folders that contain them.
 - The [usage guide](USAGE.md) has a page for each topic, and new ones with recipes for common tasks and help if something does not work.
 

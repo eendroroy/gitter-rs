@@ -11,7 +11,7 @@ pub struct RepoArgs {
 
     /// How deep to look: 1 finds repositories directly in the directory, 2 also those one level
     /// further down, and so on
-    #[arg(short = 'd', long = "max-depth", value_name = "N", default_value = "2", value_hint = ValueHint::Other, global = true)]
+    #[arg(short = 'd', long = "max-depth", value_name = "N", default_value = "2", env = "GITTER_MAX_DEPTH", hide_env_values = true, value_hint = ValueHint::Other, global = true)]
     pub max_depth: usize,
 
     /// The line about each repository, with placeholders (see `gitter help placeholders`). `\s` is
@@ -22,6 +22,8 @@ pub struct RepoArgs {
         global = true,
         value_name = "TEMPLATE",
         value_hint = ValueHint::Other,
+        env = "GITTER_INFO_TEMPLATE",
+        hide_env_values = true,
         default_value = "{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}"
     )]
     pub info_template: String,
@@ -31,7 +33,15 @@ pub struct RepoArgs {
     pub filter: Option<String>,
 
     /// Align the columns
-    #[arg(short, long, value_name = "WHEN", default_value = "always", global = true)]
+    #[arg(
+        short,
+        long,
+        value_name = "WHEN",
+        default_value = "always",
+        env = "GITTER_ALIGN",
+        hide_env_values = true,
+        global = true
+    )]
     pub align: BoolChoice,
 
     /// Sort by path, name, branch, author, language, remote, time, size, commits, ahead, behind or
@@ -40,6 +50,8 @@ pub struct RepoArgs {
         short,
         long,
         value_name = "ORDER",
+        env = "GITTER_SORT",
+        hide_env_values = true,
         default_value = "path",
         value_parser = SortParser,
         hide_possible_values = true,

@@ -8,7 +8,15 @@ const OUTPUT: [&str; 4] = ["info_template", "show_command", "show_info", "quiet"
 /// The command line. Unlike `Gitter::command`, the help of a command leaves out the common options
 /// that it does not use. They are still accepted, also before the command.
 pub fn command() -> Command {
-    let mut root = Gitter::command();
+    // As usual, a variable without a value is like one that is not set.
+    let mut root = Gitter::command().mut_args(|arg| {
+        let value = arg.get_env().and_then(std::env::var_os);
+        if value.is_some_and(|value| value.is_empty()) {
+            arg.env(None)
+        } else {
+            arg
+        }
+    });
 
     hide(&mut root, &["list"], &[&OUTPUT[1..]]);
     for path in [&["meta"][..], &["meta", "status"], &["meta", "dump"]] {
