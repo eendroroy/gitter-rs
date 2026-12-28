@@ -140,7 +140,7 @@ Use `-P` or `--placeholder` to evaluate placeholders in the script contents befo
 
 ## Save commands
 
-Commands that you use often can have a name. Save them in your [configuration file](configuration.md), `~/.config/gitter/config.toml`:
+Commands that you use often can have a name. Save them in your [configuration file](configuration.md), `~/.config/gitter/config.toml`, or for one workspace in `.gitter/config.toml`:
 
 ```toml
 [commands.update]

@@ -118,7 +118,7 @@ pub enum GitterCommand {
 
     /// Run a command that you saved in your configuration file, or list them
     ///
-    /// `gitter help config` shows where the file is and what it can have.
+    /// `gitter help config` shows where the files are and what they can have.
     Run(RunArgs),
 
     /// Show branches that are merged and can go, or delete them

@@ -134,13 +134,13 @@ fn mistakes_in_saved_commands_run_nothing() {
             "`echo` is not a command of gitter; for a program, write [\"exec\", \"echo\", …]",
         ),
         ("run = [\"run\", \"x\"]", "saved command `x`: cannot run `run`"),
-        ("run = []", "`run` is empty"),
+        ("run = []", "`run` is missing or empty"),
         ("run = [\"ls\"]\nmax-deph = 3", "unknown option `max-deph`, did you mean `max-depth`?"),
         ("run = [\"ls\"]\nreverse = 3", "`reverse` needs true or false"),
         ("run = [\"ls\"]\nfilter = [\"x\"]", "`filter` needs a text or a number"),
         ("run = [\"ls\"]\nmax-depth = \"many\"", "invalid value 'many' for '--max-depth"),
         ("run = \"ls\"", "invalid configuration"),
-        ("about = \"x\"", "missing field `run`"),
+        ("about = \"x\"", "saved command `x`: `run` is missing or empty"),
     ] {
         write(&root, &format!("[commands.x]\n{command}\n"));
         fails(&["run", "x"], expected);
@@ -184,11 +184,18 @@ fn defaults_come_after_options_and_variables() {
 }
 
 #[test]
-fn only_the_directory_of_the_user_has_commands() {
+fn other_files_in_the_workspace_have_no_commands() {
     let root = workspace("trust", "");
     let evil = "[commands.x]\nrun = [\"exec\", \"touch\", \"PWNED\"]\n";
-    for file in [".gitter.toml", "config.toml", "gitter/config.toml", ".config/gitter/config.toml"]
-    {
+    for file in [
+        ".gitter.toml",
+        "config.toml",
+        "gitter/config.toml",
+        ".config/gitter/config.toml",
+        // Only in the current directory, not in the repositories or above it.
+        "api/.gitter/config.toml",
+        "../.gitter/config.toml",
+    ] {
         let file = root.join("ws").join(file);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, evil).unwrap();
@@ -223,6 +230,7 @@ fn help_shows_the_file_and_what_it_can_have() {
     let (status, help, _) = gitter(&root, &["help", "config"]);
     assert_eq!(status, 0);
     assert!(help.contains(&format!("  {path}\n")), "{help}");
+    assert!(help.contains("  .gitter/config.toml in the current directory (not there yet)\n"));
 
     // Every common option is in the help and on the page, except those that cannot be saved.
     let page = include_str!("../../docs/configuration.md");
@@ -247,5 +255,75 @@ fn help_shows_the_file_and_what_it_can_have() {
     fs::remove_file(&file).unwrap();
     let (_, help, _) = gitter(&root, &["help", "config"]);
     assert!(help.contains(&format!("{path} (not there yet)\n")), "{help}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn the_file_in_the_current_directory_comes_first() {
+    let user = "[defaults]\nsort = \"name\"\ninfo-template = \"user {_name_}\"\n\
+                [commands.both]\nplain = true\nfilter = \"name:web\"\nrun = [\"exec\", \"echo\", \"user\"]\n\
+                [commands.mine]\nplain = true\nrun = [\"exec\", \"echo\", \"mine\"]\n";
+    let root = workspace("local", user);
+    let local = root.join("ws/.gitter/config.toml");
+    fs::create_dir_all(local.parent().unwrap()).unwrap();
+    let write_local = |text: &str| fs::write(&local, text).unwrap();
+    write_local(
+        "[defaults]\ninfo-template = \"local {_name_}\"\n\
+         [commands.both]\nplain = true\nrun = [\"exec\", \"echo\", \"local\"]\n\
+         [commands.new]\nabout = \"New\"\nplain = true\nrun = [\"exec\", \"echo\", \"new\"]\n",
+    );
+
+    // Settings are merged one by one; the order still comes from the file of the user.
+    assert_eq!(gitter(&root, &["ls"]).1, "local api\nlocal web\n");
+    assert_eq!(gitter(&root, &["ls", "-t", "x"]).1, "x\nx\n");
+    let variable = [("GITTER_INFO_TEMPLATE", "variable")];
+    assert_eq!(gitter_with(&root, &["ls"], &variable).1, "variable\nvariable\n");
+
+    // What the command does not set comes from the file of the user, such as the filter.
+    let (_, out, err) = gitter(&root, &["run", "both"]);
+    assert_eq!(
+        (out.as_str(), err.as_str()),
+        ("local\n", "Using `both` with the changes in .gitter/config.toml.\n")
+    );
+    for name in ["new", "mine"] {
+        assert_eq!(gitter(&root, &["run", name]), (0, format!("{name}\n{name}\n"), String::new()));
+    }
+    assert_eq!(
+        gitter(&root, &["run"]).1,
+        "both  exec echo local  (.gitter/config.toml)\n\
+         mine  exec echo mine\n\
+         new   New  (.gitter/config.toml)\n"
+    );
+
+    // The other way round: only the filter and a flag are set here.
+    write_local("[commands.both]\nfilter = \"name:api\"\nplain = false\nshow-info = \"never\"\n");
+    assert_eq!(gitter(&root, &["run", "both"]).1, "$ echo user\nuser\n");
+    write_local("[commands.both]\nabout = \"Changed\"\n");
+    assert_eq!(gitter(&root, &["run", "both"]).1, "user\n");
+    assert!(gitter(&root, &["run"]).1.starts_with("both  Changed  (.gitter/config.toml)\n"));
+
+    // Mistakes name the right file.
+    write_local("[commands.both]\nreverse = 3\n");
+    let err = gitter(&root, &["run", "both"]).2;
+    assert!(
+        err.contains("tip: see .gitter/config.toml and ") && err.contains("needs true or false")
+    );
+    write_local("[commands.x]\nrun = [\"nothing\"]\n");
+    assert!(gitter(&root, &["run", "x"]).2.contains("tip: see .gitter/config.toml"));
+    write_local("[defaults]\nsort = \"nme\"\n");
+    let (status, _, err) = gitter(&root, &["ls"]);
+    assert_eq!(status, 2);
+    assert!(err.starts_with("error: invalid configuration .gitter/config.toml: "), "{err}");
+    assert_eq!(gitter(&root, &["help", "config"]).0, 0);
+    // It belongs to the current directory, not to the one of --pwd.
+    let elsewhere = ["-C", "ws", "ls"];
+    let output = Command::cargo_bin("gitter")
+        .unwrap()
+        .current_dir(&root)
+        .env("XDG_CONFIG_HOME", root.join("config"))
+        .args(elsewhere)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "user api\nuser web\n");
     fs::remove_dir_all(root).unwrap();
 }

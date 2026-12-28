@@ -34,8 +34,9 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
     };
     let saved = find(name);
     let wrong = |problem: &str| -> ! {
-        let file = config::path().unwrap_or_default();
-        fail(&format!("saved command `{name}`: {problem}"), &format!("see {}", file.display()))
+        let other = saved.global.as_ref().map(|file| format!(" and {}", file.display()));
+        let files = format!("{}{}", saved.file.display(), other.unwrap_or_default());
+        fail(&format!("saved command `{name}`: {problem}"), &format!("see {files}"))
     };
 
     let mut options = Vec::new();
@@ -59,7 +60,9 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
         }
     }
 
-    let Some(first) = saved.run.first() else { wrong("`run` is empty") };
+    let Some(first) = saved.run.first() else {
+        wrong("`run` is missing or empty")
+    };
     match root.find_subcommand(first).map(Command::get_name) {
         Some(command) if NOT_SAVED.contains(&command) => wrong(&format!("cannot run `{first}`")),
         Some(_) => {}
@@ -71,6 +74,11 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
     let is_script = root.find_subcommand(first).is_some_and(|c| c.get_name() == "script");
     if is_script && !more.is_empty() && !saved.run.iter().any(|arg| arg == "--") {
         more.insert(0, "--".into());
+    }
+
+    if saved.global.is_some() {
+        // It may do something else than the user expects.
+        anstream::eprintln!("Using `{name}` with the changes in {}.", saved.file.display());
     }
 
     let args = ["gitter".into()].into_iter().chain(given.into_iter().map(|(_, arg)| arg));

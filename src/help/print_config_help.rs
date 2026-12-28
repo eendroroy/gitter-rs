@@ -1,6 +1,7 @@
 use crate::cli::gitter::{CLAP_STYLE, savable_options};
-use crate::config;
+use crate::config::{self, LOCAL_PATH};
 use anstream::print;
+use std::path::Path;
 
 macro_rules! config_template {
     () => {
@@ -8,8 +9,10 @@ macro_rules! config_template {
 {header}Configuration File{header:#}
 
 {usage}Location:{usage:#}
+  {literal}{LOCAL_PATH}{literal:#} in the current directory{local_state}
   {literal}{path}{literal:#}{state}
-  You create it yourself; gitter never writes to it. Its format is TOML.
+  The first one wins, and what it does not set comes from the second. You create them
+  yourself; gitter never writes to them. The format is TOML.
 
 {header}Defaults:{header:#}
   {literal}[defaults]{literal:#}
@@ -18,7 +21,7 @@ macro_rules! config_template {
 
   Possible: {defaults}.
   An option on the command line comes first, then a saved command, then the variable
-  (such as GITTER_SORT), and then this file.
+  (such as GITTER_SORT), and then the files.
 
 {header}Saved commands:{header:#}
   {literal}[commands.update]{literal:#}
@@ -46,10 +49,8 @@ pub fn print_config_help() {
     let usage = CLAP_STYLE.get_usage();
     let literal = CLAP_STYLE.get_literal();
     let path = config::path();
-    let state = match &path {
-        Some(path) if !path.exists() => " (not there yet)",
-        _ => "",
-    };
+    let state_of = |path: &Path| if path.exists() { "" } else { " (not there yet)" };
+    let state = path.as_deref().map_or("", state_of);
     let path = path.map_or("no home directory found".into(), |path| path.display().to_string());
     let list = |flags| lines(&savable_options(flags));
 
@@ -60,6 +61,8 @@ pub fn print_config_help() {
         literal = literal,
         path = path,
         state = state,
+        LOCAL_PATH = LOCAL_PATH,
+        local_state = state_of(Path::new(LOCAL_PATH)),
         defaults = config::DEFAULTS.join(", "),
         with_value = list(false),
         flags = list(true),

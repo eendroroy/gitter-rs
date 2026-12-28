@@ -56,7 +56,7 @@ max-depth = 4
 sort = "name"
 ```
 
-An option on the command line comes first, then a [saved command](commands.md#save-commands), then the variable, and then the file. An invalid value is an error, except for `help` and `completion`, which do not use the variables or the file. There is no default for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
+An option on the command line comes first, then a [saved command](commands.md#save-commands), then the variable, then `.gitter/config.toml` in the current directory, and then your own file. An invalid value is an error, except for `help` and `completion`, which do not use the variables or the files. There is no default for `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
 
 ## Sorting and templates
 

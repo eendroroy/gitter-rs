@@ -69,7 +69,7 @@ The program does not exist, or is not in your `PATH`. Aliases and functions of y
 
 ## Every command says `invalid configuration`
 
-There is a mistake in your configuration file. The message names the file and the problem. `gitter help config` still works, and shows what the file can have. See [configuration file](configuration.md).
+There is a mistake in a configuration file: your own, or `.gitter/config.toml` in the current directory. The message names the file and the problem. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
 
 ## `gitter meta` finds no metafile
 

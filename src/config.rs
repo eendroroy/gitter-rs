@@ -1,7 +1,8 @@
-//! The configuration file of the user: saved commands, and defaults for some options.
+//! The configuration files: saved commands, and defaults for some options.
 //!
-//! It is only ever read from the directory of the user. A file in a workspace or a metafile can come
-//! from someone else, and commands in it would run on this computer.
+//! The one in the current directory wins over the one of the user, setting by setting, also within a
+//! saved command. It can come from someone else, so its commands run only through `gitter run`, and it is
+//! never searched for in other directories.
 
 use crate::cli::gitter::command_without_variables;
 use crate::repository::sort::sort_names;
@@ -10,12 +11,15 @@ use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::io::ErrorKind;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
 use toml::{Table, Value};
 
 /// The options that `[defaults]` can set: those that also have a variable.
 pub const DEFAULTS: [&str; 4] = ["max-depth", "info-template", "sort", "align"];
+
+/// The file in the current directory.
+pub const LOCAL_PATH: &str = ".gitter/config.toml";
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
@@ -28,8 +32,16 @@ pub struct Config {
 #[derive(Debug, Deserialize)]
 pub struct Saved {
     pub about: Option<String>,
-    /// What would follow `gitter`, one argument each, so that no shell takes it apart.
+    /// What would follow `gitter`, one argument each, so that no shell takes it apart. Empty if it is
+    /// missing, as the other file can have it.
+    #[serde(default)]
     pub run: Vec<String>,
+    /// The file that it comes from.
+    #[serde(skip)]
+    pub file: PathBuf,
+    /// The file of the user, if that has a command with this name too.
+    #[serde(skip)]
+    pub global: Option<PathBuf>,
     /// Options by their long names, such as `jobs = 8`.
     #[serde(flatten)]
     pub options: Table,
@@ -42,6 +54,7 @@ pub fn config() -> Result<&'static Config, &'static str> {
     CONFIG.as_ref().map_err(String::as_str)
 }
 
+/// The file of the user.
 pub fn path() -> Option<PathBuf> {
     user_directory("XDG_CONFIG_HOME", ".config", "APPDATA").map(|dir| dir.join("config.toml"))
 }
@@ -63,10 +76,21 @@ pub fn user_directory(variable: &str, in_home: &str, on_windows: &str) -> Option
 }
 
 fn load() -> Result<Config, String> {
-    let Some(path) = path() else {
-        return Ok(Config::default());
-    };
-    let content = match std::fs::read_to_string(&path) {
+    let mut config = path().map(|path| read(&path)).transpose()?.unwrap_or_default();
+    let local = read(Path::new(LOCAL_PATH))?;
+    config.defaults.extend(local.defaults);
+    for (name, mut saved) in local.commands {
+        if let Some(global) = config.commands.remove(&name) {
+            saved.fill_from(global);
+        }
+        config.commands.insert(name, saved);
+    }
+    Ok(config)
+}
+
+/// One file, or an empty configuration if it is not there.
+fn read(path: &Path) -> Result<Config, String> {
+    let content = match std::fs::read_to_string(path) {
         Ok(content) => content,
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Config::default()),
         Err(e) => return Err(format!("cannot read {}: {}", path.display(), reason(&e))),
@@ -75,6 +99,9 @@ fn load() -> Result<Config, String> {
     let mut config: Config = toml::from_str(&content).map_err(|e| invalid(e.to_string()))?;
     for (name, value) in &mut config.defaults {
         *value = Value::String(check_default(name, value).map_err(invalid)?);
+    }
+    for saved in config.commands.values_mut() {
+        saved.file = path.to_path_buf();
     }
     Ok(config)
 }
@@ -104,6 +131,25 @@ fn as_text(value: &Value) -> Option<String> {
         Value::String(text) => Some(text.clone()),
         Value::Integer(number) => Some(number.to_string()),
         _ => None,
+    }
+}
+
+impl Saved {
+    /// Takes what is not set here from the command with this name in the file of the user.
+    fn fill_from(&mut self, global: Saved) {
+        self.about = self.about.take().or(global.about);
+        if self.run.is_empty() {
+            self.run = global.run;
+        }
+        for (name, value) in global.options {
+            self.options.entry(name).or_insert(value);
+        }
+        self.global = Some(global.file);
+    }
+
+    /// Whether it comes from the current directory.
+    pub fn is_local(&self) -> bool {
+        self.file == Path::new(LOCAL_PATH)
     }
 }
 

@@ -6,24 +6,48 @@
 
 ## Where it is
 
-| System | File |
+There can be two files. `gitter` reads both:
+
+1. `.gitter/config.toml` in the current directory, for one workspace
+2. your own file, for all of them
+
+| System | Your own file |
 | --- | --- |
 | Linux and macOS | `~/.config/gitter/config.toml` |
 | Windows | `%APPDATA%\gitter\config.toml` |
 | Any, if `XDG_CONFIG_HOME` is set | `$XDG_CONFIG_HOME/gitter/config.toml` |
 
-`XDG_CONFIG_HOME` must be an absolute path; otherwise it is ignored. To see the path on your computer, and a summary of this page:
+`XDG_CONFIG_HOME` must be an absolute path; otherwise it is ignored. To see the paths on your computer, and a summary of this page:
 
 ```sh
 gitter help config
 ```
 
-`gitter` does not create the file. On Linux and macOS, you can do so with:
+`gitter` does not create the files. On Linux and macOS, you can create your own with:
 
 ```sh
 mkdir -p ~/.config/gitter
 touch ~/.config/gitter/config.toml
 ```
+
+### If you have both
+
+The file in the current directory comes first. Everything that it does not set comes from your own file, if it is there:
+
+- In `[defaults]`: if it only sets `sort`, the `max-depth` of your own file still applies.
+- Saved commands: those of both files are there.
+- A command with the same name in both: each setting counts on its own.
+
+For example, your own file has the command `update` from [below](#example). To pull only some repositories in one workspace, its `.gitter/config.toml` needs only the filter:
+
+```toml
+[commands.update]
+filter = "label:app && behind: && !dirty:"
+```
+
+`about`, `jobs` and `run` then come from your own file. This is also true if you only change `run`: the filter of your own command still applies. For something completely different, use another name.
+
+It must be in the directory in which you run `gitter`. `gitter` does not look in the directories above, or in the one of `--pwd`.
 
 ## Example
 
@@ -62,7 +86,8 @@ The [common options](options.md) explain them. If an option is set in several pl
 1. the command line
 2. the [saved command](#saved-commands)
 3. the [variable](options.md#defaults), such as `GITTER_SORT`
-4. `[defaults]` in the file
+4. `[defaults]` in `.gitter/config.toml`
+5. `[defaults]` in your own file
 
 There is no default for other options, such as `--filter`, `--pwd` or `--jobs`, because a forgotten one would change where commands run.
 
@@ -72,7 +97,7 @@ Each `[commands.<NAME>]` is a command for `gitter run <NAME>`. See [save command
 
 | Setting | What it is |
 | --- | --- |
-| `run` | What you would write after `gitter`, as a list with each argument on its own. Required. |
+| `run` | What you would write after `gitter`, as a list with each argument on its own. Required, but one of the two files is enough. |
 | `about` | The text that `gitter run` shows in its list. |
 | any of the options below | The [common option](options.md) with this name. |
 
@@ -110,8 +135,14 @@ These are `true` or `false`: `failed`, `worktrees`, `reverse`, `quiet`, `dry-run
 
 ## If something is wrong
 
-A mistake in the file, such as an unknown setting in `[defaults]`, stops every command except `help` and `completion`, so that nothing runs with the wrong options. The message names the file. A wrong option of a saved command is reported when you run that command.
+A mistake in one of the files, such as an unknown setting in `[defaults]`, stops every command except `help` and `completion`, so that nothing runs with the wrong options. The message names the file. A wrong option of a saved command is reported when you run that command.
 
-## Why not in the workspace
+## Files from other people
 
-`gitter` never reads defaults or commands from a workspace or a [metafile](metafile.md), as those can come from someone else. Only your own file can add commands.
+A saved command can run any program. So before you use `gitter run` in a directory that you got from someone else, look at its `.gitter/config.toml`:
+
+- `gitter run` without a name shows which commands come from that file.
+- If it changes one of your own commands, `gitter` says so when it runs: ``Using `update` with the changes in .gitter/config.toml.``
+- Its commands never run by themselves, only with `gitter run <NAME>`.
+
+`gitter` does not read such a file in the repositories that it finds, and never takes commands from a [metafile](metafile.md).

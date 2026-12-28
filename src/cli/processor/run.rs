@@ -1,5 +1,5 @@
 use crate::cli::processor::helper::command_line;
-use crate::config;
+use crate::config::{self, LOCAL_PATH};
 use crate::style::{display_width, padding};
 use anstream::{eprintln, println};
 use colored::Colorize;
@@ -8,8 +8,8 @@ use colored::Colorize;
 pub fn run() {
     let commands = config::config().map(|config| &config.commands).ok();
     let Some(commands) = commands.filter(|commands| !commands.is_empty()) else {
-        let place = config::path().map(|path| format!(" in {}", path.display()));
-        eprintln!("No saved commands{}.", place.unwrap_or_default());
+        let user = config::path().map(|path| format!(" or {}", path.display()));
+        eprintln!("No saved commands in {LOCAL_PATH}{}.", user.unwrap_or_default());
         return;
     };
     let width = commands.keys().map(|name| display_width(name)).max().unwrap_or(0);
@@ -19,6 +19,11 @@ pub fn run() {
             (None, Some((first, args))) => command_line(first, args),
             (None, None) => String::new(),
         };
-        println!("{}{}  {text}", name.blue().bold(), padding(name, width));
+        let place = if saved.is_local() {
+            format!("  ({LOCAL_PATH})").dimmed().to_string()
+        } else {
+            String::new()
+        };
+        println!("{}{}  {text}{place}", name.blue().bold(), padding(name, width));
     }
 }
