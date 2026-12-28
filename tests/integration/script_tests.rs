@@ -36,11 +36,11 @@ fn script_execution_output() {
             r"^\$ bash .* # with placeholders filled in$",
             r"^\.local/repo_07\s+on detached\s+\[\] by\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .* # with placeholders filled in$",
             r"^\.local/repo_bare_00\s+bare on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .* # with placeholders filled in$",
             r"^\.local/repo_bare_06\s+bare on detached\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$"
         }
@@ -80,10 +80,10 @@ fn script_execution_quiet() {
             r"^\./\.local/repo_07\s+no commits\s+-\s+-\s+-$",
             r"^\$ bash .* # with placeholders filled in$",
 
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .* # with placeholders filled in$",
 
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .* # with placeholders filled in$",
         }
         stderr: { }
@@ -132,11 +132,11 @@ fn script_zsh_execution_output() {
             r"^\$ zsh .* # with placeholders filled in$",
             r"^\.local/repo_07\s+on detached\s+\[\] by\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ zsh .* # with placeholders filled in$",
             r"^\.local/repo_bare_00\s+bare on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ zsh .* # with placeholders filled in$",
             r"^\.local/repo_bare_06\s+bare on detached\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$"
         }
@@ -183,11 +183,11 @@ fn script_bash_execution_output() {
             r"^\$ bash .* # with placeholders filled in$",
             r"^\.local/repo_07\s+on detached\s+\[\] by\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .* # with placeholders filled in$",
             r"^\.local/repo_bare_00\s+bare on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .* # with placeholders filled in$",
             r"^\.local/repo_bare_06\s+bare on detached\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$"
         }
@@ -237,11 +237,11 @@ fn script_fish_execution_output() {
             r"^\$ fish .* # with placeholders filled in$",
             r"^\.local/repo_07\s+on detached\s+\[\] by\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ fish .* # with placeholders filled in$",
             r"^\.local/repo_bare_00\s+bare on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ fish .* # with placeholders filled in$",
             r"^\.local/repo_bare_06\s+bare on detached\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$"
         }
@@ -291,11 +291,11 @@ fn script_elvish_execution_output() {
             r"^\$ elvish .* # with placeholders filled in$",
             r"^\.local/repo_07\s+on detached\s+\[\] by\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ elvish .* # with placeholders filled in$",
             r"^\.local/repo_bare_00\s+bare on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ elvish .* # with placeholders filled in$",
             r"^\.local/repo_bare_06\s+bare on detached\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$"
         }
@@ -346,11 +346,11 @@ fn script_pwsh_execution_output() {
             r"^\$ pwsh .* # with placeholders filled in$",
             r"^\.local/repo_07\s+on detached\s+\[\] by\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ pwsh .* # with placeholders filled in$",
             r"^\.local/repo_bare_00\s+bare on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ pwsh .* # with placeholders filled in$",
             r"^\.local/repo_bare_06\s+bare on detached\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$"
         }
@@ -398,11 +398,11 @@ fn script_powershell_execution_output() {
             r"^\$ powershell .* # with placeholders filled in$",
             r"^\.local/repo_07\s+on detached\s+\[\] by\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ powershell .* # with placeholders filled in$",
             r"^\.local/repo_bare_00\s+bare on master\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ powershell .* # with placeholders filled in$",
             r"^\.local/repo_bare_06\s+bare on detached\s+\[[0-9a-f]{8}\] by indrajit\s+\d+ (s|mi|h|d|mo|y)\s*$"
         }
@@ -447,11 +447,11 @@ fn script_execution_output_without_placeholders() {
             r"^\$ bash .*$",
             r"^\{_path:r_\}\{_name_\} \{_bare_\} on \{_branch:n_\} \[\{_hash:8_\}\] by \{_author:n_\} \{_time:r_\}",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .*$",
             r"^\{_path:r_\}\{_name_\} \{_bare_\} on \{_branch:n_\} \[\{_hash:8_\}\] by \{_author:n_\} \{_time:r_\}",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .*$",
             r"^\{_path:r_\}\{_name_\} \{_bare_\} on \{_branch:n_\} \[\{_hash:8_\}\] by \{_author:n_\} \{_time:r_\}",
         }
@@ -490,10 +490,10 @@ fn script_execution_without_placeholders_quiet() {
             r"^\./\.local/repo_07\s+no commits\s+-\s+-\s+-$",
             r"^\$ bash .*$",
 
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .*$",
 
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ bash .*$",
         }
         stderr: { }

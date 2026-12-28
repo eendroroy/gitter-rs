@@ -15,6 +15,8 @@ What changed in each version of `gitter`, newest first.
 ### Changed
 
 - **Breaking:** Paths of projects below the current folder start with `./`, such as `./libs/api`. So you can tell them from the current folder itself, which is shown by its name alone if it is a project. Commands, scripts and `--json` still get `libs/api`. If a script reads the text output, use `--json` or `--plain`.
+- **Breaking:** The line about each project shows `dirty` after the path if there are uncommitted changes. It no longer shows `bare`. To choose what it shows, set `GITTER_INFO_TEMPLATE`.
+- `gitter --plain`, `-i never` and `gitter meta` no longer collect details that they do not show.
 - If the current folder is a project itself, it comes first, and commands run in it first. With `--sort` or `--reverse`, it is sorted like the others.
 - **Breaking:** An empty filter or sort order is an error. `gitter -f "$FILTER" pull` ran in every project if `FILTER` had no value.
 - **Breaking:** Options that a command does not use are errors, instead of being ignored. For example, `gitter -f name:api meta remove web` removed `web` anyway. If an alias passes such options, use the new `GITTER_` variables instead.

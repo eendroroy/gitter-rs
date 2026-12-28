@@ -24,7 +24,7 @@ fn filter_selects_repositories_by_branch() {
         stdout: {
             r"^\./\.local/repo_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/repo_02  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/ign_10/repo_11  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
         }
         stderr: {}
@@ -63,15 +63,15 @@ fn filter_path_name_and_suffix_patterns() {
         args: { "list", "-d", "3", "-a", "never", "-f", "name:+00" }
         stdout: {
             r"^\./\.local/repo_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$"
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$"
         }
         stderr: {}
     );
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "name:+bare+" }
         stdout: {
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
-            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$"
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
+            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$"
         }
         stderr: {}
     );
@@ -82,8 +82,8 @@ fn filter_bare_and_active_greater_than_conditions() {
     gitter_test!(
         args: { "list", "-d", "3", "-a", "never", "-f", "bare:" }
         stdout: {
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
-            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$"
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
+            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$"
         }
         stderr: {}
     );
@@ -124,8 +124,8 @@ fn filter_selects_commits_younger_than_one_year() {
             r"^\./\.local/repo_04  feature/feature-4  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/repo_05  feature/feature-5  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/repo_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
-            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
+            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/ign_10/repo_11  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
         }
         stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
@@ -143,8 +143,8 @@ fn filter_selects_commits_younger_than_one_month() {
             r"^\./\.local/repo_04  feature/feature-4  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/repo_05  feature/feature-5  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/repo_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
-            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
+            r"^\./\.local/repo_bare_06  detached  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
             r"^\./\.local/ign_10/repo_11  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
         }
         stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
@@ -157,7 +157,7 @@ fn filter_selects_commits_younger_than_two_days() {
         args: { "list", "-d", "3", "-a", "never", "-f", "active:<2d && path:.local+" }
         stdout: {
             r"^\./\.local/repo_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
         }
         stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
     );
@@ -169,7 +169,7 @@ fn filter_selects_commits_younger_than_forty_eight_hours() {
         args: { "list", "-d", "3", "-a", "never", "-f", "active:<48h && path:.local+" }
         stdout: {
             r"^\./\.local/repo_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
-            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit  bare$",
+            r"^\./\.local/repo_bare_00  master  [0-9a-f]{8}  \d+ (s|mi|h|d|mo|y)  indrajit$",
         }
         stderr: { "^warning: repo_07 has no commits, so its age is unknown$" }
     );

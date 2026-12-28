@@ -7,7 +7,7 @@ use std::ffi::OsStr;
 
 pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArgs) {
     let script = find_script(&scripting.path);
-    let repos = find_repos(repo, needed_for(&scripting.args.join(" "))).await;
+    let repos = find_repos(repo, cmd.shows_info(), needed_for(&scripting.args.join(" "))).await;
 
     let bin = shell_bin(resolve_shell(scripting.shell));
 

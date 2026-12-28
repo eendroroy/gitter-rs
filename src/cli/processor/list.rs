@@ -11,7 +11,7 @@ use anstream::println;
 
 pub async fn list(repo: &RepoArgs, args: &ListArgs) {
     let needed = if args.json || args.long { Needed::ALL } else { Needed::NONE };
-    let repos = find_repos(repo, needed).await;
+    let repos = find_repos(repo, needed == Needed::NONE, needed).await;
 
     if args.json {
         let all: Vec<_> = repos.props.iter().map(to_json).collect();

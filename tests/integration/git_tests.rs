@@ -101,11 +101,11 @@ fn implicit_git_command_runs_in_workspace_repositories() {
             r"^\$ git rev-parse --is-inside-work-tree\s*$",
             r"^true\s*$",
             "^$",
-            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ git rev-parse --is-inside-work-tree\s*$",
             r"^false\s*$",
             "^$",
-            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit\s+bare$",
+            r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
             r"^\$ git rev-parse --is-inside-work-tree\s*$",
             r"^false\s*$",
         }

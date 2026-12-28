@@ -74,7 +74,7 @@ fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
 /// Paths of the repositories in the workspace that are not recorded.
 async fn find_untracked(repo: &RepoArgs, recorded: &[Metadata], base: &Path) -> Vec<String> {
     let known: HashSet<&str> = recorded.iter().map(|m| m.path.as_str()).collect();
-    let found = find_repos(repo, Needed::NONE).await;
+    let found = find_repos(repo, false, Needed::NONE).await;
     found
         .props
         .iter()

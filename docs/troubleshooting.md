@@ -31,6 +31,14 @@ Before a Git command, `gitter` accepts its own options and those that Git has th
 
 The same is true for the program of `gitter exec`. If Git needs an option that `gitter` also has, put `--` before the Git arguments: `gitter -- -c color.ui=never log -1`.
 
+## `gitter ls` is slow
+
+To find uncommitted changes, `gitter` looks at all files of each repository. In very large ones, leave `{_dirty_}` out of the line, once with `-t` or always with a variable:
+
+```sh
+export GITTER_INFO_TEMPLATE='{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}'
+```
+
 ## `pull` fails in some repositories
 
 `There is no tracking information for the current branch` means that the branch has no upstream. Leave those repositories out with `gitter -f 'behind:' pull`, after a `gitter fetch`, or set an upstream in them.

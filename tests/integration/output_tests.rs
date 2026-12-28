@@ -252,7 +252,7 @@ fn info_line_has_a_column_for_each_detail() {
     let aligned = "\
 ./tool      detached    <commit>  <age>  Ada Li
 ./web       no commits  -            -  -
-./libs/api  main        <commit>  <age>  Zoë     bare
+./libs/api  main        <commit>  <age>  Zoë
 ";
     let row = |line: &str| line.split_whitespace().collect::<Vec<_>>().join(" ");
     let lines = shown(&["list"]);
@@ -266,6 +266,37 @@ fn info_line_has_a_column_for_each_detail() {
 
     let plain = stdout(&root, &["list", "-a", "never", "-f", "name:web"]);
     assert_eq!(plain, "./web  no commits  -  -  -\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn uncommitted_changes_are_marked_by_default() {
+    let root = workspace("dirty", &[("a", "Ada"), ("bb", "Ada"), ("c", "Ada")]);
+    fs::write(root.join("a/new"), "").unwrap(); // untracked
+    fs::write(root.join("c/new"), "").unwrap();
+    git(&root.join("c"), &["add", "new"]);
+    // The first columns, up to the hash.
+    let shown = |args: &[&str]| {
+        let out = stdout(&root, args);
+        let rows = out.lines().filter(|line| line.ends_with("Ada"));
+        rows.map(|line| line[..line.find("main").unwrap() + 4].to_string() + "\n")
+            .collect::<String>()
+    };
+    let expected = "./a   dirty  main\n./bb         main\n./c   dirty  main\n";
+    assert_eq!(shown(&["ls"]), expected);
+    assert_eq!(shown(&["exec", "true"]), expected);
+    let tree = "├─ a   dirty  main\n├─ bb         main\n└─ c   dirty  main\n";
+    assert_eq!(shown(&["ls", "--tree"]), tree);
+    let narrow = "./a  dirty  main\n./bb  main\n./c  dirty  main\n";
+    assert_eq!(shown(&["ls", "-a", "never"]), narrow);
+    // No column if nothing is marked.
+    assert_eq!(shown(&["ls", "-f", "name:bb"]), "./bb  main\n");
+    // A placeholder in the command still works if the line is not shown.
+    let values = stdout(&root, &["--plain", "exec", "echo", "[{_dirty_}]"]);
+    assert_eq!(values, "[dirty]\n[]\n[dirty]\n");
+    // The line shows how things were before the command.
+    assert_eq!(shown(&["clean", "-fq"]), expected);
+    assert_eq!(shown(&["ls"]), "./a          main\n./bb         main\n./c   dirty  main\n");
     fs::remove_dir_all(root).unwrap();
 }
 

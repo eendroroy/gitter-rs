@@ -52,11 +52,11 @@ gitter list --tree
 
 ```text
 .
-├─ scratch  main  8c5c2e75  2 h  Ada Lovelace
+├─ scratch         main  8c5c2e75  2 h  Ada Lovelace
 ├─ apps
-│  └─ web   main  1d86c6ac  3 d  Ada Lovelace
+│  └─ web   dirty  main  1d86c6ac  3 d  Ada Lovelace
 └─ libs
-   └─ api   dev   f2e91f8e  4 d  Ada Lovelace
+   └─ api          dev   f2e91f8e  4 d  Ada Lovelace
 ```
 
 The first line is the workspace, with its details if it is a repository itself. Directories without a repository are left out. Each directory lists its repositories first and then its directories, both by name. With another `--sort`, they follow that order, and a directory comes where its first repository does. The tree takes the place of `{_repo_}` in `--info-template`, and is always the first column. `--tree` cannot be used with `--long` or `--json`.

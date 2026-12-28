@@ -12,12 +12,12 @@ gitter --dry-run pull           # what would run?
 gitter pull                     # run `git pull` in each of them
 ```
 
-`gitter ls` prints a line for each repository, with its path, branch, latest commit, the age of that commit and its author:
+`gitter ls` prints a line for each repository, with its path, `dirty` if there are uncommitted changes or new files, its branch, latest commit, the age of that commit and its author:
 
 ```text
-./scratch   main  8c5c2e75  2 h  Ada Lovelace
-./apps/web  main  1d86c6ac  3 d  Ada Lovelace
-./libs/api  dev   f2e91f8e  4 d  Ada Lovelace
+./scratch          main  8c5c2e75  2 h  Ada Lovelace
+./apps/web  dirty  main  1d86c6ac  3 d  Ada Lovelace
+./libs/api         dev   f2e91f8e  4 d  Ada Lovelace
 ```
 
 A path that starts with `./` is below the directory you are in. If that directory is a repository itself, it is listed first, by its name alone.
@@ -25,7 +25,7 @@ A path that starts with `./` is below the directory you are in. If that director
 Commands print that line, the command, and then what the command prints:
 
 ```text
-./libs/api  dev  f2e91f8e  4 d  Ada Lovelace
+./apps/web  dirty  main  1d86c6ac  3 d  Ada Lovelace
 $ git status -s
 ?? notes.txt
 ```

@@ -7,7 +7,7 @@ use clap_complete::Shell;
 
 pub async fn bash(repo: &RepoArgs, cmd: &OutputArgs, opts: &BashArgs) {
     let args = opts.command.join(" ");
-    let repos = find_repos(repo, needed_for(&args)).await;
+    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args)).await;
 
     let bin = "bash";
 

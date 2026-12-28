@@ -3,7 +3,7 @@ use crate::cli::gitter::sort_parser::SortParser;
 use clap::{Args, ValueHint};
 use std::path::PathBuf;
 
-const TEMPLATE: &str = "{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}";
+const TEMPLATE: &str = "{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}";
 
 // The first paragraph is the help for `-h`, and all of them are the one for `--help`.
 #[derive(Args, Debug, Clone)]

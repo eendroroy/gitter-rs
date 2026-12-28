@@ -42,7 +42,12 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
         print_error!("script {} is not valid UTF-8", scpt.path.display());
         std::process::exit(1);
     };
-    let repos = find_repos(repo, needed_for(&original) | needed_for(&scpt.args.join(" "))).await;
+    let repos = find_repos(
+        repo,
+        cmd.shows_info(),
+        needed_for(&original) | needed_for(&scpt.args.join(" ")),
+    )
+    .await;
 
     run_per_repo(repo, cmd, &repos, |status| {
         let (code, env) = render_shell(&original, shell, status);

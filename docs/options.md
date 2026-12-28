@@ -11,7 +11,7 @@ A command stops with an error if you give it an option that it does not use, suc
 | `-C`, `--pwd <DIRECTORY>` | Search this workspace directory instead of the current directory. |
 | `-d`, `--max-depth <N>` | How deep to look for repositories: `1` finds those directly in the workspace, `2` also those one directory further down, and so on. Defaults to `2`. Repositories inside other repositories are found too. |
 | `-f`, `--filter <EXPRESSION>` | Include only repositories matching a filter expression. |
-| `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}  {_bare_}`. |
+| `-t`, `--info-template <TEMPLATE>` | Set the repository information line. Supports placeholders. Defaults to `{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}`. |
 | `-s`, `--sort <ORDER>` | Sort by a detail, such as `time` or `size`, or by a template. Defaults to `path`: the workspace itself, then the least nested, then by path and name. See [sorting and templates](#sorting-and-templates). |
 | `-r`, `--reverse` | Reverse the selected sort order. |
 | `-a`, `--align <WHEN>` | Align output columns: `always` or `never`. Defaults to `always`. |

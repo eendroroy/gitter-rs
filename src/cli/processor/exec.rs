@@ -25,7 +25,7 @@ pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
     let argv: Vec<OsString> = std::env::args_os().collect();
     let program_args = program_args(&opts.command, &argv);
     let args_template = program_args.join(" ");
-    let repos = find_repos(repo, needed_for(&args_template)).await;
+    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await;
     let shell_code = shell_code(bin, program_args);
 
     run_per_repo(repo, cmd, &repos, |status| {

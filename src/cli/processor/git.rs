@@ -6,7 +6,7 @@ use crate::placeholder::processor::needed_for;
 
 pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
     let args_template = args.args.join(" ");
-    let repos = find_repos(repo, needed_for(&args_template)).await;
+    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await;
 
     run_per_repo(repo, cmd, &repos, |status| {
         let args = render_template_args(&args.args, status);
