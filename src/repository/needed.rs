@@ -19,7 +19,9 @@ impl Needed {
     pub const SUMMARY: Needed = Needed(1 << 12);
     pub const CONTRIBUTORS: Needed = Needed(1 << 13);
 
-    pub const ALL: Needed = Needed((1 << 14) - 1);
+    pub const UNPUSHED: Needed = Needed(1 << 14);
+
+    pub const ALL: Needed = Needed((1 << 15) - 1);
 
     pub fn has(self, other: Needed) -> bool {
         self.0 & other.0 != 0
@@ -47,6 +49,7 @@ impl Needed {
             "size" => Self::SIZE,
             "language" => Self::LANGUAGE,
             "upstream" | "ahead" | "behind" => Self::TRACKING,
+            "unpushed" => Self::UNPUSHED,
             "state" | "shallow" => Self::STATE,
             "remote:c" | "tag:c" | "worktree:c" | "stash:c" => Self::COUNTS,
             "user:n" | "user:e" => Self::USER,

@@ -16,6 +16,7 @@ mod get_repo_name;
 mod get_repo_size;
 mod get_repo_state;
 mod get_tracking;
+mod get_unpushed;
 mod get_user_and_summary;
 
 pub use get_absolute_path::get_absolute_path;
@@ -35,7 +36,8 @@ pub use get_remote::{Remote, get_remote, get_remotes};
 pub use get_repo_name::get_repo_name;
 pub use get_repo_size::{get_repo_size, humanize_size};
 pub use get_repo_state::{get_repo_state, get_shallow};
-pub use get_tracking::get_tracking;
+pub use get_tracking::{Tracking, get_tracking};
+pub use get_unpushed::get_unpushed;
 pub use get_user_and_summary::{get_commit_summary, get_user};
 
 pub const DETACHED: &str = "detached";

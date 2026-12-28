@@ -7,7 +7,7 @@
 ```sh
 cd ~/work                       # a directory with repositories in it
 gitter ls                       # which repositories are there?
-gitter ls -f 'dirty: || ahead:' # which have uncommitted or unpushed work?
+gitter ls -f 'dirty: || unpushed:' # which have uncommitted or unpushed work?
 gitter --dry-run pull           # what would run?
 gitter pull                     # run `git pull` in each of them
 ```

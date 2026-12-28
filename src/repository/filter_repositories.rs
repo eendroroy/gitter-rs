@@ -103,6 +103,8 @@ enum FilterType {
     Active,
     Ahead,
     Behind,
+    Unpushed,
+    Upstream,
     Stash,
     State,
     Remote,
@@ -121,6 +123,8 @@ impl FilterType {
             "language" => FilterType::Language,
             "ahead" => FilterType::Ahead,
             "behind" => FilterType::Behind,
+            "unpushed" => FilterType::Unpushed,
+            "upstream" => FilterType::Upstream,
             "stash" => FilterType::Stash,
             "state" => FilterType::State,
             "remote" => FilterType::Remote,
@@ -186,8 +190,10 @@ impl ParsedFilter {
                 None => FilterCondition::ActiveExact(duration),
                 _ => return None,
             }
-        } else if matches!(filter_type, FilterType::Ahead | FilterType::Behind | FilterType::Stash)
-        {
+        } else if matches!(
+            filter_type,
+            FilterType::Ahead | FilterType::Behind | FilterType::Unpushed | FilterType::Stash
+        ) {
             if value_str.is_empty() {
                 FilterCondition::CountMoreThan(0)
             } else if let Some(n) = value_str.strip_prefix('>') {
@@ -197,7 +203,9 @@ impl ParsedFilter {
             } else {
                 FilterCondition::CountExact(value_str.parse().ok()?)
             }
-        } else if filter_type == FilterType::State && value_str.is_empty() {
+        } else if matches!(filter_type, FilterType::State | FilterType::Upstream)
+            && value_str.is_empty()
+        {
             FilterCondition::Any
         } else if filter_type == FilterType::Path {
             // As in the output, where paths start with it.
@@ -225,6 +233,11 @@ impl ParsedFilter {
             // Without an upstream there is no count, so nothing matches.
             FilterType::Ahead => self.evaluate_count(repo_prop.ahead.parse().ok()),
             FilterType::Behind => self.evaluate_count(repo_prop.behind.parse().ok()),
+            FilterType::Unpushed => self.evaluate_count(repo_prop.unpushed.parse().ok()),
+            FilterType::Upstream if self.condition == FilterCondition::Exact("gone".into()) => {
+                !repo_prop.upstream_gone.is_empty()
+            }
+            FilterType::Upstream => self.evaluate_condition(&repo_prop.upstream),
             FilterType::Stash => self.evaluate_count(Some(repo_prop.stash_count)),
             FilterType::State => self.evaluate_condition(&repo_prop.repo_state),
             FilterType::Remote if repo_prop.remotes.is_empty() => self.evaluate_condition(""),
@@ -313,7 +326,8 @@ impl Expression {
                 FilterType::Dirty => Needed::DIRTY,
                 FilterType::Language => Needed::LANGUAGE,
                 FilterType::Active | FilterType::Author => Needed::COMMIT,
-                FilterType::Ahead | FilterType::Behind => Needed::TRACKING,
+                FilterType::Ahead | FilterType::Behind | FilterType::Upstream => Needed::TRACKING,
+                FilterType::Unpushed => Needed::UNPUSHED,
                 FilterType::Stash => Needed::COUNTS,
                 FilterType::State => Needed::STATE,
                 FilterType::Remote => Needed::REMOTE,

@@ -336,6 +336,13 @@ define_holders! {
     }
 
     {
+        "unpushed", "{_unpushed_}", "Commits of all local branches that are on no remote (empty for a mirror).",
+
+        |s, _c| s.unpushed.clone(),
+        |s, _c, l| apply_optional(&s.unpushed, l.map(|i| i.unpushed), &STYLE.ahead_behind)
+    }
+
+    {
         "state", "{_state_}", "In-progress operation: merge, rebase, cherry-pick, revert, bisect or mailbox.",
 
         |s, _c| s.repo_state.clone(),

@@ -53,7 +53,7 @@ To complete commands with the Tab key, follow the line for your shell in `gitter
 Look at your repositories:
 
 ```bash
-gitter ls -f 'dirty: || ahead:'      # only those with uncommitted or unpushed work
+gitter ls -f 'dirty: || unpushed:'   # only those with uncommitted or unpushed work
 gitter ls --sort time --reverse      # latest commit first
 gitter ls --long                     # every detail
 gitter ls --tree                     # as a tree of directories

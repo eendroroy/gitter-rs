@@ -6,7 +6,10 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
-Nothing yet.
+### New
+
+- `unpushed:` finds projects with commits that are on no remote, also on a branch that was never pushed: `gitter ls -f 'unpushed:'`. `{_unpushed_}` shows how many, `--sort unpushed` sorts by it, and `gitter list --long` and `--json` have it too.
+- `upstream:` finds projects by the upstream of the current branch. `upstream:gone` means that it was deleted, often after a merge.
 
 ## [0.5.0] - 2026-12-28
 

@@ -31,6 +31,9 @@ macro_rules! help_template {
   - {literal}active{literal:#}   Filters by the age of the last commit.(See: {usage}Active Filter Value Patterns{usage:#})
   - {literal}ahead{literal:#}    Filters by commits ahead of upstream. (See: {usage}Count Value Patterns{usage:#})
   - {literal}behind{literal:#}   Filters by commits behind upstream.
+  - {literal}unpushed{literal:#} Filters by commits of all local branches that are on no remote.
+  - {literal}upstream{literal:#} Filters by the upstream of the current branch, e.g. {literal}upstream:origin/main{literal:#}; {literal}upstream:{literal:#} matches any,
+             and {literal}upstream:gone{literal:#} one that was deleted.
   - {literal}stash{literal:#}    Filters by number of stash entries.
   - {literal}state{literal:#}    Filters by in-progress operation, e.g. {literal}state:rebase{literal:#}; {literal}state:{literal:#} matches any.
   - {literal}remote{literal:#}   Filters by the fetch url of any remote.
@@ -55,7 +58,7 @@ macro_rules! help_template {
   - {literal}duration{literal:#}   Last commit was the specified duration ago, within one minute. Ex: {literal}active:14d{literal:#} (last commit 14 days ago, within one minute).
 
 {usage}Count Value Patterns:{usage:#}
-  For {literal}ahead{literal:#}, {literal}behind{literal:#} and {literal}stash{literal:#}: {literal}N{literal:#}, {literal}>N{literal:#}, {literal}<N{literal:#}, or empty for more than zero.
+  For {literal}ahead{literal:#}, {literal}behind{literal:#}, {literal}unpushed{literal:#} and {literal}stash{literal:#}: {literal}N{literal:#}, {literal}>N{literal:#}, {literal}<N{literal:#}, or empty for more than zero.
   Repositories without an upstream never match {literal}ahead{literal:#} or {literal}behind{literal:#}.
 
 {header}Examples:{header:#}

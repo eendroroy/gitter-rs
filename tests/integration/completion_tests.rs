@@ -82,7 +82,8 @@ fn completion_powershell() {
 #[test]
 fn completion_offers_sort_names() {
     use assert_cmd::prelude::*;
-    let names = "path name branch author language remote time size commits ahead behind stash";
+    let names =
+        "path name branch author language remote time size commits ahead behind unpushed stash";
     for shell in ["bash", "zsh", "fish"] {
         let output = std::process::Command::cargo_bin("gitter")
             .unwrap()
@@ -118,7 +119,8 @@ fn completion_works_in_bash() {
         let output = std::process::Command::new("bash").args(["-c", &code]).output().unwrap();
         String::from_utf8(output.stdout).unwrap().trim().to_string()
     };
-    let names = "path name branch author language remote time size commits ahead behind stash";
+    let names =
+        "path name branch author language remote time size commits ahead behind unpushed stash";
     assert_eq!(complete("gitter ls -s"), names);
     assert_eq!(complete("gitter --sort"), names);
     assert_eq!(complete("gitter ls -a"), "always never");

@@ -1,12 +1,12 @@
 use crate::print_error;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
-    BARE, DIRTY, Remote, SHALLOW, age_unit, get_absolute_path, get_absolute_time, get_bare,
-    get_branch_count, get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
-    get_current_branch, get_current_commit_info, get_dirty, get_languages, get_relative_path,
-    get_relative_time, get_remote_count, get_remotes, get_repo_name, get_repo_size, get_repo_state,
-    get_shallow, get_stash_count, get_tag_count, get_tracking, get_user, get_worktree_count,
-    humanize_size,
+    BARE, DIRTY, Remote, SHALLOW, Tracking, age_unit, get_absolute_path, get_absolute_time,
+    get_bare, get_branch_count, get_branch_name, get_commit_count, get_commit_summary,
+    get_contributor_count, get_current_branch, get_current_commit_info, get_dirty, get_languages,
+    get_relative_path, get_relative_time, get_remote_count, get_remotes, get_repo_name,
+    get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count, get_tracking,
+    get_unpushed, get_user, get_worktree_count, humanize_size,
 };
 use crate::repository::needed::Needed;
 use crate::repository::sort::sort_key;
@@ -54,6 +54,8 @@ pub struct Properties {
     pub upstream: String,
     pub ahead: String,
     pub behind: String,
+    pub upstream_gone: String, // configured, but it does not exist
+    pub unpushed: String,
     pub repo_state: String,
     pub is_shallow: bool,
     pub user_name: String,
@@ -183,7 +185,12 @@ impl Properties {
                 self.languages.first().map(|(name, _)| name.clone()).unwrap_or_default();
         }
         if needed.has(Needed::TRACKING) {
-            (self.upstream, self.ahead, self.behind) = get_tracking(repository);
+            let Tracking { upstream, ahead, behind, gone } = get_tracking(repository);
+            (self.upstream, self.ahead, self.behind) = (upstream, ahead, behind);
+            self.upstream_gone = gone;
+        }
+        if needed.has(Needed::UNPUSHED) {
+            self.unpushed = get_unpushed(repository).map(|n| n.to_string()).unwrap_or_default();
         }
         if needed.has(Needed::STATE) {
             self.repo_state = get_repo_state(repository);
@@ -256,6 +263,7 @@ pub struct PropertyLengths {
     pub upstream: usize,
     pub ahead: usize,
     pub behind: usize,
+    pub unpushed: usize,
     pub repo_state: usize,
     pub shallow: usize,
     pub user_name: usize,
@@ -393,6 +401,7 @@ impl Repositories {
             self.lens.upstream = max(self.lens.upstream, display_width(or_missing(&s.upstream)));
             self.lens.ahead = max(self.lens.ahead, display_width(or_missing(&s.ahead)));
             self.lens.behind = max(self.lens.behind, display_width(or_missing(&s.behind)));
+            self.lens.unpushed = max(self.lens.unpushed, display_width(or_missing(&s.unpushed)));
             self.lens.repo_state = max(self.lens.repo_state, display_width(&s.repo_state));
             self.lens.shallow = max(self.lens.shallow, display_width(s.shallow_marker()));
             self.lens.user_name = max(self.lens.user_name, display_width(or_missing(&s.user_name)));

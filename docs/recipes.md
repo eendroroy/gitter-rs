@@ -7,13 +7,20 @@ Commands for common tasks. Try the ones that change something with `--dry-run` f
 ## See what needs attention
 
 ```sh
-gitter ls -f 'dirty: || ahead: || stash: || state:'
+gitter ls -f 'dirty: || unpushed: || stash: || state:'
 ```
 
-This lists repositories with uncommitted changes, unpushed commits, stashed work, or an unfinished merge or rebase. A branch without an upstream does not count as `ahead`, so also look for branches that you never pushed:
+This lists repositories with uncommitted changes, commits that are on no remote, stashed work, or an unfinished merge or rebase. To see which commits those are:
 
 ```sh
-gitter ls -t '{_repo_}  {_branch:n_}  {_upstream_}'   # `-` means no upstream
+gitter -f 'unpushed:' log --oneline --branches --not --remotes
+```
+
+Branches whose upstream was deleted are often merged, and can go:
+
+```sh
+gitter fetch --prune
+gitter ls -f 'upstream:gone'
 ```
 
 ## Update everything

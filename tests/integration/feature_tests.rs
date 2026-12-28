@@ -439,3 +439,67 @@ fn a_failing_command_runs_everywhere_and_exits_with_1() {
     assert_eq!(err.matches("  not started: ").count(), 2, "{err}");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn finds_work_that_is_on_no_remote() {
+    let root = workspace("unpushed");
+    git(&root, &["init", "-q", "--bare", "-b", "main", "up.git"]);
+    // `work` has two commits, and both repositories have no remote-tracking branch yet.
+    assert_eq!(names(&root, "unpushed:2"), ["work"]);
+    assert_eq!(names(&root, "unpushed:"), ["plain", "work"]);
+
+    let plain = root.join("plain");
+    git(&plain, &["remote", "add", "origin", "../up.git"]);
+    git(&plain, &["push", "-q", "-u", "origin", "main"]);
+    assert_eq!(names(&root, "unpushed:"), ["work"]);
+    assert_eq!(names(&root, "upstream:origin/main"), ["plain"]);
+    assert_eq!(names(&root, "upstream:"), ["plain", "work"]); // that of `work` is a local branch
+    assert!(names(&root, "upstream:gone").is_empty());
+
+    // A commit on a branch that was never pushed, also if another branch is checked out.
+    git(&plain, &["switch", "-q", "-c", "local"]);
+    git(&plain, &["commit", "-q", "--allow-empty", "-m", "only here"]);
+    assert_eq!(names(&root, "ahead:"), ["work"]);
+    assert_eq!(names(&root, "unpushed:1"), ["plain"]);
+    assert_eq!(names(&root, "!upstream: && !bare:"), ["plain"]);
+    git(&plain, &["switch", "-q", "main"]);
+    assert_eq!(names(&root, "unpushed:1"), ["plain"]);
+    // Without a branch.
+    git(&plain, &["switch", "-q", "--detach", "local"]);
+    git(&plain, &["commit", "-q", "--allow-empty", "-m", "on no branch"]);
+    assert_eq!(names(&root, "unpushed:2 && name:plain"), ["plain"]);
+
+    // The upstream was deleted.
+    git(&plain, &["switch", "-q", "local"]);
+    git(&plain, &["push", "-q", "-u", "origin", "local"]);
+    git(&plain, &["push", "-q", "origin", ":local"]);
+    git(&plain, &["fetch", "-q", "--prune"]);
+    assert_eq!(names(&root, "upstream:gone"), ["plain"]);
+    assert_eq!(names(&root, "upstream:"), ["work"]);
+
+    // A mirror has nothing to push, and a repository without commits neither.
+    assert!(names(&root, "bare: && (unpushed: || unpushed:0)").is_empty());
+    git(&root, &["init", "-q", "-b", "main", "empty"]);
+    assert_eq!(names(&root, "unpushed:0"), ["empty"]);
+
+    let list = gitter(&root, &["ls", "--json", "-f", "!name:empty", "-s", "unpushed"]);
+    let list: Value = serde_json::from_slice(&list.stdout).unwrap();
+    let details = |key: &str| {
+        let list = list.as_array().unwrap().iter();
+        list.map(|repo| (repo["name"].as_str().unwrap(), repo[key].clone()))
+            .collect::<Vec<_>>()
+    };
+    let unpushed = [("up", Value::Null), ("plain", 1.into()), ("work", 2.into())];
+    let shown: Vec<_> = details("unpushed")
+        .into_iter()
+        .map(|(n, v)| (n.trim_end_matches(".git"), v))
+        .collect();
+    assert_eq!(shown, unpushed);
+    assert_eq!(details("upstream_gone")[1].1, "origin/local");
+    let long = gitter(&root, &["ls", "--long", "-f", "name:plain"]);
+    let long = String::from_utf8_lossy(&long.stdout).into_owned();
+    assert!(long.contains("  upstream  origin/local  deleted\n"), "{long}");
+    assert!(long.contains("  status    clean, 1 unpushed commit\n"), "{long}");
+    assert!(!gitter(&root, &["-f", "unpushed:x", "ls"]).status.success());
+    fs::remove_dir_all(root).unwrap();
+}

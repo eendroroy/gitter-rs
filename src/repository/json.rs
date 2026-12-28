@@ -21,6 +21,8 @@ pub fn to_json(p: &Properties) -> Value {
         "upstream": text(&p.upstream),
         "ahead": count(&p.ahead),
         "behind": count(&p.behind),
+        "upstream_gone": text(&p.upstream_gone),
+        "unpushed": count(&p.unpushed),
         "commit": {
             "hash": text(&p.commit_hash),
             "summary": text(&p.commit_summary),

@@ -62,7 +62,7 @@ gitter ls -s '{_language_}{_commit:c_}'
 | `name`, `branch`, `author`, `language`, `remote` | By text; `remote` is the fetch URL | `{_name_}`, `{_branch:n_}`, `{_author:n_}`, `{_language_}`, `{_remote:f_}` |
 | `time` | Oldest latest commit first | `{_time:a_}` |
 | `size` | Smallest first | `{_size_}` |
-| `commits`, `ahead`, `behind`, `stash` | Lowest number first | `{_commit:c_}`, `{_ahead_}`, `{_behind_}`, `{_stash:c_}` |
+| `commits`, `ahead`, `behind`, `unpushed`, `stash` | Lowest number first | `{_commit:c_}`, `{_ahead_}`, `{_behind_}`, `{_unpushed_}`, `{_stash:c_}` |
 
 A template is compared one placeholder after the other: numbers, sizes and times by their value, everything else as text. Any other text in it makes no difference. The ages `{_time:r_}` and `{_time:rc_}` put the latest commit first. Repositories without a value come first, and those with equal values are sorted by path. `--reverse` turns all of this around.
 

@@ -12,7 +12,7 @@ gitter list -f '!(name:test+ || name:temp+)'
 
 An empty filter is an error, so that a variable without a value, as in `-f "$FILTER"`, does not select every repository.
 
-Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `stash`, `state`, `remote`, and `author`. For text values:
+Supported clause prefixes are `path`, `name`, `branch`, `language`, `dirty`, `bare`, `active`, `ahead`, `behind`, `unpushed`, `upstream`, `stash`, `state`, `remote`, and `author`. For text values:
 
 | Pattern | Match |
 | --- | --- |
@@ -40,10 +40,15 @@ gitter list -f 'active:2d'
 
 `<duration` means newer than the duration; `>duration` means older. An unprefixed duration matches commits approximately that age (within one minute).
 
-`ahead:`, `behind:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL of any remote and `author:` the latest commit author's name or email, using the text patterns above.
+`ahead:`, `behind:`, `unpushed:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL of any remote and `author:` the latest commit author's name or email, using the text patterns above.
+
+`unpushed:` counts the commits of all local branches, and of a detached `HEAD`, that are on no remote. Unlike `ahead:`, it also finds a branch that was never pushed. In a repository without a remote, that is every commit; a mirror has no count and never matches.
+
+`upstream:` matches if the current branch has an upstream, `upstream:gone` if it had one that was deleted, which often means that the branch was merged, and `upstream:origin/main` that one. All of these know only what was fetched last, so run `gitter fetch --prune` first.
 
 ```sh
-gitter list -f 'ahead: || stash:'
+gitter list -f 'unpushed: || stash:'
+gitter list -f 'upstream:gone'
 gitter list -f 'behind:>5 && !state:'
 gitter list -f 'remote:+github.com+'
 ```

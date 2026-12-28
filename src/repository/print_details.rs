@@ -19,7 +19,9 @@ pub fn print_details(p: &Properties, style: &Palette) {
         _ => &style.missing,
     };
     field("branch", &branch_style.apply(p.branch_text()));
-    if p.upstream.is_empty() {
+    if !p.upstream_gone.is_empty() {
+        field("upstream", &format!("{}  deleted", style.upstream.apply(&p.upstream_gone)));
+    } else if p.upstream.is_empty() {
         field("upstream", &optional(""));
     } else {
         let upstream = style.upstream.apply(&p.upstream);
@@ -86,6 +88,11 @@ fn status(p: &Properties, style: &Palette) -> String {
         parts.push(style.dirty_style.apply("uncommitted changes"));
     } else {
         parts.push("clean".to_string());
+    }
+    match p.unpushed.as_str() {
+        "" | "0" => {}
+        "1" => parts.push("1 unpushed commit".to_string()),
+        count => parts.push(format!("{count} unpushed commits")),
     }
     if !p.repo_state.is_empty() {
         parts.push(style.repo_state.apply(&format!("{} in progress", p.repo_state)));

@@ -193,7 +193,7 @@ mod sorting {
             let expected = format!("\
 error: invalid sort order: {problem}
   tip: use a template such as `{{_name_}}`, or one of path, name, branch, author, language, remote, \
-time, size, commits, ahead, behind, stash
+time, size, commits, ahead, behind, unpushed, stash
 ");
             assert_eq!(err, expected);
         }
@@ -296,7 +296,7 @@ mod long {
   path      {}
   branch    main
   upstream  origin/main  1 ahead, 0 behind
-  status    uncommitted changes
+  status    uncommitted changes, 1 unpushed commit
   commit    HASH  second commit
   author    Ada <ada@example.com>
   date      2020-02-03 04:05:06  AGE ago
@@ -336,7 +336,8 @@ mod long {
             }
         };
         assert!(blocks[0].starts_with("./a-detached\n"), "{out}");
-        has(blocks[0], &["  branch    detached", "  upstream  -", "  status    clean"]);
+        has(blocks[0], &["  branch    detached", "  upstream  -"]);
+        has(blocks[0], &["  status    clean, 1 unpushed commit"]);
         assert!(blocks[1].starts_with("./b-bare\n"), "{out}");
         has(blocks[1], &["  status    bare", "  remote    -", "  commit    HASH  first commit"]);
         let expected = format!(
@@ -378,7 +379,10 @@ mod long {
         let statuses: Vec<_> = out.lines().filter(|l| l.starts_with("  status")).collect();
         assert_eq!(
             statuses,
-            ["  status    clean, merge in progress", "  status    clean, shallow"]
+            [
+                "  status    clean, 3 unpushed commits, merge in progress",
+                "  status    clean, shallow"
+            ]
         );
         fs::remove_dir_all(root).unwrap();
     }

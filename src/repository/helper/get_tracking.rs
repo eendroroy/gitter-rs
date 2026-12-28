@@ -1,26 +1,46 @@
 use git2::{Branch, Repository};
 
-// (upstream, ahead, behind); empty strings when HEAD has no upstream
-pub fn get_tracking(repository: &Repository) -> (String, String, String) {
+/// What the current branch follows. Everything is empty if it has no upstream.
+#[derive(Default)]
+pub struct Tracking {
+    pub upstream: String,
+    pub ahead: String,
+    pub behind: String,
+    /// The name of an upstream that is configured, but does not exist: usually one that was
+    /// deleted after a merge.
+    pub gone: String,
+}
+
+pub fn get_tracking(repository: &Repository) -> Tracking {
     let Ok(head) = repository.head() else {
-        return Default::default();
+        return Tracking::default();
     };
     if !head.is_branch() {
-        return Default::default();
+        return Tracking::default();
     }
+    let gone = || {
+        let name = repository.branch_upstream_name(head.name().ok()?).ok()?;
+        let name = name.as_str().ok()?;
+        Some(name.trim_start_matches("refs/remotes/").to_string())
+    };
+    let gone = gone().unwrap_or_default();
     let branch = Branch::wrap(head);
     let Ok(upstream) = branch.upstream() else {
-        return Default::default();
+        return Tracking { gone, ..Default::default() };
     };
-    let name = upstream.name().unwrap_or("").to_string();
     let counts = branch
         .get()
         .target()
         .zip(upstream.get().target())
         .and_then(|(local, remote)| repository.graph_ahead_behind(local, remote).ok());
+    let (ahead, behind) = counts
+        .map(|(ahead, behind)| (ahead.to_string(), behind.to_string()))
+        .unwrap_or_default();
 
-    match counts {
-        Some((ahead, behind)) => (name, ahead.to_string(), behind.to_string()),
-        None => (name, String::new(), String::new()),
+    Tracking {
+        upstream: upstream.name().unwrap_or("").to_string(),
+        ahead,
+        behind,
+        gone: String::new(),
     }
 }
