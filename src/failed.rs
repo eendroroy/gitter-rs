@@ -3,6 +3,7 @@
 //! The files are in the directory of the user, as nothing must be written into the workspace.
 
 use crate::config::user_directory;
+use crate::replace::replace_file;
 use crate::style::reason;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
@@ -118,8 +119,6 @@ fn write(file: &Path, failed: &Failed) -> io::Result<()> {
     if let Some(directory) = file.parent() {
         fs::create_dir_all(directory)?;
     }
-    // In one step, so that another gitter never reads half of it.
-    let new = file.with_extension(format!("{}.new", std::process::id()));
-    fs::write(&new, serde_json::to_vec_pretty(failed)?)?;
-    fs::rename(new, file)
+    // Another gitter may be reading it.
+    replace_file(file, &serde_json::to_vec_pretty(failed)?)
 }

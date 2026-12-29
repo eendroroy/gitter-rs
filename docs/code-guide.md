@@ -424,7 +424,7 @@ Prefer the first. The others are in the help of every command, and each command 
 - **Never run something, or take a setting, from a repository that was found.** Read with `git2` instead of starting `git`: it is faster, and the configuration of a repository can name programs that `git` runs.
 - **Paths from a metafile** must stay in the workspace.
 - **No option for a password or token**, as other programs can see the command line. Git has its own ways to sign in.
-- **Files that people would miss:** prefer to write a new one next to it and rename it, as `failed.rs` does. So nobody is left with half a file.
+- **Files that people would miss** are replaced with `replace_file` in `replace.rs`, never written over with `fs::write`. If `gitter` is stopped or the disk is full, the old file is still there. It also keeps the permissions and symbolic links.
 - **A script or test that deletes** must stop at the first error, and delete only what it created. If `cd` fails and the script goes on, it deletes in the wrong directory.
 - **`unsafe`** is only for calls to the system or to libgit2 that have no safe version. Keep the block small, and say in a `// SAFETY:` comment why it is right, not what it does. A signal handler may only call what is allowed there.
 

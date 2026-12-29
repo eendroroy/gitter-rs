@@ -1132,3 +1132,118 @@ fn sync_says_that_git_cannot_be_started() {
     assert_eq!((o.status.code(), out(&o).as_str()), (Some(1), expected));
     fs::remove_dir_all(root).unwrap();
 }
+
+/// How `gitter` replaces the metafile.
+#[cfg(unix)]
+mod replacing {
+    use super::*;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    use std::path::Path;
+    use std::process::Command;
+
+    const OLD: &str =
+        "version = 1\n\n[[repos]]\npath = \"old\"\nurl = \"https://example.com/old.git\"\n";
+
+    fn mode(file: &Path) -> u32 {
+        fs::metadata(file).unwrap().permissions().mode() & 0o777
+    }
+
+    fn set_mode(file: &Path, mode: u32) {
+        fs::set_permissions(file, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    /// The names of all files in the workspace.
+    fn files(sb: &Sandbox) -> Vec<String> {
+        let names = fs::read_dir(&sb.ws).unwrap();
+        let mut names: Vec<_> =
+            names.map(|entry| entry.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn permissions_stay_and_nothing_else_is_left() {
+        let sb = Sandbox::new("mode");
+        let file = sb.ws.join(".gitter.meta.toml");
+        for permissions in [0o600, 0o664] {
+            fs::write(&file, OLD).unwrap();
+            set_mode(&file, permissions);
+            assert!(sb.gitter(&["label", "team", "old"]).status.success());
+            assert!(sb.metafile().contains("team"));
+            assert_eq!(mode(&file), permissions);
+            assert_eq!(files(&sb), [".gitter.meta.toml"]);
+        }
+    }
+
+    #[test]
+    fn a_link_stays_and_its_target_is_replaced() {
+        let sb = Sandbox::new("link");
+        fs::create_dir(sb.root.join("shared")).unwrap();
+        let target = sb.root.join("shared/team.toml");
+        let link = sb.ws.join(".gitter.meta.toml");
+        symlink("../shared/team.toml", &link).unwrap();
+        // Also if the target does not exist yet.
+        assert!(sb.gitter(&["add", "https://example.com/old.git"]).status.success());
+        assert!(fs::read_to_string(&target).unwrap().contains("old.git"));
+        assert!(sb.gitter(&["label", "team", "old"]).status.success());
+        assert!(link.is_symlink());
+        assert!(fs::read_to_string(&target).unwrap().contains("team"));
+        assert_eq!(fs::read_dir(sb.root.join("shared")).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn the_old_file_is_unchanged_if_the_new_one_cannot_be_written() {
+        let sb = Sandbox::new("full");
+        let file = sb.ws.join(".gitter.meta.toml");
+        fs::write(&file, OLD).unwrap();
+        // As on a full disk: it can create files, but write nothing into them.
+        let shell = "trap '' XFSZ; ulimit -f 0; exec \"$@\"";
+        let gitter = gitter_command(&sb.ws);
+        let mut limited = Command::new("bash");
+        limited
+            .args(["-c", shell, "bash"])
+            .arg(gitter.get_program())
+            .args(gitter.get_args());
+        for (name, value) in gitter.get_envs() {
+            match value {
+                Some(value) => limited.env(name, value),
+                None => limited.env_remove(name),
+            };
+        }
+        let o = limited
+            .current_dir(&sb.ws)
+            .args(["meta", "label", "team", "old"])
+            .output()
+            .unwrap();
+        assert_eq!(o.status.code(), Some(1));
+        assert!(
+            err(&o).starts_with("error: cannot write metafile .gitter.meta.toml: "),
+            "{}",
+            err(&o)
+        );
+        assert_eq!((sb.metafile().as_str(), files(&sb).len()), (OLD, 1));
+    }
+
+    #[test]
+    fn a_read_only_file_is_not_replaced() {
+        let sb = Sandbox::new("read-only");
+        let file = sb.ws.join(".gitter.meta.toml");
+        fs::write(&file, OLD).unwrap();
+        set_mode(&file, 0o444);
+        if fs::OpenOptions::new().write(true).open(&file).is_ok() {
+            return; // `root` can write to it.
+        }
+        let o = sb.gitter(&["label", "team", "old"]);
+        assert_eq!(o.status.code(), Some(1));
+        assert!(err(&o).contains("Permission denied"), "{}", err(&o));
+        assert_eq!((sb.metafile().as_str(), files(&sb).len()), (OLD, 1));
+    }
+
+    #[test]
+    fn what_is_not_a_normal_file_is_not_replaced() {
+        let sb = Sandbox::new("device");
+        let o = sb.gitter(&["dump", "--file", "/dev/stdout", "--replace"]);
+        assert!(o.status.success(), "{}", err(&o));
+        assert!(out(&o).contains("version = 1"), "{}", out(&o));
+    }
+}

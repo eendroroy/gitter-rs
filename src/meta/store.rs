@@ -1,5 +1,6 @@
 use crate::META_FILE;
 use crate::meta::{META_VERSION, MetaFile};
+use crate::replace::replace_file;
 use crate::style::{reason, show_controls, tip};
 use std::fs;
 use std::io::ErrorKind;
@@ -61,6 +62,6 @@ pub fn write(path: &Path, data: &MetaFile) -> Result<(), String> {
         repos: data.repos.clone(),
     };
     let content = toml::to_string_pretty(&data).map_err(|e| e.to_string())?;
-    fs::write(path, content)
+    replace_file(path, content.as_bytes())
         .map_err(|e| format!("cannot write metafile {}: {}", path.display(), reason(&e)))
 }
