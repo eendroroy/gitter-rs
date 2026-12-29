@@ -22,7 +22,7 @@ const MAX_CONCURRENT_TASKS: usize = 20;
 
 #[derive(Debug, Default, Clone)]
 pub struct Properties {
-    pub repo_path: String, // to use as repo working directory, not a placeholder
+    pub repo_path: PathBuf, // to use as repo working directory, not a placeholder
     pub absolute_path: String,
     pub relative_path: String,
     pub is_workspace: bool, // the working directory itself, which also has an empty relative path
@@ -159,7 +159,7 @@ impl Properties {
         let is_bare = get_bare(&repository);
 
         let mut props = Self {
-            repo_path: path.display().to_string(),
+            repo_path: path.to_path_buf(),
             absolute_path: get_absolute_path(path),
             relative_path,
             is_workspace: path == base_path,

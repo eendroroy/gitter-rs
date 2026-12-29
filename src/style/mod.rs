@@ -3,16 +3,14 @@ mod command_line;
 pub use command_line::{command_line, gitter_line, show_controls};
 
 use colored::{Color, ColoredString, Colorize, Styles};
-use lazy_static::lazy_static;
 use std::io;
 use std::string::ToString;
+use std::sync::LazyLock;
 use std::vec;
 use unicode_width::UnicodeWidthStr;
 
-lazy_static! {
-    pub static ref ERROR: ColoredString = "error: ".red().bold();
-    pub static ref WARN: ColoredString = "warning: ".yellow().bold();
-}
+pub static ERROR: LazyLock<ColoredString> = LazyLock::new(|| "error: ".red().bold());
+pub static WARN: LazyLock<ColoredString> = LazyLock::new(|| "warning: ".yellow().bold());
 
 /// A line to append to an error or a warning, which says what to do about it.
 pub fn tip(text: &str) -> String {

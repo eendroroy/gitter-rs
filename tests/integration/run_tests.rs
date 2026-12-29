@@ -681,3 +681,34 @@ fn failed_runs_nothing_if_it_cannot_read_where_it_failed() {
     check();
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn directory_names_need_not_be_valid_text() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+
+    let root = temp_dir("run-names");
+    let odd = |name: &[u8]| OsStr::from_bytes(name).to_os_string();
+    if fs::create_dir(root.join(odd(b"caf\xe9"))).is_err() {
+        println!("skipped: this system has only names that are valid text"); // such as macOS
+        return fs::remove_dir_all(root).unwrap();
+    }
+    init(&root.join(odd(b"caf\xe9")).join("api"));
+    init(&root.join(odd(b"w\xe9b")));
+
+    let (status, out, err) = run(&root, &["ls"]);
+    assert_eq!((status, out.as_str(), err.as_str()), (0, "./caf\u{fffd}/api\n./w\u{fffd}b\n", ""));
+    // Commands run in the real directories.
+    let (status, out, err) = run(&root, &["--plain", "bash", "touch here; echo {_name_}"]);
+    assert_eq!((status, out.as_str(), err.as_str()), (0, "api\nw\u{fffd}b\n", ""));
+    assert!(root.join(odd(b"caf\xe9")).join("api/here").exists());
+    assert!(root.join(odd(b"w\xe9b")).join("here").exists());
+
+    let state = root.join("state");
+    let run = |args: &[&str]| {
+        outcome(gitter_command(&root).env("XDG_STATE_HOME", &state).args(["--plain"]).args(args))
+    };
+    assert_eq!(run(&["bash", "test {_name_} = api"]).0, 1);
+    assert_eq!(run(&["--failed", "exec", "echo", "{_name_}"]).1, "w\u{fffd}b\n");
+    fs::remove_dir_all(root).unwrap();
+}

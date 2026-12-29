@@ -21,7 +21,7 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
         .iter()
         .map(|props| {
             let finished = Repository::open(&props.repo_path).and_then(|r| finished_branches(&r));
-            (props.shown_repo(), Path::new(&props.repo_path), finished)
+            (props.shown_repo(), props.repo_path.as_path(), finished)
         })
         .collect();
     let rows = found.iter().flat_map(|(path, _, finished)| {

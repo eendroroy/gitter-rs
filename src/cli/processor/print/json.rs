@@ -9,7 +9,7 @@ pub fn to_json(p: &Properties) -> Value {
     json!({
         "name": p.name,
         "path": p.json_path(),
-        "absolute_path": p.repo_path,
+        "absolute_path": p.repo_path.to_string_lossy(),
         "nesting": p.nesting,
         "bare": p.is_bare,
         "shallow": p.is_shallow,

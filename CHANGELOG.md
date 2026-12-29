@@ -20,6 +20,7 @@ What changed in each version of `gitter`, newest first.
 ### Fixed
 
 - A configuration file from someone else can no longer clear your screen or hide text with control characters: errors and the list of `gitter run` show them as text, such as `\u{1b}`.
+- On Linux, `gitter` no longer crashes if a directory has a name that is not valid UTF-8, and commands also run in such projects. It does not crash either if `/` itself is a project.
 
 ## [0.6.1] - 2026-12-29
 

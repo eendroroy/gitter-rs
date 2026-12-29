@@ -11,7 +11,7 @@ pub fn print_details(p: &Properties, style: &Palette) {
     let optional = |value: &str| style.missing.apply(or_missing(value));
 
     println!("{}", style.repo(&p.shown_repo()));
-    field("path", &p.repo_path);
+    field("path", &p.repo_path.to_string_lossy());
     if !p.worktree_of.is_empty() {
         field("main", &format!("{}  this is a linked worktree of it", style.repo(&p.shown_main())));
     }

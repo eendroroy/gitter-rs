@@ -15,7 +15,7 @@ use std::process::{Command, ExitStatus, Stdio};
 /// Remembers for `--failed` where a command did not succeed, also where it was skipped.
 pub fn save_failed(repo: &RepoArgs, repos: &Repositories, succeeded: impl Fn(usize) -> bool) {
     let results = repos.props.iter().enumerate();
-    let results = results.map(|(index, props)| (props.repo_path.clone().into(), succeeded(index)));
+    let results = results.map(|(index, props)| (props.repo_path.clone(), succeeded(index)));
     failed::save(&repo.directory, repo.failed, results);
 }
 

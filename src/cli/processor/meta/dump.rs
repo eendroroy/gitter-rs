@@ -27,7 +27,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     let mut skipped = Vec::new();
     let found = find_repos_with(repo, file, false, Needed::REMOTE | Needed::BRANCH).await;
     for status in found.props.iter() {
-        let Ok(relative) = Path::new(&status.repo_path).strip_prefix(&base) else {
+        let Ok(relative) = status.repo_path.strip_prefix(&base) else {
             continue;
         };
         let path = relative.to_string_lossy().to_string();

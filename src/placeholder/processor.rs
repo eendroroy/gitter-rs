@@ -1,21 +1,22 @@
 use crate::placeholder::HOLDERS;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::{Properties, PropertyLengths};
-use lazy_static::lazy_static;
 use regex::{Captures, Regex};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
+use std::sync::LazyLock;
 
-lazy_static! {
-    /// Anything that looks like a placeholder, even with characters that none has.
-    static ref TAG_RE: Regex = Regex::new(r"\{_[^{}\s]+?_\}").unwrap();
-    static ref PLACEHOLDER_RE: Regex = Regex::new(r"\{_([a-z:]+?)(?::(\d+))?_\}").unwrap();
-    static ref HOLDER_INDEX: HashMap<&'static str, usize> = HOLDERS
+/// Anything that looks like a placeholder, even with characters that none has.
+static TAG_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\{_[^{}\s]+?_\}").unwrap());
+static PLACEHOLDER_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\{_([a-z:]+?)(?::(\d+))?_\}").unwrap());
+static HOLDER_INDEX: LazyLock<HashMap<&'static str, usize>> = LazyLock::new(|| {
+    HOLDERS
         .iter()
         .enumerate()
         .map(|(idx, holder)| (holder.tag.as_str(), idx))
-        .collect();
-}
+        .collect()
+});
 
 fn evaluate_with<F>(base_string: &str, mut render: F) -> HashMap<String, String>
 where

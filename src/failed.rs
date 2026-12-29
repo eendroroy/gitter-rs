@@ -21,8 +21,9 @@ struct Failed {
     workspace: String,
     /// Seconds since 1970.
     time: i64,
-    /// Absolute paths of the repositories in which the command failed or was skipped.
-    repos: BTreeSet<PathBuf>,
+    /// Absolute paths of the repositories in which the command failed or was skipped. As text, since
+    /// JSON has no other: characters that are not valid are replaced.
+    repos: BTreeSet<String>,
 }
 
 /// The file for the workspace at `base`, or `None` without a home directory.
@@ -61,11 +62,16 @@ pub fn only_failed(found: Vec<PathBuf>, base: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
         .with_timezone(&Local);
     eprintln!("Only where a command failed on {}.", time.format("%Y-%m-%d at %H:%M"));
-    for repo in failed.repos.iter().filter(|repo| !found.contains(repo)) {
+    let shown: BTreeSet<_> = found.iter().map(|repo| repo.to_string_lossy()).collect();
+    for repo in failed.repos.iter().filter(|repo| !shown.contains(repo.as_str())) {
+        let repo = Path::new(repo);
         let path = repo.strip_prefix(base).unwrap_or(repo);
         print_warn!("{} was not found", shown_path(&path.to_string_lossy()));
     }
-    found.into_iter().filter(|repo| failed.repos.contains(repo)).collect()
+    found
+        .into_iter()
+        .filter(|repo| failed.repos.contains(&*repo.to_string_lossy()))
+        .collect()
 }
 
 /// Saves where a command failed or was skipped, out of the repositories that it was for. With
@@ -75,10 +81,11 @@ pub fn save(directory: &Path, only_failed: bool, results: impl Iterator<Item = (
     let Some(file) = file(&base) else { return };
     let before = if only_failed { load(&base).ok().flatten() } else { None };
     let mut repos = before.map(|failed| failed.repos).unwrap_or_default();
-    repos.retain(|repo| repo.exists());
+    repos.retain(|repo| Path::new(repo).exists() || repo.contains(char::REPLACEMENT_CHARACTER));
     let mut any = false;
     for (repo, succeeded) in results {
         any = true;
+        let repo = repo.to_string_lossy().into_owned();
         if succeeded {
             repos.remove(&repo);
         } else {

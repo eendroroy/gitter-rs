@@ -4,12 +4,11 @@ use crate::repository::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
 use crate::style::{show_controls, tip};
 use crate::{print_error, print_warn};
 use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
-use lazy_static::lazy_static;
 use regex::Regex;
+use std::sync::LazyLock;
 
-lazy_static! {
-    static ref DURATION_REGEX: Regex = Regex::new(r"(\d+)(s|mi|h|d|mo|y)").unwrap();
-}
+static DURATION_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\d+)(s|mi|h|d|mo|y)").unwrap());
 
 /// A duration such as `1y3mo` or `30s`.
 pub fn parse_duration_string(s: &str) -> Option<Duration> {
@@ -266,7 +265,7 @@ impl ParsedFilter {
                         Some(dt) => dt,
                         _ => {
                             let name = &repo_prop.name;
-                            if repo_prop.repo_path.is_empty() {
+                            if repo_prop.repo_path.as_os_str().is_empty() {
                                 print_warn!("{name} is not cloned yet, so its age is unknown");
                             } else if repo_prop.absolute_time.is_empty() {
                                 print_warn!("{name} has no commits, so its age is unknown");

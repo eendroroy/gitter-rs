@@ -85,7 +85,7 @@ async fn find_untracked(
     found
         .props
         .iter()
-        .filter_map(|repo| Path::new(&repo.repo_path).strip_prefix(base).ok())
+        .filter_map(|repo| repo.repo_path.strip_prefix(base).ok())
         .map(|path| path.to_string_lossy().into_owned())
         .filter(|path| !path.is_empty() && !known.contains(path.as_str()))
         .collect()

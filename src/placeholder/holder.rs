@@ -2,9 +2,9 @@ use crate::STYLE;
 use crate::repository::helper::age_unit;
 use crate::repository::repositories::{AgeWidths, Properties, PropertyLengths, or_missing};
 use crate::style::{ComponentStyle, padding};
-use lazy_static::lazy_static;
 use regex::Captures;
 use std::cmp::min;
+use std::sync::LazyLock;
 
 type ValueFn = Box<dyn Fn(&Properties, Option<&Captures>) -> String + Send + Sync>;
 type StatusFn =
@@ -81,8 +81,8 @@ macro_rules! define_holders {
             }
         )*
     ) => {
-        lazy_static! {
-            pub static ref HOLDERS: Vec<Holder> = vec![
+        pub static HOLDERS: LazyLock<Vec<Holder>> = LazyLock::new(|| {
+            vec![
                 $(
                     create_holder!(
                         $tag,
@@ -93,8 +93,8 @@ macro_rules! define_holders {
                         |$props_s, $idx_s, $lens_s| $status_body
                     ),
                 )*
-            ];
-        }
+            ]
+        });
 
         #[macro_export]
         macro_rules! placeholder_template {
