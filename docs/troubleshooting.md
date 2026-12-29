@@ -83,7 +83,7 @@ A Git command that should ask something, but fails or ends at once, may have `jo
 
 ## Every command says `invalid configuration`
 
-There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the first problem. `gitter run --check` [lists all of them](configuration.md#check-your-files). If it is about `ignore-global`, move that line below `[local.config]`: up to version 0.6.1, it was at the top of the file. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
+There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the first problem. `gitter run --check` [lists all of them](configuration.md#check-your-files). If it is about `ignore-global`, move that line below `[local.config]`: up to version 0.6.1, it was at the top of the file. If it is about `fetch` or `file` in `.gitter/config.toml`, move that line to your global file: these [do not work in a local one](configuration.md#files-from-other-people). `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
 
 ## The Tab key completes nothing, or not my saved commands
 
@@ -100,7 +100,7 @@ There is a mistake in a configuration file: the global one, or `.gitter/config.t
 
 ## `gitter meta` finds no metafile
 
-It looks for `.gitter.meta.toml` in the current directory, or in the one of `--pwd`, but not in the directories above. Go to the workspace, or name the file with `--file`. To create one, run `gitter meta dump`.
+It looks for `.gitter.meta.toml`, or the `file` below `[defaults.meta]` in your configuration file, in the current directory, or in the one of `--pwd`, but not in the directories above. Go to the workspace, or name the file with `--file`. To create one, run `gitter meta dump`.
 
 ## `sync` does not update a repository
 

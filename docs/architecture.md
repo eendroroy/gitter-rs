@@ -56,6 +56,8 @@ Names, branches and commit messages come from other people, so they must not end
 
 Saved commands do run, so `config.rs` reads them only from the directory of the user and from `.gitter/config.toml` in the current directory, never from the repositories it finds. The second file can come from someone else: its commands run only with `gitter run`, and `gitter` says if one changes a command of the user. The Tab key only reads names and descriptions, and the completion scripts must treat them as plain text.
 
+Its defaults count at once, so `refuse_unsafe_defaults` in `config.rs` refuses those that could run a program or overwrite a file. Text from a configuration file can also have control characters, which a terminal would follow: print it with `show_controls`.
+
 A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace and values that Git would read as options, and `check_target` refuses to clone through a symbolic link or into a Git directory.
 
 `tests/integration/security_tests.rs` tests these. Add to it if you change how placeholders are filled in, or what is cloned.
@@ -88,4 +90,4 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 1. Add it to the arguments in `cli/gitter`. The text of its doc comment is its help.
 2. Common options appear in the help of every command. If yours makes no difference to some, hide it there in `command.rs`.
 3. Add it to [options](options.md) or [commands](commands.md), and a common one also to [configuration file](configuration.md#saved-commands).
-4. If a command can have a default for it, add it to `COMMAND_DEFAULTS` in `config.rs` and to [defaults for one command](configuration.md#defaults-for-one-command). Leave out options that choose repositories, or that delete or overwrite something.
+4. If a command can have a default for it, add it to `COMMAND_DEFAULTS` in `config.rs` and to [defaults for one command](configuration.md#defaults-for-one-command). Leave out options that choose repositories, or that delete or overwrite something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.

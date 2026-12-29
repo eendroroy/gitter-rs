@@ -2,7 +2,7 @@
 
 # Manage the workspace metafile
 
-`meta` commands maintain `.gitter.meta.toml` in the workspace. `--file <FILE>` selects a different metafile, before or after the subcommand. `-C`/`--pwd` selects the workspace. Without a subcommand, `gitter meta` shows the status.
+`meta` commands maintain `.gitter.meta.toml` in the workspace. `--file <FILE>` selects a different metafile, before or after the subcommand, relative to the current directory. `-C`/`--pwd` selects the workspace. To always use another name, set `file` below [`[defaults.meta]`](configuration.md#defaults-for-one-command) in your global configuration file: that one is in the workspace. Without a subcommand, `gitter meta` shows the status.
 
 ```sh
 gitter meta [--json] [--fetch]

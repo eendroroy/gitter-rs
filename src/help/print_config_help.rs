@@ -39,6 +39,9 @@ macro_rules! config_template {
   They come before the defaults for all commands. Possible:
 {command_defaults}
 
+  In the first file, which can come from someone else, {literal}fetch = true{literal:#} and the {literal}file{literal:#} of
+  {literal}meta{literal:#} are not possible. The commands that run in the repositories do not get any of these.
+
 {header}Saved commands:{header:#}
   {literal}[commands.update]{literal:#}
   {literal}about = \"Pull everything that is clean and behind\"{literal:#}

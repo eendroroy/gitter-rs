@@ -8,7 +8,7 @@ What changed in each version of `gitter`, newest first.
 
 ### New
 
-- Commands can have defaults of their own in the [configuration file](docs/configuration.md#defaults-for-one-command): `tree = true` below `[defaults.list]`, or `jobs = 8` below `[defaults.git]`. `gitter help config` shows what each command can have.
+- Commands can have defaults of their own in the [configuration file](docs/configuration.md#defaults-for-one-command): `tree = true` below `[defaults.list]`, or `jobs = 8` below `[defaults.git]`. `gitter help config` shows what each command can have. Only `gitter` gets these options, never the commands that it runs in your projects. `fetch = true`, and the `file` of `meta`, only work in your own file: in `.gitter/config.toml`, which can come from someone else, they are errors.
 - `--no-defaults` ignores all defaults from the configuration files, for example in scripts.
 - `gitter run --check` looks for mistakes in both configuration files, also in the saved commands, and lists all of them. It runs nothing, and exits with status 1 if there are any. See [how](docs/configuration.md#check-your-files).
 
@@ -16,6 +16,10 @@ What changed in each version of `gitter`, newest first.
 
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
 - `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
+
+### Fixed
+
+- A configuration file from someone else can no longer clear your screen or hide text with control characters: errors and the list of `gitter run` show them as text, such as `\u{1b}`.
 
 ## [0.6.1] - 2026-12-29
 
