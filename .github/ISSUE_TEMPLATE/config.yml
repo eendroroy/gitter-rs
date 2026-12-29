@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/eendroroy/gitter-rs/security/policy
     about: Please report it in private. The security policy says how.
   - name: Usage guide
-    url: https://github.com/eendroroy/gitter-rs/blob/master/USAGE.md
+    url: https://github.com/eendroroy/gitter-rs/blob/master/docs/README.md
     about: Commands, options, filters and placeholders, with examples.

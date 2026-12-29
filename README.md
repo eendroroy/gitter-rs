@@ -68,7 +68,7 @@ gitter run --init                    # create a file for your defaults and saved
 ## Documentation
 
 - [Getting started](docs/getting-started.md) shows the first commands and what they print.
-- The [usage guide](USAGE.md) explains every command, option, filter and placeholder.
+- The [usage guide](docs/README.md) explains every command, option, filter and placeholder.
 - The [configuration file](docs/configuration.md) sets your own defaults, for all commands or for one, and saves commands, for you or for one workspace. See the samples: [global](assets/config/global.toml) and [local](assets/config/local.toml).
 - [Troubleshooting](docs/troubleshooting.md) helps if something does not work.
 - `gitter help` shows the commands, `gitter help list` explains one of them, and `gitter help filters` explains a topic.

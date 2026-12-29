@@ -1,4 +1,4 @@
-[Usage guide](../USAGE.md)
+[Usage guide](README.md)
 
 # Code guide
 
@@ -224,7 +224,7 @@ ok       ./two  https://example.com/two.git
 | `cli/gitter/defaults.rs` | Only if it has `--fetch`: its name in `FETCHING` |
 | `cli/gitter/attached_values.rs`, `cli/gitter/saved.rs` | Only if it does not look for repositories: its name in `Given::read` and `NOT_SAVED` |
 
-**6. Test and describe it.** Add `tests/integration/remotes_tests.rs`, listed in `tests/main.rs`, and add the command to the lists in `help_tests.rs`, `completion_tests.rs` and `man_tests.rs`. Then write its part of [commands](commands.md), a row in the table of [`USAGE.md`](../USAGE.md), and a line in the [changelog](../CHANGELOG.md) that says if it hides a Git alias.
+**6. Test and describe it.** Add `tests/integration/remotes_tests.rs`, listed in `tests/main.rs`, and add the command to the lists in `help_tests.rs`, `completion_tests.rs` and `man_tests.rs`. Then write its part of [commands](commands.md), its rows in [the list of all commands](command-list.md), and a line in the [changelog](../CHANGELOG.md) that says if it hides a Git alias.
 
 ## Add a subcommand
 
@@ -372,5 +372,5 @@ For the author, before the pull request, and for the reviewer:
 - [ ] Text from others cannot become code, an option or a control character.
 - [ ] No `unwrap`, and it works for a repository without commits, without a remote, and with a detached `HEAD`.
 - [ ] There are tests, also for what must not happen.
-- [ ] `docs`, `USAGE.md` and the changelog are up to date.
+- [ ] `docs` and the changelog are up to date.
 - [ ] `cargo xtask check` passes.

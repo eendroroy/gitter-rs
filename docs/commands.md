@@ -1,6 +1,8 @@
-[Usage guide](../USAGE.md)
+[Usage guide](README.md)
 
 # Commands
+
+For a short overview, see [the list of all commands](command-list.md).
 
 ## List repositories
 

@@ -1,4 +1,4 @@
-[Usage guide](../USAGE.md)
+[Usage guide](README.md)
 
 # Architecture
 

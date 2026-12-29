@@ -74,7 +74,7 @@ You can now see your projects as a tree, spot the ones with uncommitted changes 
 
 - Set your own defaults with the variables `GITTER_MAX_DEPTH`, `GITTER_INFO_TEMPLATE`, `GITTER_SORT` and `GITTER_ALIGN`.
 - `gitter list --tree` shows your projects as a tree, below the folders that contain them.
-- The [usage guide](USAGE.md) has a page for each topic, and new ones with recipes for common tasks and help if something does not work.
+- The [usage guide](docs/README.md) has a page for each topic, and new ones with recipes for common tasks and help if something does not work.
 
 ### Changed
 
@@ -218,7 +218,7 @@ You can now run commands in several projects at once, sort by time or size, and 
 ### New
 
 - Show more about each project: whether it is ahead of or behind the online copy, whether something is unfinished, the last commit message, your Git name and email, and how many tags, remotes, worktrees and stashes it has.
-- A full [usage guide](USAGE.md).
+- A full [usage guide](docs/README.md).
 
 ### Changed
 
