@@ -1,8 +1,8 @@
+use crate::print_warn;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Properties;
 use crate::repository::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
-use crate::style::{one_line, show_controls, tip};
-use crate::{print_error, print_warn};
+use crate::style::one_line;
 use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -581,20 +581,6 @@ impl Filter {
     pub fn matches(&self, props: &Properties) -> bool {
         self.0.evaluate(props)
     }
-}
-
-/// Parses the value of `--filter`, or exits with a message.
-pub fn parse_filter(filter_str: &str) -> Filter {
-    check_filter(filter_str).unwrap_or_else(|problem| {
-        // Falling back to "no filter" would run commands in every repository.
-        let advice = if filter_str.trim().is_empty() {
-            "leave out --filter to select every repository"
-        } else {
-            "see `gitter help filters`"
-        };
-        print_error!("invalid filter: {}{}", show_controls(&problem), tip(advice));
-        std::process::exit(2);
-    })
 }
 
 /// Parses a filter, or returns what is wrong with it.

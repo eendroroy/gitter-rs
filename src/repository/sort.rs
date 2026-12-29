@@ -1,7 +1,5 @@
 use crate::placeholder::processor::{render_placeholders, tags, unknown_placeholders};
-use crate::print_error;
 use crate::repository::repositories::Properties;
-use crate::style::{show_controls, tip};
 
 /// Also decides between repositories that are equal by another order.
 pub const BY_PATH: &str = "{_nesting_}{_path:r_}{_name_}";
@@ -25,17 +23,6 @@ const NAMES: [(&str, &str); 13] = [
 
 pub fn sort_names() -> impl Iterator<Item = &'static str> {
     NAMES.iter().map(|(name, _)| *name)
-}
-
-/// The template for the value of `--sort`, which may be one of the short names; exits with a
-/// message when it is neither.
-pub fn sort_template(sort: &str) -> &str {
-    check_sort(sort).unwrap_or_else(|problem| {
-        let names = sort_names().collect::<Vec<_>>().join(", ");
-        let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
-        print_error!("invalid sort order: {}{tip}", show_controls(problem));
-        std::process::exit(2);
-    })
 }
 
 /// The template for a sort order, or what is wrong with it.

@@ -1,0 +1,34 @@
+//! What code outside `cli` returns as an error, for commands that can only stop because of it.
+
+use crate::cli::gitter::RepoArgs;
+use crate::print_error;
+use crate::repository::filter_repositories::{Filter, check_filter};
+use crate::repository::sort::{check_sort, sort_names};
+use crate::style::{show_controls, tip};
+use std::process::exit;
+
+/// The filter of `--filter`, if there is one.
+pub fn filter_or_exit(repo: &RepoArgs) -> Option<Filter> {
+    let text = repo.filter.as_deref()?;
+    let filter = check_filter(text).unwrap_or_else(|problem| {
+        // Falling back to "no filter" would run commands in every repository.
+        let advice = if text.trim().is_empty() {
+            "leave out --filter to select every repository"
+        } else {
+            "see `gitter help filters`"
+        };
+        print_error!("invalid filter: {}{}", show_controls(&problem), tip(advice));
+        exit(2);
+    });
+    Some(filter)
+}
+
+/// The template for the value of `--sort`, which may be one of the short names.
+pub fn sort_or_exit(repo: &RepoArgs) -> &str {
+    check_sort(&repo.sort).unwrap_or_else(|problem| {
+        let names = sort_names().collect::<Vec<_>>().join(", ");
+        let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
+        print_error!("invalid sort order: {}{tip}", show_controls(problem));
+        exit(2);
+    })
+}

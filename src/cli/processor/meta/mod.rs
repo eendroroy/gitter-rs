@@ -9,11 +9,10 @@ mod status;
 mod sync;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
-use crate::cli::processor::helper::warn_undecided;
+use crate::cli::processor::helper::{filter_or_exit, warn_undecided};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::eprintln;
 use crate::meta::{MetaFile, Metadata, store};
-use crate::repository::filter_repositories::parse_filter;
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
 use crate::repository::repositories::{Properties, shown_path};
@@ -72,7 +71,7 @@ fn write_or_fail(path: &Path, data: &MetaFile) {
 /// The recorded repositories that match `--filter`: all of them without one. Warns about those for
 /// which it cannot be checked.
 fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
-    let Some(filter) = repo.filter.as_deref().map(parse_filter) else {
+    let Some(filter) = filter_or_exit(repo) else {
         return recorded.to_vec();
     };
     let base = open_directory(&repo.directory);

@@ -1,13 +1,12 @@
+use super::or_exit::{filter_or_exit, sort_or_exit};
 use crate::cli::gitter::RepoArgs;
 use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
 use crate::eprintln;
 use crate::failed::only_failed;
 use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
-use crate::repository::filter_repositories::parse_filter;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::{Labels, Repositories, Unreadable};
-use crate::repository::sort::sort_template;
 use crate::style::tip;
 use crate::{print_error, print_warn};
 use std::path::Path;
@@ -36,9 +35,9 @@ pub async fn find_repos_with(
     info: bool,
     extra: Needed,
 ) -> Repositories {
-    let sort = sort_template(&repo.sort);
+    let sort = sort_or_exit(repo);
     let base_path = open_directory(&repo.directory);
-    let filter = repo.filter.as_deref().map(parse_filter);
+    let filter = filter_or_exit(repo);
     let mut repositories = find_repo_dirs(&base_path, repo.max_depth, repo.worktrees);
     if repo.failed {
         repositories = only_failed(repositories, &base_path);

@@ -1,6 +1,7 @@
 mod command;
 mod fetch;
 mod find_repos;
+mod or_exit;
 mod render_args;
 mod run_json;
 mod run_parallel;
@@ -13,6 +14,7 @@ pub use fetch::fetch;
 pub use find_repos::{
     find_repos, find_repos_with, note_if_none, warn_undecided, warn_unknown_placeholders,
 };
+pub use or_exit::filter_or_exit;
 pub use render_args::render_template_args;
 pub use run_per_repo::run_per_repo;
 pub use script_file::{find_script, read_script};

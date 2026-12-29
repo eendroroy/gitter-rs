@@ -2,7 +2,7 @@ use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::cli::processor::print::info::get_info_line;
 use crate::println;
 use crate::repository::repositories::{Properties, Repositories};
-use crate::repository::sort::{BY_PATH, sort_template};
+use crate::repository::sort::{BY_PATH, check_sort};
 use crate::style::{Palette, display_width, one_line, padding};
 use colored::Colorize;
 
@@ -66,7 +66,7 @@ pub fn print_tree(repos: &Repositories, args: &RepoArgs, style: &Palette) {
             root.add(&mut directories.chain([repo.name.as_str()]), repo);
         }
     }
-    if sort_template(&args.sort) == BY_PATH {
+    if check_sort(&args.sort) == Ok(BY_PATH) {
         root.sort_by_name(args.reverse);
     }
     let mut rows = vec![(String::new(), &root)];
