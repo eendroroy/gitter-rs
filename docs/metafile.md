@@ -69,6 +69,8 @@ gitter -f 'label:backend && !dirty:' pull
 gitter ls -t '{_repo_}  {_labels_}'
 ```
 
+`label` and `unlabel` need either repositories or `--filter`. With none or both, nothing happens, and the [exit status](options.md#exit-status) is 2.
+
 In the metafile, they are a list:
 
 ```toml
@@ -98,7 +100,7 @@ gitter meta add - < repos.txt
 gitter meta sync                          # clone them
 ```
 
-`--path`, `--branch` and `--label` count for the whole list: with `--path libs`, the second one above goes to `libs/apps/web`. `--name` and `--clone` are only for a single repository.
+`--path`, `--branch` and `--label` count for the whole list: with `--path libs`, the second one above goes to `libs/apps/web`. `--name` and `--clone` are only for a single repository, so `gitter` refuses them here with status 2.
 
 If any line is wrong, `gitter` shows all wrong lines and records nothing. Repositories that are recorded already, with the same path and address, stay as they are and count as `ok`. So you can read a list again later to add only what is new.
 

@@ -1,5 +1,5 @@
 use super::clone::{check_target, clone};
-use super::{fail, warn, write_or_fail};
+use super::{fail, refuse, warn, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
@@ -53,10 +53,13 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
 /// Records the repositories of a list on standard input: all of them, or none if a line is wrong.
 fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
     if args.name.is_some() {
-        fail(format!("--name is for one repository{}", tip("write a path after each address")));
+        refuse(format!("--name is for one repository{}", tip("write a path after each address")));
     }
     if args.clone {
-        fail(format!("--clone is for one repository{}", tip("run `gitter meta sync` afterwards")));
+        refuse(format!(
+            "--clone is for one repository{}",
+            tip("run `gitter meta sync` afterwards")
+        ));
     }
     let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
     let mut input = Vec::new();

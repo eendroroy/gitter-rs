@@ -1,5 +1,5 @@
 use super::remove::find_recorded;
-use super::{fail, load_or_fail, matching, no_rows, write_or_fail};
+use super::{fail, load_or_fail, matching, no_rows, refuse, write_or_fail};
 use crate::cli::gitter::{MetaLabelArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::Metadata;
@@ -8,18 +8,21 @@ use std::path::Path;
 
 /// Adds the labels to repositories of the metafile, or removes them if `add` is false.
 pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
+    match (args.repos.is_empty(), &repo.filter) {
+        (true, None) => {
+            let tip = tip("name them, or select them with --filter");
+            refuse(format!("no repositories given{tip}"))
+        }
+        (false, Some(_)) => refuse("give either repositories or --filter, not both"),
+        _ => {}
+    }
     let labels: Vec<&str> = args.labels.split(',').collect();
     let mut data = load_or_fail(file);
-    let chosen: Vec<String> = match (args.repos.is_empty(), &repo.filter) {
-        (true, None) => {
-            fail(format!("no repositories given{}", tip("name them, or select them with --filter")))
-        }
-        (false, Some(_)) => fail("give either repositories or --filter, not both"),
-        (true, Some(_)) => matching(repo, &data.repos).into_iter().map(|meta| meta.path).collect(),
-        (false, None) => {
-            let found = find_recorded(repo, &data.repos, &args.repos);
-            found.into_iter().map(|index| data.repos[index].path.clone()).collect()
-        }
+    let chosen: Vec<String> = if args.repos.is_empty() {
+        matching(repo, &data.repos).into_iter().map(|meta| meta.path).collect()
+    } else {
+        let found = find_recorded(repo, &data.repos, &args.repos);
+        found.into_iter().map(|index| data.repos[index].path.clone()).collect()
     };
 
     let recorded = data.repos.len();

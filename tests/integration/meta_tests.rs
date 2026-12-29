@@ -811,6 +811,32 @@ fn metafile_keeps_labels() {
 }
 
 #[test]
+fn labels_need_repositories_or_a_filter() {
+    let sb = labeled("label-options");
+    let before = sb.metafile();
+    for command in ["label", "unlabel"] {
+        for (args, expected) in [
+            (
+                &["a"][..],
+                "error: no repositories given\n  tip: name them, or select them with --filter\n",
+            ),
+            (
+                &["a", "web", "-f", "name:web"],
+                "error: give either repositories or --filter, not both\n",
+            ),
+        ] {
+            // The options are wrong whether there is a metafile or not.
+            for more in [&[][..], &["--file", "none.toml"]] {
+                let o = sb.gitter(&[&[command], args, more].concat());
+                assert_eq!(o.status.code(), Some(2), "{command} {args:?} {more:?}");
+                assert_eq!((out(&o), err(&o)), (String::new(), expected.to_string()));
+            }
+        }
+    }
+    assert_eq!(sb.metafile(), before);
+}
+
+#[test]
 fn labels_must_be_known_and_valid() {
     let sb = labeled("bad-labels");
     let fails = |args: &[&str], text: &str| {
@@ -822,8 +848,6 @@ fn labels_must_be_known_and_valid() {
         fails(&["meta", "label", label, "web"], "must have only letters");
     }
     assert!(!sb.metafile().contains("labels ="));
-    fails(&["meta", "label", "a"], "no repositories given");
-    fails(&["meta", "label", "a", "web", "-f", "name:web"], "not both");
     fails(&["meta", "label", "a", "nope"], "nope is not in the metafile");
 
     // `!label:x` would match everything if the labels were not known.
@@ -994,13 +1018,14 @@ error: nothing was added, as the list has mistakes
     assert_eq!(err(&o), expected);
     assert_eq!(sb.metafile(), before);
 
-    for (args, list, problem) in [
-        (&[][..], "\n# nothing\n", "the list is empty"),
-        (&["--name", "x"], "u", "--name is for one repository"),
-        (&["--clone"], "u", "--clone is for one repository"),
+    // Only the last two are wrong whatever the list has.
+    for (args, list, status, problem) in [
+        (&[][..], "\n# nothing\n", 1, "the list is empty"),
+        (&["--name", "x"], "u", 2, "--name is for one repository"),
+        (&["--clone"], "u", 2, "--clone is for one repository"),
     ] {
         let o = add_list(&sb, args, list.as_bytes());
-        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert_eq!(o.status.code(), Some(status), "{args:?}");
         assert!(err(&o).starts_with(&format!("error: {problem}\n  tip: ")), "{}", err(&o));
     }
     assert_eq!(sb.metafile(), before);

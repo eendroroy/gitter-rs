@@ -51,6 +51,12 @@ fn fail(message: impl std::fmt::Display) -> ! {
     std::process::exit(1)
 }
 
+/// `fail` for options that do not fit together, before anything is read or done.
+fn refuse(message: impl std::fmt::Display) -> ! {
+    eprintln!("{}{}", *ERROR, message);
+    std::process::exit(2)
+}
+
 fn warn(message: impl std::fmt::Display) {
     eprintln!("{}{}", *WARN, message);
 }

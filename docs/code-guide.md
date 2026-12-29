@@ -247,7 +247,7 @@ meta/                          the format of the file. It does not know about co
 4. `hide` the common options that it does not use, in `command.rs`. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 5. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md).
 
-In the function, use what `mod.rs` offers: `load_or_fail`, `write_or_fail`, `matching` for `--filter`, `no_rows`, `fail` and `warn`. Keep this order: load, check everything, change the data in memory, write unless it is a dry run, report. `meta/label.rs` is a good one to copy.
+In the function, use what `mod.rs` offers: `load_or_fail`, `write_or_fail`, `matching` for `--filter`, `no_rows`, `fail`, `refuse` and `warn`. `refuse` is for options that do not fit together, and exits with status 2. Keep this order: refuse, load, check everything, change the data in memory, write unless it is a dry run, report. `meta/label.rs` is a good one to copy.
 
 Without a subcommand, a command must do something harmless. `gitter meta` shows the status.
 

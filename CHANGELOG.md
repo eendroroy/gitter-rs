@@ -17,6 +17,7 @@ What changed in each version of `gitter`, newest first.
 ### Changed
 
 - **Breaking:** a metafile with control characters in a `path`, `url` or `branch` is refused. They could clear your screen or hide text, and no real address needs them.
+- **Breaking:** `gitter meta label` and `unlabel` without projects, or with both projects and `--filter`, exit with status 2 instead of 1, like other wrong options. So does `gitter meta add -` with `--name` or `--clone`.
 - `gitter meta list --json` also has `clone`, which is `null` unless the metafile sets it.
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
 - `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
