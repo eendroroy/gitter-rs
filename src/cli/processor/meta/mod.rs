@@ -10,12 +10,12 @@ mod sync;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::{directory_or_exit, filter_or_exit, warn_undecided};
-use crate::eprintln;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
 use crate::repository::repositories::{Properties, shown_path};
-use crate::style::{ERROR, WARN, one_line};
+use crate::style::one_line;
+use crate::{print_error, print_warn};
 use std::path::Path;
 
 pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
@@ -45,18 +45,18 @@ pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
 }
 
 fn fail(message: impl std::fmt::Display) -> ! {
-    eprintln!("{}{}", *ERROR, message);
+    print_error!("{message}");
     std::process::exit(1)
 }
 
 /// `fail` for options that do not fit together, before anything is read or done.
 fn refuse(message: impl std::fmt::Display) -> ! {
-    eprintln!("{}{}", *ERROR, message);
+    print_error!("{message}");
     std::process::exit(2)
 }
 
 fn warn(message: impl std::fmt::Display) {
-    eprintln!("{}{}", *WARN, message);
+    print_warn!("{message}");
 }
 
 fn load_or_fail(path: &Path) -> MetaFile {
