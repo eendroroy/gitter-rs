@@ -1,4 +1,5 @@
 use crate::directory::ignore::{ignore_rules, is_ignored};
+use crate::repository::open::open_if_there;
 use crate::style::reason;
 use crate::{IGNORE_FILE, print_error};
 use ignore::gitignore::Gitignore;
@@ -29,7 +30,7 @@ fn is_worktree_file(file: &Path) -> bool {
         Some(
             is_linked
                 && git_dir.join("HEAD").is_file()
-                && git2::Repository::open(file.parent()?).is_ok(),
+                && !matches!(open_if_there(file.parent()?), Ok(None)),
         )
     };
     read().unwrap_or(false)

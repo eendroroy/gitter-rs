@@ -107,6 +107,14 @@ failed  ./tools/x   not started: No such file or directory
 4 ok, 2 failed
 ```
 
+`gitter` cannot open some repositories, for example if `.git/config` is damaged, or if they use an extension of Git that it does not know. These count as failed, also in a dry run, and the reason is in the list:
+
+```text
+failed  ./tools/new  cannot be opened: unsupported extension name extensions.example
+```
+
+They do not stop the others, not even with `--fail-fast`. `list` only warns about them and exits with status 0. A filter cannot be checked for them, so with `--filter`, nothing runs there, and `gitter` warns about them without counting them as failed.
+
 With `--fail-fast`, no further repositories are started after the first failure, and the total says how many were skipped: `2 ok, 3 skipped, 1 failed`. With `--jobs`, commands that are already running may finish, so there can be more than one failure.
 
 If no repository is found, or none matches the filter, `gitter` says so on standard error and exits with status 0. `list --json` prints `[]` instead.

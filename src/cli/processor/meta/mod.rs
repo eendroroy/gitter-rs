@@ -9,11 +9,13 @@ mod status;
 mod sync;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
+use crate::cli::processor::helper::warn_undecided;
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::helper::Remote;
-use crate::repository::repositories::Properties;
+use crate::repository::open::open_if_there;
+use crate::repository::repositories::{Properties, shown_path};
 use crate::style::{ERROR, WARN};
 use anstream::eprintln;
 use std::path::Path;
@@ -61,15 +63,26 @@ fn write_or_fail(path: &Path, data: &MetaFile) {
     store::write(path, data).unwrap_or_else(|e| fail(e))
 }
 
-/// The recorded repositories that match `--filter`: all of them without one.
+/// The recorded repositories that match `--filter`: all of them without one. Warns about those for
+/// which it cannot be checked.
 fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
     let Some(filter) = repo.filter.as_deref().map(parse_filter) else {
         return recorded.to_vec();
     };
     let base = open_directory(&repo.directory);
     let matches = |meta: &&Metadata| {
-        let found = Properties::new(&base.join(&meta.path), &base, filter.needed());
-        let mut props = found.unwrap_or_else(|| not_cloned(meta));
+        let path = base.join(&meta.path);
+        let found = open_if_there(&path).and_then(|found| match found {
+            Some(_) => Properties::new(&path, &base, filter.needed()),
+            None => Ok(not_cloned(meta)),
+        });
+        let mut props = match found {
+            Ok(props) => props,
+            Err(reason) => {
+                warn_undecided(&shown_path(&meta.path), &reason);
+                return false;
+            }
+        };
         props.labels = meta.labels.clone();
         filter.matches(&props)
     };

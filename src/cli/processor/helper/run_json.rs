@@ -8,7 +8,8 @@ use serde_json::{Value, json};
 use std::process::{Command, Stdio};
 
 /// `run_per_repo` with `--json`: the results are one array, and nothing else is printed. It has an
-/// entry for each repository, also for those that `--fail-fast` skipped.
+/// entry for each repository, also for those that `--fail-fast` skipped. Those that are `unreadable`
+/// are at the end.
 pub fn run_json(
     repo: &RepoArgs,
     output: &OutputArgs,
@@ -55,8 +56,19 @@ pub fn run_json(
         save_failed(repo, repos, |index| succeeded[index]);
     }
 
+    results.extend(repos.unreadable.iter().map(|failure| {
+        json!({
+            "path": failure.props.json_path(),
+            "command": null, // its placeholders have no values
+            "status": null,
+            "error": failure.reason,
+            "stdout": null,
+            "stderr": null,
+        })
+    }));
     println!("{:#}", Value::from(results));
-    if !output.dry_run && succeeded.contains(&false) {
+    let failed = !output.dry_run && succeeded.contains(&false);
+    if failed || !repos.unreadable.is_empty() {
         std::process::exit(1);
     }
 }

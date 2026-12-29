@@ -12,11 +12,14 @@ use colored::Colorize;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
 
-/// Remembers for `--failed` where a command did not succeed, also where it was skipped.
+/// Remembers for `--failed` where a command did not succeed, also where it was skipped or could not
+/// run, as the repository is `unreadable`.
 pub fn save_failed(repo: &RepoArgs, repos: &Repositories, succeeded: impl Fn(usize) -> bool) {
     let results = repos.props.iter().enumerate();
     let results = results.map(|(index, props)| (props.repo_path.clone(), succeeded(index)));
-    failed::save(&repo.directory, repo.failed, results);
+    let unreadable =
+        repos.unreadable.iter().map(|failure| (failure.props.repo_path.clone(), false));
+    failed::save(&repo.directory, repo.failed, results.chain(unreadable));
 }
 
 /// Why a command counts as failed, or `None` if it does not.
@@ -34,7 +37,8 @@ pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
 /// command as it is shown, and the one to run.
 ///
 /// A failure stops the others only with `--fail-fast`. Failures are listed at the end, and the
-/// process then exits with status 1.
+/// process then exits with status 1. Repositories that are `unreadable` count as failed, also in a
+/// dry run, but do not stop the others.
 pub fn run_per_repo<F>(repo: &RepoArgs, output: &OutputArgs, repos: &Repositories, mut build: F)
 where
     F: FnMut(&Properties) -> (String, Command),
@@ -126,17 +130,23 @@ where
         save_failed(repo, repos, succeeded);
     }
 
-    if !failures.is_empty() {
+    if !failures.is_empty() || !repos.unreadable.is_empty() {
+        let (succeeded, skipped) = (ended - failures.len(), count - ended);
         let path = |index: usize| repos.props[index].shown_repo();
-        let failures: Vec<_> =
-            failures.into_iter().map(|(index, problem)| (path(index), problem)).collect();
-        if separate {
+        let failures = failures.into_iter().map(|(index, problem)| (path(index), problem));
+        let unreadable = repos.unreadable.iter();
+        let unreadable =
+            unreadable.map(|failure| (failure.props.shown_repo(), failure.reason.clone()));
+        let failures: Vec<_> = failures.chain(unreadable).collect();
+        if separate && ended > 0 {
             eprintln!();
         }
         let columns = Columns::new(repo, failures.iter().map(|(path, _)| (path.as_str(), "")));
         let mut report = Report::new(repo, columns, &[Mark::Failed], false).on_stderr();
-        report.count(Mark::Ok, ended - failures.len());
-        report.count(Mark::Skip, count - ended);
+        if !output.dry_run {
+            report.count(Mark::Ok, succeeded);
+            report.count(Mark::Skip, skipped);
+        }
         for (path, problem) in &failures {
             report.path(Mark::Failed, path, problem);
         }

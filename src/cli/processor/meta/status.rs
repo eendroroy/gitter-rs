@@ -1,12 +1,13 @@
 use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
-use crate::cli::processor::helper::{fetch, find_repos_with};
+use crate::cli::processor::helper::{fetch, find_repos_with, warn_undecided};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
 use crate::repository::needed::Needed;
-use crate::repository::repositories::shown_path;
+use crate::repository::open::open_if_there;
+use crate::repository::repositories::{Properties, Unreadable, shown_path};
 use anstream::println;
 use serde_json::json;
 use std::collections::HashSet;
@@ -82,13 +83,18 @@ async fn find_untracked(
 ) -> Vec<String> {
     let known: HashSet<&str> = recorded.iter().map(|m| m.path.as_str()).collect();
     let found = find_repos_with(repo, file, false, Needed::NONE).await;
-    found
-        .props
-        .iter()
-        .filter_map(|repo| repo.repo_path.strip_prefix(base).ok())
-        .map(|path| path.to_string_lossy().into_owned())
-        .filter(|path| !path.is_empty() && !known.contains(path.as_str()))
-        .collect()
+    let untracked = |props: &Properties| {
+        let path = props.repo_path.strip_prefix(base).ok()?.to_string_lossy().into_owned();
+        (!path.is_empty() && !known.contains(path.as_str())).then_some(path)
+    };
+    // `matching` tells about the recorded ones.
+    for Unreadable { props, reason } in &found.undecided {
+        if let Some(path) = untracked(props) {
+            warn_undecided(&shown_path(&path), reason);
+        }
+    }
+    let unreadable = found.unreadable.iter().map(|failure| &failure.props);
+    found.props.iter().chain(unreadable).filter_map(untracked).collect()
 }
 
 const NO_REMOTE: &str = "no-remote";
@@ -100,8 +106,8 @@ struct State {
     mark: Mark,
     /// The remote or the branch that was found, if it is a wrong one.
     actual: Option<String>,
-    /// Why there is no `actual` one, as a word for programs.
-    reason: Option<&'static str>,
+    /// Why there is no `actual` one, as a word for programs, or why the repository `Failed`.
+    reason: Option<String>,
 }
 
 impl State {
@@ -116,24 +122,32 @@ impl State {
     /// Explains the state to people.
     fn note(&self, meta: &Metadata) -> String {
         let actual = self.actual.as_deref().unwrap_or("");
-        match (self.mark, self.reason) {
+        match (self.mark, self.reason.as_deref()) {
             (Mark::WrongRemote, _) => wrong_remote(actual, &meta.url),
             (Mark::WrongBranch, Some(DETACHED)) => "HEAD is detached".to_string(),
             (Mark::WrongBranch, Some(_)) => "no commits yet".to_string(),
             (Mark::WrongBranch, None) => format!("on {actual}"),
+            (Mark::Failed, reason) => reason.unwrap_or_default().to_string(),
             _ => String::new(),
         }
     }
 }
 
 fn inspect(meta: &Metadata, base: &Path) -> State {
-    let Ok(repository) = git2::Repository::open(base.join(&meta.path)) else {
-        return State::new(Mark::Missing);
+    let repository = match open_if_there(&base.join(&meta.path)) {
+        Ok(Some(repository)) => repository,
+        Ok(None) => return State::new(Mark::Missing),
+        Err(reason) => {
+            return State {
+                reason: Some(reason),
+                ..State::new(Mark::Failed)
+            };
+        }
     };
     let (_, remote, _) = get_remote(&repository);
     if !same_url(&remote, &meta.url) {
         let actual = (!remote.is_empty()).then_some(remote);
-        let reason = actual.is_none().then_some(NO_REMOTE);
+        let reason = actual.is_none().then(|| NO_REMOTE.to_string());
         return State {
             mark: Mark::WrongRemote,
             actual,
@@ -144,8 +158,8 @@ fn inspect(meta: &Metadata, base: &Path) -> State {
     if meta.branch.is_some() && actual != meta.branch {
         let reason = match actual {
             Some(_) => None,
-            None if repository.head_detached().unwrap_or(false) => Some(DETACHED),
-            None => Some(NO_COMMITS),
+            None if repository.head_detached().unwrap_or(false) => Some(DETACHED.to_string()),
+            None => Some(NO_COMMITS.to_string()),
         };
         return State {
             mark: Mark::WrongBranch,

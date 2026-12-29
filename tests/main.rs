@@ -369,5 +369,6 @@ mod integration {
     pub mod shell_tests;
     mod state_tests;
     pub mod tidy_tests;
+    mod unreadable_tests;
     pub mod worktree_tests;
 }

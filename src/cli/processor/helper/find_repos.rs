@@ -5,7 +5,7 @@ use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::needed::Needed;
-use crate::repository::repositories::{Labels, Repositories};
+use crate::repository::repositories::{Labels, Repositories, Unreadable};
 use crate::repository::sort::sort_template;
 use crate::style::tip;
 use crate::{print_error, print_warn};
@@ -15,10 +15,21 @@ use std::path::Path;
 /// `extra` lists the properties the caller needs beyond the sort template, and beyond the info
 /// template if `info` says that its line is shown. Some of them take time, such as `{_dirty_}`.
 pub async fn find_repos(repo: &RepoArgs, info: bool, extra: Needed) -> Repositories {
-    find_repos_with(repo, &store::resolve(&repo.directory, &None), info, extra).await
+    let metafile = store::resolve(&repo.directory, &None);
+    let repos = find_repos_with(repo, &metafile, info, extra).await;
+    for Unreadable { props, reason } in &repos.undecided {
+        warn_undecided(&props.shown_repo(), reason);
+    }
+    repos
 }
 
-/// `find_repos` with the labels from another metafile than the one of the workspace.
+/// Nothing is done with a repository if it is not known whether the filter matches.
+pub fn warn_undecided(path: &str, reason: &str) {
+    print_warn!("{path} {reason}, so the filter cannot be checked");
+}
+
+/// `find_repos` with the labels from another metafile than the one of the workspace. Leaves it to
+/// the caller to tell which repositories are `undecided`.
 pub async fn find_repos_with(
     repo: &RepoArgs,
     metafile: &Path,
@@ -86,7 +97,7 @@ pub fn warn_unknown_placeholders(option: &str, template: &str) {
 
 /// Says why there is nothing to show or to run in, which would otherwise look like success.
 pub fn note_if_none(repo: &RepoArgs, repos: &Repositories) {
-    if !repos.props.is_empty() {
+    if !repos.props.is_empty() || !repos.unreadable.is_empty() {
         return;
     }
     if repo.failed && repos.total == 0 {

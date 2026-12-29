@@ -235,7 +235,9 @@ gitter exec --json cargo test
 
 There is an entry for each repository, in the usual order. `path` is the one of `list --json`. `status` is the exit status. It is `null` if there is none, and `error` then says why: `not started: …`, `signal 9 (SIGKILL)`, or `skipped` after a failure with `--fail-fast`. With `--dry-run`, both are `null`. With `--quiet`, `stdout` is `null`. Bytes that are not UTF-8 are replaced by `\ufffd`.
 
-Nothing else is printed, but `gitter` still exits with status 1 if a command failed. As with `--jobs`, commands get no input. `--info-template`, `--align`, `--show-info` and `--show-command` cannot be used with it.
+A repository that `gitter` [cannot open](options.md#exit-status) has its entry at the end. `error` has the reason, also with `--dry-run`, and everything else but `path` is `null`.
+
+Nothing else is printed to standard output, but `gitter` still exits with status 1 if a command failed. As with `--jobs`, commands get no input. `--info-template`, `--align`, `--show-info` and `--show-command` cannot be used with it.
 
 ## Generate shell completions
 

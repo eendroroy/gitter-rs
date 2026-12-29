@@ -1,4 +1,3 @@
-use crate::print_error;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
     BARE, DIRTY, Remote, SHALLOW, Tracking, age_unit, get_absolute_path, get_absolute_time,
@@ -9,6 +8,7 @@ use crate::repository::helper::{
     get_tracking, get_unpushed, get_user, get_worktree_count, humanize_size,
 };
 use crate::repository::needed::Needed;
+use crate::repository::open::open;
 use crate::repository::sort::sort_key;
 use crate::style::display_width;
 use std::cmp::max;
@@ -152,21 +152,11 @@ impl Properties {
     }
 
     /// Opens the repository and computes the always-cheap fields plus those in `needed`.
-    pub fn new(path: &Path, base_path: &Path, needed: Needed) -> Option<Self> {
-        let mut repository = git2::Repository::open(path).ok()?;
-
-        let (relative_path, nesting) = get_relative_path(path, base_path);
-        let is_bare = get_bare(&repository);
-
+    pub fn new(path: &Path, base_path: &Path, needed: Needed) -> Result<Self, String> {
+        let mut repository = open(path)?;
         let mut props = Self {
-            repo_path: path.to_path_buf(),
-            absolute_path: get_absolute_path(path),
-            relative_path,
-            is_workspace: path == base_path,
-            nesting,
-            name: get_repo_name(path),
-            is_bare,
-            ..Default::default()
+            is_bare: get_bare(&repository),
+            ..Self::unread(path, base_path)
         };
         if let Some(main) = get_main_repo(&repository) {
             let below = main.strip_prefix(base_path).unwrap_or(&main);
@@ -177,14 +167,27 @@ impl Properties {
             props.main_name = get_repo_name(&main);
         }
         props.fill(&mut repository, needed);
-        Some(props)
+        Ok(props)
+    }
+
+    /// Only where the repository is, which is known without opening it.
+    fn unread(path: &Path, base_path: &Path) -> Self {
+        let (relative_path, nesting) = get_relative_path(path, base_path);
+        Self {
+            repo_path: path.to_path_buf(),
+            absolute_path: get_absolute_path(path),
+            relative_path,
+            is_workspace: path == base_path,
+            nesting,
+            name: get_repo_name(path),
+            ..Default::default()
+        }
     }
 
     /// Computes additional fields on an already built `Properties`.
-    pub fn extend(&mut self, needed: Needed) {
-        if let Ok(mut repository) = git2::Repository::open(&self.repo_path) {
-            self.fill(&mut repository, needed);
-        }
+    pub fn extend(&mut self, needed: Needed) -> Result<(), String> {
+        self.fill(&mut open(&self.repo_path)?, needed);
+        Ok(())
     }
 
     fn fill(&mut self, repository: &mut git2::Repository, needed: Needed) {
@@ -313,45 +316,67 @@ pub struct PropertyLengths {
     pub main_name: usize,
 }
 
+/// A repository that is there, but that could not be read.
+#[derive(Debug, Clone)]
+pub struct Unreadable {
+    /// Only where it is.
+    pub props: Properties,
+    /// Completes a sentence that starts with its path.
+    pub reason: String,
+}
+
 #[derive(Debug, Clone)]
 pub struct Repositories {
     pub props: Vec<Properties>,
+    /// Without a filter, or if the filter matched before reading failed.
+    pub unreadable: Vec<Unreadable>,
+    /// Those for which the filter could not be checked.
+    pub undecided: Vec<Unreadable>,
     pub total: usize, // before filtering
     pub lens: PropertyLengths,
 }
 
-/// Runs `work` over `items` on the blocking pool with bounded concurrency; result order is unspecified.
-async fn run_bounded<T, F>(items: Vec<T>, work: F) -> Vec<Properties>
+/// Runs `work` over `items` on the blocking pool with bounded concurrency; result order is
+/// unspecified. `path` tells which repository an item is about.
+async fn run_bounded<T, F>(
+    items: Vec<T>,
+    base_path: &Path,
+    path: fn(&T) -> &Path,
+    work: F,
+) -> (Vec<Properties>, Vec<Unreadable>)
 where
     T: Send + 'static,
-    F: Fn(T) -> Option<Properties> + Send + Sync + 'static,
+    F: Fn(T) -> Result<Properties, String> + Send + Sync + 'static,
 {
     let work = Arc::new(work);
     let semaphore = Arc::new(Semaphore::new(MAX_CONCURRENT_TASKS));
     let mut tasks = JoinSet::new();
-    let count = items.len();
+    let mut read = Vec::with_capacity(items.len());
 
     for item in items {
         let work = Arc::clone(&work);
         let sem = Arc::clone(&semaphore);
 
         tasks.spawn(async move {
-            let _permit = sem.acquire_owned().await.ok()?;
-            tokio::task::spawn_blocking(move || work(item)).await.ok().flatten()
+            let _permit = sem.acquire_owned().await.expect("nothing closes the semaphore");
+            let repo_path = path(&item).to_path_buf();
+            let result = tokio::task::spawn_blocking(move || work(item)).await;
+            (repo_path, result.unwrap_or_else(|e| Err(format!("cannot be read: {e}"))))
         });
     }
 
-    let mut results = Vec::with_capacity(count);
+    let mut unreadable = Vec::new();
     while let Some(result) = tasks.join_next().await {
-        match result {
-            Ok(Some(props)) => results.push(props),
-            Ok(None) => {}
-            Err(e) => {
-                print_error!("reading a repository failed: {e}");
-            }
+        match result.expect("a panic of `work` is already an error") {
+            (_, Ok(props)) => read.push(props),
+            (path, Err(reason)) => unreadable.push(Unreadable {
+                props: Properties::unread(&path, base_path),
+                reason,
+            }),
         }
     }
-    results
+    unreadable.sort_by_cached_key(|failure| (failure.props.nesting, failure.props.repo()));
+    (read, unreadable)
 }
 
 impl Repositories {
@@ -363,32 +388,41 @@ impl Repositories {
         display: Needed,
         labels: Labels,
     ) -> Self {
-        let base_path = Arc::new(path.to_owned());
+        let base_path = path.to_owned();
         let first = filter.map_or(display, Filter::needed);
 
-        let mut props = run_bounded(repositories, move |repo| {
-            let mut props = Properties::new(&repo, &base_path, first)?;
-            props.labels = labels.get(&repo).cloned().unwrap_or_default();
-            Some(props)
-        })
-        .await;
+        let (mut props, mut unreadable) =
+            run_bounded(repositories, path, PathBuf::as_path, move |repo| {
+                let mut props = Properties::new(&repo, &base_path, first)?;
+                props.labels = labels.get(&repo).cloned().unwrap_or_default();
+                Ok(props)
+            })
+            .await;
 
-        let total = props.len();
+        let total = props.len() + unreadable.len();
+        let mut undecided = Vec::new();
         if let Some(filter) = filter {
+            undecided = std::mem::take(&mut unreadable);
             props.retain(|p| filter.matches(p));
         }
 
         let remaining = display.without(first);
         if !remaining.is_empty() {
-            props = run_bounded(props, move |mut p| {
-                p.extend(remaining);
-                Some(p)
-            })
+            let failed;
+            (props, failed) = run_bounded(
+                props,
+                path,
+                |props| &props.repo_path,
+                move |mut p| p.extend(remaining).map(|()| p),
+            )
             .await;
+            unreadable.extend(failed);
         }
 
         Self {
             props,
+            unreadable,
+            undecided,
             total,
             lens: PropertyLengths::default(),
         }

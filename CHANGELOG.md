@@ -25,6 +25,8 @@ What changed in each version of `gitter`, newest first.
 - A configuration file from someone else can no longer clear your screen or hide text with control characters: errors and the list of `gitter run` show them as text, such as `\u{1b}`.
 - On Linux, `gitter` no longer crashes if a directory has a name that is not valid UTF-8, and commands also run in such projects. It does not crash either if `/` itself is a project.
 - `gitter` also finds projects that an older version of Git cloned with `--filter`. It left them out without a word.
+- Projects that `gitter` cannot open, for example because `.git/config` is damaged, are no longer left out without a word. `gitter list` warns about them. Commands that run in each project, and `gitter tidy`, count them as failed and exit with status 1. With `--filter`, nothing runs in them, and there is a warning. See [how](docs/options.md#exit-status).
+- `gitter meta dump --replace` no longer removes such projects from the metafile. `gitter meta status` called them `missing`, and `gitter meta sync` said that they are not a Git repository. Both now show the reason.
 
 ## [0.6.1] - 2026-12-29
 

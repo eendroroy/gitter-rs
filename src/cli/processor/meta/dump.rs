@@ -6,7 +6,7 @@ use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
-use crate::repository::repositories::shown_path;
+use crate::repository::repositories::{Unreadable, shown_path};
 use std::path::Path;
 
 pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
@@ -35,7 +35,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
             continue;
         }
         if status.remote_fetch.is_empty() {
-            skipped.push(path);
+            skipped.push((path, "no remote"));
             continue;
         }
 
@@ -51,6 +51,21 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
             None => data.repos.push(meta),
         }
     }
+    for Unreadable { props, reason } in found.unreadable.iter().chain(&found.undecided) {
+        let Ok(relative) = props.repo_path.strip_prefix(&base) else {
+            continue;
+        };
+        let path = relative.to_string_lossy().to_string();
+        if path.is_empty() {
+            continue;
+        }
+        // It is there, so `--replace` must not remove what is known about it.
+        let was = old.iter().find(|was| was.path == path);
+        if let Some(was) = was.filter(|_| args.replace) {
+            data.repos.push(was.clone());
+        }
+        skipped.push((path, reason));
+    }
     data.repos.sort_by(|a, b| a.path.cmp(&b.path));
 
     if !args.dry_run {
@@ -61,7 +76,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     let rows = changes
         .iter()
         .map(|(_, meta, _)| (shown_path(&meta.path), meta.branch.as_deref().unwrap_or("-")))
-        .chain(skipped.iter().map(|path| (shown_path(path), "")));
+        .chain(skipped.iter().map(|(path, _)| (shown_path(path), "")));
     let marks = [Mark::Add, Mark::Update, Mark::Remove, Mark::Skip];
     let mut report = Report::new(repo, Columns::new(repo, rows), &marks, args.dry_run);
     for (mark, meta, was) in &changes {
@@ -69,7 +84,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     }
     skipped
         .iter()
-        .for_each(|path| report.path(Mark::Skip, &shown_path(path), "no remote"));
+        .for_each(|(path, note)| report.path(Mark::Skip, &shown_path(path), note));
     report.summary("The metafile is up to date.");
 }
 

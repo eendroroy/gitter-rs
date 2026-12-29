@@ -11,7 +11,9 @@ mod stop;
 
 pub use command::command;
 pub use fetch::fetch;
-pub use find_repos::{find_repos, find_repos_with, note_if_none, warn_unknown_placeholders};
+pub use find_repos::{
+    find_repos, find_repos_with, note_if_none, warn_undecided, warn_unknown_placeholders,
+};
 pub use render_args::render_template_args;
 pub use run_per_repo::run_per_repo;
 pub use script_file::{find_script, read_script};

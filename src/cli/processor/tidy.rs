@@ -12,7 +12,7 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
     fetch(repo, &args.fetch, []);
     let repos = find_repos(repo, false, Needed::NONE).await;
     note_if_none(repo, &repos);
-    if repos.props.is_empty() {
+    if repos.props.is_empty() && repos.unreadable.is_empty() {
         return;
     }
 
@@ -31,6 +31,12 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
         let other = finished.as_ref().map_or(true, |finished| !finished.unknown.is_empty());
         names.chain(other.then_some("")).map(move |name| (path.as_str(), name))
     });
+    let unreadable: Vec<_> = repos
+        .unreadable
+        .iter()
+        .map(|failure| (failure.props.shown_repo(), failure.reason.as_str()))
+        .collect();
+    let rows = rows.chain(unreadable.iter().map(|(path, _)| (path.as_str(), "")));
     let marks = [Mark::Delete, Mark::Keep, Mark::Skip, Mark::Failed];
     let mut report = Report::new(repo, Columns::new(repo, rows), &marks, !args.delete);
 
@@ -64,6 +70,9 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
             let note = format!("the default branch of {remote} is not known");
             report.path(Mark::Skip, path, &note);
         }
+    }
+    for (path, reason) in &unreadable {
+        report.path(Mark::Failed, path, reason);
     }
 
     report.summary("No finished branches.");

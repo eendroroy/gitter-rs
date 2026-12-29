@@ -5,6 +5,7 @@ use crate::cli::gitter::{MetaSyncArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::get_remote;
+use crate::repository::open::open_if_there;
 use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
@@ -65,13 +66,17 @@ fn sync_one(
     dry_run: bool,
 ) -> (Mark, String) {
     let dir = base.join(&meta.path);
-    if let Ok(repository) = git2::Repository::open(&dir) {
-        let (_, remote, _) = get_remote(&repository);
-        return if same_url(&remote, &meta.url) {
-            (Mark::Ok, "already cloned".to_string())
-        } else {
-            (Mark::WrongRemote, wrong_remote(&remote, &meta.url))
-        };
+    match open_if_there(&dir) {
+        Ok(Some(repository)) => {
+            let (_, remote, _) = get_remote(&repository);
+            return if same_url(&remote, &meta.url) {
+                (Mark::Ok, "already cloned".to_string())
+            } else {
+                (Mark::WrongRemote, wrong_remote(&remote, &meta.url))
+            };
+        }
+        Ok(None) => {}
+        Err(reason) => return (Mark::Failed, reason),
     }
     if dir.exists() && dir.read_dir().is_ok_and(|mut d| d.next().is_some()) {
         let reason = "directory is not empty and not a git repository";
