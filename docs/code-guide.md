@@ -216,10 +216,10 @@ The line that is shown is built without passwords, but the command needs the rea
 
 ### The steps
 
-A command that works on repositories does this, in this order:
+A command that works on repositories does this, in this order. The [diagram](architecture.md#from-the-command-line-to-the-output) shows what `find_repos` and `run_per_repo` do.
 
 1. Refuse wrong combinations of options, if clap cannot.
-2. `find_repos`: search, filter, sort and measure. With `--fetch`, it is `fetch_and_find_repos`, which also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
+2. `find_repos`: search, filter, read, sort and measure. With `--fetch`, it is `fetch_and_find_repos`, which also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
 3. With `--json`, print and return, without notes or totals.
 4. `note_if_none`, which says why there is nothing.
 5. Do the work, and collect failures.

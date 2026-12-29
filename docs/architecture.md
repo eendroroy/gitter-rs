@@ -8,33 +8,65 @@ How the code of `gitter` is organized, for people who want to change it. For set
 
 ```text
 command line
-   │  cli/gitter          parse options; suggest a fix for mistyped commands
    ▼
-main.rs                   merge options given before and after the command, choose a processor
+cli/gitter                 read the configuration files and the command line,
+   │                       put in a saved command and the defaults,
+   │                       refuse options that the command does not use
    ▼
-cli/processor             one function per command
+main.rs                    choose the function in cli/processor
    ▼
-find_repos                one search for each command, in this order:
-   │  search              follow .gitterignore, warn about what cannot be opened
-   │  --failed            keep only those in which the last command failed
-   │  read and filter     first what the filter needs, then the rest for those that match
-   │  --fetch             for list, tidy and meta status: after the filter, or before it if
-   │                      fetching can change what the filter reads; says so first
-   │  sort, measure       the widths of the columns
+find_repos                 one search for each command, in this order:
+   │  check                the sort order, the directory and the filter
+   │  search               follow .gitterignore, warn about what cannot be opened
+   │  --failed             keep only those in which the last command failed
+   │  labels               from the metafile, if they are needed
+   │  --fetch              here, if fetching can change what the filter reads
+   │  filter               read what it needs, and keep those that match
+   │  --fetch              or else here, only in those that match
+   │  read the rest        only what the command and the templates use
+   │  sort, measure        the widths of the columns
    ▼
-placeholder               fill in {_name_} and the others
-   ▼
-run_per_repo              run the command in each repository, directly or captured
-   │
-   ├─ show_text           print each result right away, list failures at the end
-   ├─ show_json           print one array at the end
-   ▼
-exit status               1 if a command failed or a repository cannot be read
+the command
+   ├─ list                 print lines, a tree, details or JSON
+   ├─ tidy, meta           print rows and totals with report.rs
+   └─ git, exec, bash, script
+         ▼
+      run_per_repo         one place that runs, for text and JSON:
+         │  build          fill in {_name_} and the others for each repository
+         │  run            one by one on the terminal, or captured
+         │                 with --jobs, --timeout or --json
+         │  show           show_text: each result as soon as it is its turn
+         │                 show_json: one array at the end
+         │  remember       where it failed, for --failed
+         │  end            show_text: list the failures
+         ▼
+      exit status          1 if a command failed or a repository cannot be read
 ```
 
-`git`, `exec`, `bash` and `script` differ only in the command they build. Each passes a closure to `run_per_repo`, which returns the command as it is shown and the one to run. `list` prints the details directly, and `meta` works with the metafile.
+Not every command takes all steps:
 
-Everything that can stop the command, such as an invalid filter or sort order, is checked before `find_repos` fetches. `meta status` also fetches in recorded repositories that the search does not find, for example because they are too deep.
+- `git`, `exec`, `bash` and `script` differ only in the command they build. Each passes a closure to `run_per_repo`, which returns the command as it is shown and the one to run. With `--dry-run`, `run_per_repo` shows the commands, but does not run or remember anything.
+- `--fetch` is only for `list`, `tidy` and `meta status`. It prints a note before it starts, except with `--json`.
+- `meta` gets its repositories from the metafile, and filters them with `matching` in `meta/mod.rs`. Only `meta status` and `meta dump` search too. `meta status` also fetches in recorded repositories that the search does not find, for example because they are too deep.
+- `run`, `completion`, `man` and `help` do not look for repositories.
+
+A repository that cannot be read does not stop the others. `find_repos` returns it separately, with the reason, and the command decides what to do: `list` warns, and `run_per_repo` counts it as failed.
+
+### Where it can stop
+
+| Status | Where | Because of |
+| --- | --- | --- |
+| 2 | `cli/gitter` | A mistake in the command line or in a configuration file, or an unknown saved command |
+| 2 | `find_repos`, `matching` | An invalid sort order or filter |
+| 2 | `meta` | Options that do not go together, if clap cannot check it |
+| 1 | `find_repos` | The directory cannot be opened, `--failed` knows no failure, or the filter needs labels and the metafile cannot be read |
+| 1 | `meta` | The metafile cannot be read or written |
+| 1 | `script` | The script cannot be read |
+| 1 | `run --init`, `man --write` | A file cannot be written |
+| 1 | `println!` | The output cannot be written |
+| 1 | The end of a command | Something failed in a repository, or `meta status` or `run --check` found a problem |
+
+`find_repos` stops before it fetches or reads anything, so a mistake costs no time. [Options](options.md#exit-status) explains the exit status to users.
 
 ## Modules
 
