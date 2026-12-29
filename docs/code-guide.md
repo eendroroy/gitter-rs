@@ -315,7 +315,7 @@ ok       ./two  https://example.com/two.git
 
 **6. Test it.** Add `tests/integration/remotes_tests.rs`, listed in `tests/main.rs`, and the command to the lists in `help_tests.rs`, `completion_tests.rs` and `man_tests.rs`.
 
-**7. Describe it** in [commands](commands.md), [the list of all commands](command-list.md) and the [changelog](../CHANGELOG.md), which also says if it hides a Git alias.
+**7. Describe it** on the page that fits best, and link it in the [usage guide](README.md). Add a new page only if none does. Add it to [all commands](commands.md) and to the [changelog](../CHANGELOG.md), which also says if it hides a Git alias.
 
 ## Add a subcommand
 
@@ -335,7 +335,7 @@ meta/                          the format of the file. It does not know about co
 1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `cli/gitter.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
 2. Add `cli/processor/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `meta/mod.rs`.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
-4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md).
+4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
 
 The function goes in this order: refuse, load, check everything, change the data in memory, write unless it is a dry run, report. `meta/label.rs` is a good one to copy. `mod.rs` offers:
 
@@ -447,7 +447,7 @@ Each one runs with the rights of the user, and can break or be taken over. Prefe
 
 - **A new one:** say in the pull request why it is worth it. Look at who maintains it, whether its license fits AGPL-3.0, whether it has a build script, and what it brings along (`cargo tree`). Turn off features that are not used.
 - **Known problems:** prefer to run `cargo audit` when you add or update one. It is not part of `cargo xtask check`.
-- **`Cargo.lock`** is part of the repository, so that everybody builds the same. Update it on purpose, in a commit of its own.
+- **`Cargo.lock`** is not part of the repository, on purpose. Each build takes the newest versions that `Cargo.toml` allows, so ask there for the oldest one that has what you use. If something suddenly breaks, a new version of a dependency can be the reason: compare with `cargo tree`.
 - **`rust-version`** in `Cargo.toml` is a promise too. Raise it only if something needs it, and say so in the changelog.
 
 ## Tests
@@ -490,7 +490,7 @@ For the author, before the pull request, and for the reviewer:
 - [ ] Text from others cannot become code, an option or a control character.
 - [ ] It works for a repository without commits, without a remote, and with a detached `HEAD`.
 - [ ] No `unwrap`, and each `unsafe`, `expect` and `#[expect(...)]` says why.
-- [ ] A new dependency is worth it, and `Cargo.lock` has no other changes.
+- [ ] A new dependency is worth it, and `Cargo.lock` is not in the commit.
 - [ ] There are tests, also for what must not happen. A fix has one that failed before.
 - [ ] `docs` and the changelog are up to date, and `cargo xtask check` passes.
 
@@ -503,7 +503,7 @@ Most rules come from this project. These are good to read if one is missing here
 | The command line | [Command Line Interface Guidelines](https://clig.dev/), [NO_COLOR](https://no-color.org/) |
 | Rust | [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/guidelines/checklist/), [Modules in files](https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html), [To panic or not to panic](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html) |
 | Calling Git | [gitcli](https://git-scm.com/docs/gitcli), and the part about security in [git](https://git-scm.com/docs/git) |
-| Dependencies | [RustSec](https://rustsec.org/), [the Cargo book on `Cargo.lock`](https://doc.rust-lang.org/cargo/faq.html) |
+| Dependencies | [RustSec](https://rustsec.org/), [the Cargo book on dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) |
 | Versions and changes | [Semantic Versioning](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) |
 
 Two rules differ from the first one on purpose. It advises against running unknown words as another command, but `gitter pull` is what `gitter` is for. It also suggests asking before something dangerous. `gitter` shows it, and needs an option.

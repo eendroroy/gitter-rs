@@ -66,7 +66,7 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | 1 | `println!` | The output cannot be written |
 | 1 | The end of a command | Something failed in a repository, or `meta status` or `run --check` found a problem |
 
-`find_repos` stops before it fetches or reads a repository, so a mistake costs no time. [Options](options.md#exit-status) explains the exit status to users.
+`find_repos` stops before it fetches or reads a repository, so a mistake costs no time. [Exit status](running.md#exit-status) explains it to users.
 
 ## Modules
 
@@ -150,5 +150,5 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 
 1. Add it to the arguments in `cli/gitter`. The text of its doc comment is its help.
 2. Common options appear in the help of every command. If yours makes no difference to some, hide it there in `command.rs`.
-3. Add it to [options](options.md) or [commands](commands.md), and a common one also to [configuration file](configuration.md#saved-commands).
+3. Add a common one to [options](options.md) and [saved commands](configuration.md#options), and any other to the page of its command.
 4. If a command can have a default for it, add it to `COMMAND_DEFAULTS` in `config/defaults.rs` and to [defaults for one command](configuration.md#defaults-for-one-command). Leave out options that choose repositories, or that delete or overwrite something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.

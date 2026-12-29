@@ -1,48 +1,38 @@
 # Usage guide
 
-`gitter` discovers Git repositories beneath a workspace directory and runs an operation in each one. Unless overridden with `--pwd`, the current directory is the workspace.
+`gitter` finds the Git repositories in a directory, and does something in each of them. That directory is called the **workspace**. It is the one you are in, unless you name another with `-C`.
 
-```text
-gitter [OPTIONS] <COMMAND>
-gitter [OPTIONS] <GIT_ARGS>...
-```
+New here? Read [getting started](getting-started.md). It takes five minutes.
 
-Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the [changelog](../CHANGELOG.md) for what changed in each release.
+## What do you want to do?
 
-## Quick start
+| I want to | Read |
+| --- | --- |
+| See my repositories, and what is not committed or pushed | [List repositories](listing.md) |
+| Run Git, a program or a script in all of them | [Run commands](running.md) |
+| Do it only in some of them | [Filters](filters.md) |
+| Never see some of them at all | [Ignore repositories](filters.md#ignore-repositories) |
+| Give a long command a short name | [Saved commands](configuration.md#saved-commands) |
+| Delete branches that are merged | [Delete finished branches](running.md#delete-finished-branches) |
+| Clone the same repositories on another computer, or group them with labels | [The metafile](metafile.md) |
+| Change what `gitter` does by default | [Configuration file](configuration.md) |
+| Use the Tab key and `man` | [Shell setup](getting-started.md#shell-setup) |
+| Copy a command for a common task | [Recipes](recipes.md) |
+| Find out why something does not work | [Troubleshooting](troubleshooting.md) |
 
-[Getting started](getting-started.md) shows the first commands and what they print.
+## Look something up
 
-## Common options
+- **[All commands](commands.md)**: every command and each of its forms on one page
+- [All options](options.md), and how to sort and change the output
+- [Filters](filters.md), such as `dirty:` and `branch:main`
+- [Placeholders](placeholders.md), such as `{_name_}`
+- [Exit status](running.md#exit-status), and what counts as a failure
+- [Changelog](../CHANGELOG.md): what is new in each version
 
-[Common options](options.md) apply to most commands. The page also explains [sorting and templates](options.md#sorting-and-templates), running in [several repositories at once](options.md#several-at-once), and the [exit status](options.md#exit-status).
+`gitter help` shows the commands. `gitter help list` explains one of them, and `gitter help filters` a topic.
 
-## Commands
+## Work on gitter itself
 
-[All commands](command-list.md) shows the main forms of each command, and what they change. Two pages explain them:
-
-- [Commands](commands.md): list repositories, run commands, programs and scripts in them, save commands, and delete finished branches.
-- [Metafile](metafile.md): record your repositories in a file, check them, and clone them again.
-
-## Filter expressions
-
-[Filter expressions](filters.md) choose repositories by name, branch, age, unpushed work and more.
-
-## Placeholders
-
-[Placeholders](placeholders.md) such as `{_name_}` fill in details of each repository in commands, scripts and templates.
-
-## Ignore repositories
-
-[Ignore repositories](ignoring-repositories.md) that `gitter` should never touch, with a `.gitterignore` file. It works like `.gitignore`.
-
-## Configuration file
-
-The [configuration file](configuration.md) sets defaults for options, for all commands or for one, and saves commands that you use often, for you or for one workspace. `gitter run --init` creates it. See the samples: [global](../assets/config/global.toml) and [local](../assets/config/local.toml).
-
-## More
-
-- [Recipes](recipes.md): commands for common tasks, such as updating everything or searching all code.
-- [Troubleshooting](troubleshooting.md): what to do if something does not work as expected.
-- [Architecture](architecture.md): how the code is organized, for contributors.
-- [Code guide](code-guide.md): the rules for new code, and how to add a command, for contributors.
+- [Contributing](../CONTRIBUTING.md): the setup, the checks and pull requests
+- [Architecture](architecture.md): how the code is organized
+- [Code guide](code-guide.md): the rules for new code, and how to add a command

@@ -722,6 +722,31 @@ fn help_shows_the_file_and_what_it_can_have() {
 }
 
 #[test]
+fn help_and_version_work_with_a_mistake_in_the_file() {
+    let root = workspace("help-wrong", "wrong");
+    for args in [
+        &["--version"][..],
+        &["-V"],
+        &["--help"],
+        &["-h"],
+        &["list", "--help"],
+        &["meta", "sync", "-h"],
+        &["git", "--help"],
+    ] {
+        let (status, out, err) = gitter(&root, args);
+        assert!(status == 0 && !out.is_empty() && err.is_empty(), "{args:?}: {err}");
+    }
+    assert_eq!(gitter(&root, &["list", "--help"]).1, gitter(&root, &["help", "list"]).1);
+    // These are for git or a program, so something would run.
+    for args in [&["list"][..], &["log", "--help"], &["git", "log", "-h"], &["exec", "x", "-V"]] {
+        let (status, out, err) = gitter(&root, args);
+        assert_eq!((status, out.as_str()), (2, ""), "{args:?}");
+        assert!(err.starts_with("error: invalid configuration"), "{args:?}: {err}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn the_file_in_the_current_directory_comes_first() {
     let user = "[defaults]\nsort = \"name\"\ninfo-template = \"user {_name_}\"\n\
                 [commands.both]\nplain = true\nfilter = \"name:web\"\nrun = [\"exec\", \"echo\", \"user\"]\n\

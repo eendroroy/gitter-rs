@@ -2,9 +2,18 @@
 
 # Recipes
 
-Commands for common tasks. Try the ones that change something with `--dry-run` first: it goes right after `gitter`, as in `gitter --dry-run -f 'behind:' pull`.
+Commands for common tasks, to copy and change. Try the ones that change something with `--dry-run` first. It goes right after `gitter`: `gitter --dry-run -f 'behind:' pull`.
 
-To keep one of them, [save it under a name](commands.md#save-commands).
+To keep one of them, [save it under a name](configuration.md#saved-commands).
+
+| Every day | Now and then | In scripts |
+| --- | --- | --- |
+| [See what needs attention](#see-what-needs-attention) | [Find old or large repositories](#find-old-or-large-repositories) | [Use the results in scripts](#use-the-results-in-scripts) |
+| [Update everything](#update-everything) | [Change the address of a server](#change-the-address-of-a-server) | |
+| [Work with a group of repositories](#work-with-a-group-of-repositories) | [Use another email for some repositories](#use-another-email-for-some-repositories) | |
+| [Start a branch in several repositories](#start-a-branch-in-several-repositories) | [Move your workspace to another computer](#move-your-workspace-to-another-computer) | |
+| [Search the code of all repositories](#search-the-code-of-all-repositories) | [Clone all repositories of an organization](#clone-all-repositories-of-an-organization) | |
+| [List your commits of the last week](#list-your-commits-of-the-last-week) | | |
 
 ## See what needs attention
 
@@ -18,7 +27,7 @@ This lists repositories with uncommitted changes, commits that are on no remote,
 gitter -f 'unpushed:' log --oneline --branches --not --remotes
 ```
 
-Branches that are merged can go. [`tidy`](commands.md#delete-finished-branches) shows them first, and deletes them with `--delete`:
+Branches that are merged can go. [`tidy`](running.md#delete-finished-branches) shows them first, and deletes them with `--delete`:
 
 ```sh
 gitter -j8 fetch --prune

@@ -18,7 +18,7 @@ What changed in each version of `gitter`, newest first.
 
 - **Breaking:** a metafile with control characters in a `path`, `url` or `branch` is refused. They could clear your screen or hide text, and no real address needs them.
 - **Breaking:** `gitter meta label` and `unlabel` without projects, or with both projects and `--filter`, exit with status 2 instead of 1, like other wrong options. So does `gitter meta add -` with `--name` or `--clone`.
-- **Breaking:** `gitter man` writes pages only with `--write`: use `gitter man --write ~/.local/share/man/man1` instead of `gitter man ~/.local/share/man/man1`. It lists what it writes, and `--dry-run` shows it before. It replaces pages that differ, such as those of an older version, only with `--force`. See [how](docs/commands.md#generate-man-pages).
+- **Breaking:** `gitter man` writes pages only with `--write`: use `gitter man --write ~/.local/share/man/man1` instead of `gitter man ~/.local/share/man/man1`. It lists what it writes, and `--dry-run` shows it before. It replaces pages that differ, such as those of an older version, only with `--force`. See [how](docs/getting-started.md#man-pages).
 - **Breaking:** addresses in `gitter list --json`, `gitter meta --json` and `gitter meta list --json`, and the `command` in the results of `--json`, no longer have passwords. For `https`, they do not have the name before the `@` either.
 - `gitter meta list --json` also has `clone`, which is `null` unless the metafile sets it.
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
@@ -29,17 +29,18 @@ What changed in each version of `gitter`, newest first.
 
 ### Fixed
 
+- `gitter --version` and `--help`, also after the name of a command, work if a configuration file has a mistake. They stopped with `invalid configuration`.
 - Passwords and tokens in addresses, such as `https://user:token@example.com/api.git`, are no longer saved in the metafile or shown. `gitter meta dump` and `gitter meta add` recorded them, and a metafile is often shared. **If yours has one, run `gitter meta dump` to remove it, and change the password if other people can read the file or its Git history.** Commands in your projects still get the whole address. To clone private projects with `gitter meta sync`, use a credential helper or SSH. See [how](docs/metafile.md#passwords).
 - A configuration file from someone else can no longer clear your screen or hide text with control characters: errors and the list of `gitter run` show them as text, such as `\u{1b}`.
 - A project from someone else can no longer clear your screen or hide text either: control characters in names, commit messages and addresses are shown as text. Commands and `--json` still get the real ones.
 - `gitter meta dump` skips a project whose path, address or branch the metafile cannot have, and says why. It recorded them, and then could not read the file any more. On Linux and macOS, it recorded a directory named `a\b` as `a/b`: `gitter meta dump --prune` removes such an entry.
 - On Linux, `gitter` no longer crashes if a directory has a name that is not valid UTF-8, and commands also run in such projects. It does not crash either if `/` itself is a project.
 - `gitter` also finds projects that an older version of Git cloned with `--filter`. It left them out without a word.
-- Projects that `gitter` cannot open, for example because `.git/config` is damaged, are no longer left out without a word. `gitter list` warns about them. Commands that run in each project, and `gitter tidy`, count them as failed and exit with status 1. With `--filter`, nothing runs in them, and there is a warning. See [how](docs/options.md#exit-status).
+- Projects that `gitter` cannot open, for example because `.git/config` is damaged, are no longer left out without a word. `gitter list` warns about them. Commands that run in each project, and `gitter tidy`, count them as failed and exit with status 1. With `--filter`, nothing runs in them, and there is a warning. See [how](docs/running.md#repositories-that-cannot-be-opened).
 - `gitter meta dump --replace` no longer removes such projects from the metafile. `gitter meta status` called them `missing`, and `gitter meta sync` said that they are not a Git repository. Both now show the reason.
-- `gitter` warns about directories that it cannot open, for example because they belong to another user. It left out the projects in them without a word. To leave out such a directory, name it in `.gitterignore`. If the workspace itself cannot be opened, `gitter` stops with status 1. See [more](docs/options.md#exit-status).
+- `gitter` warns about directories that it cannot open, for example because they belong to another user. It left out the projects in them without a word. To leave out such a directory, name it in `.gitterignore`. If the workspace itself cannot be opened, `gitter` stops with status 1. See [more](docs/running.md#directories-that-cannot-be-opened).
 - `gitter meta dump` with `--prune` or `--replace` no longer removes projects from the metafile if they are in a directory that it cannot open.
-- On Linux and macOS, `kill` on `gitter` also ends the commands that it runs, such as `cargo test` or `git clone`. Without `--timeout`, they went on. See [more](docs/options.md#stop-gitter).
+- On Linux and macOS, `kill` on `gitter` also ends the commands that it runs, such as `cargo test` or `git clone`. Without `--timeout`, they went on. See [more](docs/running.md#stop-gitter).
 - The metafile is no longer lost if `gitter` is stopped while it writes it, or if the disk is full: it is either the old one or the new one. For this, `gitter` must be allowed to create files in the directory of the metafile.
 - If `gitter` crashes on one project, for example because a library cannot handle it, it reports that project as failed and goes on with the others. It ended at once, and showed none of them.
 - Messages of `gitter man`, `gitter meta sync` and `gitter tidy` no longer end with a number such as `(os error 2)`, and the last two say if Git cannot be started.
@@ -51,7 +52,7 @@ You can now read about `gitter` and its commands with `man`.
 
 ### New
 
-- `gitter man` generates man pages: `gitter man ~/.local/share/man/man1` writes one for each command, and then `man gitter` and `man gitter-list` show them. See [how](docs/commands.md#generate-man-pages). If you have a Git alias called `man`, write `gitter git man`. If you saved the completions in a file, create it again, so that the Tab key offers `man` too.
+- `gitter man` generates man pages: `gitter man ~/.local/share/man/man1` writes one for each command, and then `man gitter` and `man gitter-list` show them. See [how](docs/getting-started.md#man-pages). If you have a Git alias called `man`, write `gitter git man`. If you saved the completions in a file, create it again, so that the Tab key offers `man` too.
 
 ## [0.6.0] - 2026-12-29
 
@@ -65,7 +66,7 @@ You can now find work that you have not pushed, group your projects with labels,
 - `gitter --json` prints the results of a command for other programs, with the output and exit status for each project: `gitter --json rev-parse HEAD`. It also works before `list` and `meta`.
 - `--timeout` stops a command that takes too long, with the programs it started, and goes on with the other projects: `gitter --timeout 30s fetch`.
 - `gitter ls --fetch` and `gitter meta --fetch` run `git fetch` in all projects first, so that they compare with what the remotes have now: `gitter ls --fetch -f 'behind:'`.
-- `gitter run` runs commands that you saved under a name, with their options and filter, and lists them without a name. `-v` shows the full command behind each. Save them in `~/.config/gitter/config.toml`; see [how](docs/commands.md#save-commands). If you have a Git alias called `run`, write `gitter git run`. The Tab key offers the names in all five shells, once you have created the completions again.
+- `gitter run` runs commands that you saved under a name, with their options and filter, and lists them without a name. `-v` shows the full command behind each. Save them in `~/.config/gitter/config.toml`; see [how](docs/configuration.md#saved-commands). If you have a Git alias called `run`, write `gitter git run`. The Tab key offers the names in all five shells, once you have created the completions again.
 - `--failed` runs a command only where the last one failed or was skipped: `gitter --failed pull`. `gitter ls --failed` lists those projects.
 - `gitter tidy` shows local branches that are merged into the default branch of the remote, and `gitter tidy --delete` deletes them. Branches with commits that are not merged are never deleted, nor those that are checked out. If you have a Git alias called `tidy`, write `gitter git tidy`.
 - `--worktrees` also finds linked worktrees, from `git worktree add`: `gitter ls --worktrees`. The filter `worktree:` and `{_worktree_}` tell which project they belong to, and `gitter list --json` has `worktree_of`.
@@ -75,7 +76,7 @@ You can now find work that you have not pushed, group your projects with labels,
 ### Changed
 
 - **Breaking:** The variables `GITTER_MAX_DEPTH`, `GITTER_INFO_TEMPLATE`, `GITTER_SORT` and `GITTER_ALIGN` no longer do anything. Put your defaults in the [configuration file](docs/configuration.md#defaults) instead: `sort = "name"` below `[defaults]`.
-- **Breaking:** `.gitterignore` files now work like `.gitignore`, with `**`, `?`, `[a-z]` and `!` to bring a project back. A name without `/`, such as `legacy` or `old*`, now ignores directories at any depth: write `/legacy` for only the one next to the file. `parent/*` no longer ignores `parent` itself. A pattern that is not valid is an error. See [how it works](docs/ignoring-repositories.md).
+- **Breaking:** `.gitterignore` files now work like `.gitignore`, with `**`, `?`, `[a-z]` and `!` to bring a project back. A name without `/`, such as `legacy` or `old*`, now ignores directories at any depth: write `/legacy` for only the one next to the file. `parent/*` no longer ignores `parent` itself. A pattern that is not valid is an error. See [how it works](docs/filters.md#ignore-repositories).
 - `gitter meta remove` also takes absolute paths, as `gitter meta label` does.
 - **Breaking:** `--json` right after `gitter git` is an option of `gitter` now. To pass it to Git, write `gitter git -- --json`.
 

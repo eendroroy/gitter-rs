@@ -46,11 +46,9 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
     if given.no_defaults {
         ignore_defaults();
     }
-    if !given.no_repos
-        && let Err(e) = config()
-    {
-        print_error!("{}{}", show_controls(e), tip("`gitter run --check` lists all mistakes"));
-        std::process::exit(2);
+    let mistake = if given.no_repos { None } else { config().err() };
+    if let Some(mistake) = mistake.filter(|_| !given.only_info) {
+        invalid_config(mistake);
     }
     let parse = |args: &[OsString]| {
         let command = if given.no_repos { command_without_config() } else { command() };
@@ -80,10 +78,19 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
     if given.no_repos {
         return matches;
     }
+    // Something runs after all.
+    if let Some(mistake) = mistake {
+        invalid_config(mistake);
+    }
     match with_defaults(&command(), &matches, args, given.after_command, off) {
         Some(args) => parse(&args).unwrap_or_else(|error| error.exit()),
         None => matches,
     }
+}
+
+fn invalid_config(mistake: &str) -> ! {
+    print_error!("{}{}", show_controls(mistake), tip("`gitter run --check` lists all mistakes"));
+    std::process::exit(2);
 }
 
 /// The argument with control characters as text. One that is not Unicode stays, as clap does not show it.
@@ -100,6 +107,9 @@ struct Given {
     /// Whether the command does not look for repositories, and so has no use for a configuration:
     /// `completion`, `man` or `help`. `gitter run --check` reports its mistakes in another way.
     no_repos: bool,
+    /// Whether there is a `--help` or `--version`, which must also work if a configuration file has a
+    /// mistake. The help shows the defaults from it, if there is none.
+    only_info: bool,
     no_defaults: bool,
     /// The index after the name of the command, or after the program if there is none.
     after_command: usize,
@@ -131,6 +141,7 @@ impl Given {
                 }
                 Next::Option => {
                     given.no_defaults |= text == "--no-defaults";
+                    given.only_info |= ["-h", "--help", "-V", "--version"].contains(&text);
                     given.no_repos |= text == "--check" && command.get_name() == "run";
                     text.strip_prefix("--color=")
                 }
