@@ -4,7 +4,7 @@ use crate::cli::gitter::{RepoArgs, TidyArgs};
 use crate::eprintln;
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
 use crate::repository::needed::Needed;
-use crate::style::{one_line, show_controls, tip};
+use crate::style::{one_line, reason, show_controls, tip};
 use git2::Repository;
 use std::path::Path;
 
@@ -101,7 +101,8 @@ fn delete(directory: &Path, branch: &Branch) -> Result<(), String> {
         return Err("it has changed in the meantime".to_string());
     }
     let args = ["branch", "--quiet", "-D", "--", &branch.name];
-    let output = command("git", args, directory).output().map_err(|e| e.to_string())?;
+    let output = command("git", args, directory).output();
+    let output = output.map_err(|e| format!("cannot run git: {}", reason(&e)))?;
     if output.status.success() {
         return Ok(());
     }

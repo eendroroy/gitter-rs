@@ -1119,3 +1119,16 @@ fn metafile_keeps_how_to_clone() {
     assert!(sb.gitter(&["remove", "api"]).status.success());
     assert!(sb.metafile().starts_with("version = 1\n"), "{}", sb.metafile());
 }
+
+#[test]
+#[cfg(unix)]
+fn sync_says_that_git_cannot_be_started() {
+    let root = temp_dir("meta-no-git");
+    let metafile = "version = 1\n[[repos]]\npath = \"a\"\nurl = \"x\"\n";
+    fs::write(root.join(".gitter.meta.toml"), metafile).unwrap();
+    let o = gitter_command(&root).args(["meta", "sync"]).env("PATH", "").output().unwrap();
+    let expected =
+        "failed        ./a  -  clone failed: cannot run git: No such file or directory\n";
+    assert_eq!((o.status.code(), out(&o).as_str()), (Some(1), expected));
+    fs::remove_dir_all(root).unwrap();
+}

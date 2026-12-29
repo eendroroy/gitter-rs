@@ -1,5 +1,6 @@
 use crate::cli::gitter::{ManArgs, RepoArgs, command_without_config};
 use crate::print_error;
+use crate::style::reason;
 use clap_mangen::Man;
 use std::io::{self, Write};
 use std::path::Path;
@@ -23,11 +24,11 @@ fn print() -> Result<(), String> {
     Man::new(command_without_config())
         .render(&mut page)
         .and_then(|()| io::stdout().write_all(&page))
-        .map_err(|e| format!("cannot print the man page: {e}"))
+        .map_err(|e| format!("cannot print the man page: {}", reason(&e)))
 }
 
 fn write_all(directory: &Path) -> Result<(), String> {
     fs::create_dir_all(directory)
         .and_then(|()| clap_mangen::generate_to(command_without_config(), directory))
-        .map_err(|e| format!("cannot write man pages to {}: {e}", directory.display()))
+        .map_err(|e| format!("cannot write man pages to {}: {}", directory.display(), reason(&e)))
 }

@@ -66,5 +66,6 @@ fn man_reports_a_directory_that_cannot_be_written() {
     let (status, out, err) = gitter(&root, &["man", "file"]);
     assert_eq!((status, out.as_str()), (1, ""));
     assert!(err.starts_with("error: cannot write man pages to "), "{err}");
+    assert!(!err.contains("os error"), "{err}");
     fs::remove_dir_all(root).unwrap();
 }

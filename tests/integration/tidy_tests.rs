@@ -203,3 +203,15 @@ fn tidy_deletes_nothing_in_a_damaged_repository() {
     assert_eq!(branches(&work), "main old");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn tidy_says_that_git_cannot_be_started() {
+    let (root, work) = workspace("no-git");
+    git(&work, &["branch", "merged"]);
+    let mut command = gitter_command(&root.join("ws"));
+    let (status, out, err) = outcome(command.args(["tidy", "--delete"]).env("PATH", ""));
+    assert_eq!((status, err.as_str()), (1, "1 failed\n"));
+    assert!(out.ends_with("cannot run git: No such file or directory\n"), "{out}");
+    assert!(branches(&work).contains("merged"));
+    fs::remove_dir_all(root).unwrap();
+}

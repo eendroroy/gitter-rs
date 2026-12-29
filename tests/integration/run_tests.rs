@@ -597,6 +597,9 @@ fn output_that_cannot_be_written_is_an_error() {
         let (status, out, err) = outcome(&mut on_full_disk(&root, args));
         assert_eq!((status, out.as_str(), err.as_str()), (1, "", expected), "{args:?}");
     }
+    let (status, _, err) = outcome(&mut on_full_disk(&root, &["man"]));
+    let expected = "error: cannot print the man page: File too large\n";
+    assert_eq!((status, err.as_str()), (1, expected));
     // Nothing to write.
     let quiet = on_full_disk(&root, &["exec", "-j2", "-q", "--plain", "echo", "x"]).output();
     assert!(quiet.unwrap().status.success());
