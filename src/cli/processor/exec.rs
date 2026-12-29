@@ -1,9 +1,10 @@
 use crate::cli::gitter::{ExecArgs, OutputArgs, RepoArgs, argv};
 use crate::cli::processor::helper::{
-    command, command_line, find_repos, render_template_args, run_per_repo, shell_code,
+    command, find_repos, render_template_args, run_per_repo, shell_code,
 };
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::render_shell_args;
+use crate::style::command_line;
 use std::ffi::OsString;
 
 /// Program arguments without the `--` that may separate them from the program. With another `--`

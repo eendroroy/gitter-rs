@@ -1,8 +1,7 @@
-use crate::cli::processor::show_controls;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Properties;
 use crate::repository::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
-use crate::style::tip;
+use crate::style::{show_controls, tip};
 use crate::{print_error, print_warn};
 use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
 use lazy_static::lazy_static;

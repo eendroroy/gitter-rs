@@ -1,12 +1,11 @@
-use super::command::command_without_config;
+use super::command::{command_without_config, config};
 use super::defaults::with_defaults;
 use super::saved::saved_command_line;
 use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
-use crate::cli::processor::show_controls;
-use crate::config::{config, ignore_defaults};
+use crate::config::ignore_defaults;
 use crate::print_error;
-use crate::style::tip;
+use crate::style::{show_controls, tip};
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
 use clap::{Arg, ArgMatches, Command, FromArgMatches, ValueEnum};
 use std::any::TypeId;

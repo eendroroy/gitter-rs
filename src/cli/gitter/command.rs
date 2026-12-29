@@ -1,5 +1,5 @@
 use super::Gitter;
-use crate::config::config;
+use crate::config::{self, Config};
 use clap::{Command, CommandFactory};
 
 const SEARCH: [&str; 1] = ["max_depth"];
@@ -16,6 +16,11 @@ pub fn command() -> Command {
 /// a command that has no use for it, such as `completion` when a shell starts.
 pub fn command_without_config() -> Command {
     build(false)
+}
+
+/// The configuration, or a message about a mistake in it.
+pub fn config() -> Result<&'static Config, &'static str> {
+    config::config(command_without_config)
 }
 
 fn build(with_config: bool) -> Command {

@@ -1,3 +1,7 @@
+mod command_line;
+
+pub use command_line::{command_line, gitter_line, show_controls};
+
 use colored::{Color, ColoredString, Colorize, Styles};
 use lazy_static::lazy_static;
 use std::io;

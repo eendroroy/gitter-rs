@@ -1,8 +1,9 @@
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::processor::helper::{
-    command, command_line, find_repos, find_script, render_template_args, run_per_repo,
+    command, find_repos, find_script, render_template_args, run_per_repo,
 };
 use crate::placeholder::processor::needed_for;
+use crate::style::command_line;
 use std::ffi::OsStr;
 
 pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArgs) {

@@ -1,9 +1,8 @@
-use super::command::command_without_config;
+use super::command::{command_without_config, config};
 use super::mistyped::similar;
-use crate::cli::processor::{gitter_line, show_controls};
 use crate::config::{self, Saved, as_argument};
 use crate::print_error;
-use crate::style::tip;
+use crate::style::{gitter_line, show_controls, tip};
 use clap::parser::ValueSource;
 use clap::{Arg, ArgMatches, Command};
 use std::ffi::OsString;
@@ -152,7 +151,7 @@ fn given(arg: &Arg, matches: [&ArgMatches; 2]) -> Option<OsString> {
 
 fn find(name: &str) -> &'static Saved {
     // A mistake in the file was reported before.
-    let config = config::config().ok();
+    let config = config().ok();
     let commands = config.map(|config| &config.commands);
     if let Some(saved) = commands.and_then(|commands| commands.get(name)) {
         return saved;

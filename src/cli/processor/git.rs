@@ -1,8 +1,7 @@
 use crate::cli::gitter::{GitArgs, OutputArgs, RepoArgs};
-use crate::cli::processor::helper::{
-    command, command_line, find_repos, render_template_args, run_per_repo,
-};
+use crate::cli::processor::helper::{command, find_repos, render_template_args, run_per_repo};
 use crate::placeholder::processor::needed_for;
+use crate::style::command_line;
 
 pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
     let args_template = args.args.join(" ");

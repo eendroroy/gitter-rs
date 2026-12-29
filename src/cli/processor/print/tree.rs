@@ -1,5 +1,5 @@
 use crate::cli::gitter::{BoolChoice, RepoArgs};
-use crate::repository::print_info::get_info_line;
+use crate::cli::processor::print::info::get_info_line;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::repository::sort::{BY_PATH, sort_template};
 use crate::style::{Palette, display_width, padding};

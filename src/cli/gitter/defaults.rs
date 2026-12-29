@@ -1,4 +1,5 @@
-use crate::config::{at_odds, config};
+use super::command::config;
+use crate::config::at_odds;
 use clap::parser::ValueSource;
 use clap::{Arg, ArgMatches, Command};
 use std::ffi::OsString;

@@ -1,5 +1,4 @@
-use crate::cli::gitter::{Completion, CompletionArgs, Shell, command, resolve_shell};
-use crate::config;
+use crate::cli::gitter::{Completion, CompletionArgs, Shell, command, config, resolve_shell};
 use clap::{Arg, Command, value_parser};
 
 pub fn completion(args: &CompletionArgs) {
@@ -33,7 +32,7 @@ pub fn completion(args: &CompletionArgs) {
 
 /// One line for each saved command: its name, a tab, and what it does.
 fn saved() {
-    let Ok(config) = config::config() else { return };
+    let Ok(config) = config() else { return };
     for (name, saved) in &config.commands {
         // The file can come from someone else, and this goes to the terminal. A name like an option
         // cannot be run.

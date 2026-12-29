@@ -28,15 +28,17 @@ run_per_repo              run the command in each repository, list failures
 | Directory in `src` | What it does |
 | --- | --- |
 | `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
-| `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
-| `config.rs` | The configuration files, of the user and in the current directory. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/gitter/check.rs` looks for mistakes in it for `gitter run --check`. `cli/gitter/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
+| `cli/processor` | The commands. `helper` has what they share, `print` what they print about a repository, and `report.rs` prints the rows and totals of `meta` and of failures. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
+| `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/gitter/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/gitter/check.rs` looks for mistakes in it for `gitter run --check`. `cli/gitter/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
 | `failed.rs` | Remembers where the last command failed, for `--failed`. |
 | `directory` | Finds repositories, and reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. |
-| `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters, sort orders, and the output of `list`. `helper` reads each detail with [git2](https://docs.rs/git2). |
+| `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters and sort orders. It does not print them: that is in `cli/processor/print`. `helper` reads each detail with [git2](https://docs.rs/git2). |
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |
 | `meta` | The metafile: its format, checks, reading and writing. |
 | `help` | The topics of `gitter help`. |
-| `style`, `macros` | Colors, column widths, and the macros `print_error!` and `print_warn!`. |
+| `style`, `macros` | Colors, column widths, how a command line is shown, and the macros `print_error!` and `print_warn!`. |
+
+The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The exceptions are `help`, which shows the options, and `placeholder` and `repository`, which need each other: placeholders show details of a repository, and a sort order can be a template.
 
 ## Things to know
 
@@ -54,9 +56,9 @@ Usually, a command gets the terminal itself, so it can use colors and ask for in
 
 Names, branches and commit messages come from other people, so they must not end up in shell code. `placeholder/shell` replaces each placeholder in code with a reference to an environment variable, `GITTER_PH_<n>`, and follows the quotes around it. Each family of shells has its own file, because their quoting differs. Only plain numbers are pasted. `helper/shell_code.rs` finds the code in `gitter exec sh -c '...'`, which is treated the same way.
 
-Saved commands do run, so `config.rs` reads them only from the directory of the user and from `.gitter/config.toml` in the current directory, never from the repositories it finds. The second file can come from someone else: its commands run only with `gitter run`, and `gitter` says if one changes a command of the user. The Tab key only reads names and descriptions, and the completion scripts must treat them as plain text.
+Saved commands do run, so `config/files.rs` reads them only from the directory of the user and from `.gitter/config.toml` in the current directory, never from the repositories it finds. The second file can come from someone else: its commands run only with `gitter run`, and `gitter` says if one changes a command of the user. The Tab key only reads names and descriptions, and the completion scripts must treat them as plain text.
 
-Its defaults count at once, so `refuse_unsafe_defaults` in `config.rs` refuses those that could run a program or overwrite a file. Text from a configuration file can also have control characters, which a terminal would follow: print it with `show_controls`.
+Its defaults count at once, so `refuse_unsafe_defaults` in `config/defaults.rs` refuses those that could run a program or overwrite a file. Text from a configuration file can also have control characters, which a terminal would follow: print it with `show_controls`.
 
 A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace and values that Git would read as options, and `check_target` refuses to clone through a symbolic link or into a Git directory.
 
@@ -90,4 +92,4 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 1. Add it to the arguments in `cli/gitter`. The text of its doc comment is its help.
 2. Common options appear in the help of every command. If yours makes no difference to some, hide it there in `command.rs`.
 3. Add it to [options](options.md) or [commands](commands.md), and a common one also to [configuration file](configuration.md#saved-commands).
-4. If a command can have a default for it, add it to `COMMAND_DEFAULTS` in `config.rs` and to [defaults for one command](configuration.md#defaults-for-one-command). Leave out options that choose repositories, or that delete or overwrite something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.
+4. If a command can have a default for it, add it to `COMMAND_DEFAULTS` in `config/defaults.rs` and to [defaults for one command](configuration.md#defaults-for-one-command). Leave out options that choose repositories, or that delete or overwrite something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.

@@ -31,9 +31,9 @@ use clap::{Parser, Subcommand};
 
 pub use attached_values::{argv, parse_args};
 pub use bool_choice::BoolChoice;
-pub use check::{check_saved, check_template, first_line};
+pub use check::check_saved;
 pub use color_choice::ColorChoice;
-pub use command::{command, command_without_config};
+pub use command::{command, command_without_config, config};
 pub use completion_args::{Completion, CompletionArgs};
 pub use fetch_args::FetchArgs;
 pub use help_args::{HelpArgs, HelpTopic};

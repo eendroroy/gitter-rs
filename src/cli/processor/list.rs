@@ -1,11 +1,8 @@
 use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, ListArgs, RepoArgs};
 use crate::cli::processor::helper::{fetch, find_repos, note_if_none, warn_unknown_placeholders};
-use crate::repository::json::to_json;
+use crate::cli::processor::print::{print_details, print_info_line, print_tree, to_json};
 use crate::repository::needed::Needed;
-use crate::repository::print_details::print_details;
-use crate::repository::print_info::print_info_line;
-use crate::repository::print_tree::print_tree;
 use crate::style::Palette;
 use anstream::println;
 

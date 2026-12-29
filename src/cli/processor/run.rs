@@ -1,8 +1,11 @@
-use crate::cli::gitter::{RunArgs, expand};
-use crate::cli::processor::helper::{command_line, gitter_line, show_controls};
+use crate::cli::gitter::{
+    RunArgs, check_saved, command_without_config, config as current_config, expand,
+};
 use crate::config::{self, LOCAL_PATH};
 use crate::print_error;
-use crate::style::{ERROR, display_width, padding, reason, tip};
+use crate::style::{
+    ERROR, command_line, display_width, gitter_line, padding, reason, show_controls, tip,
+};
 use anstream::{eprintln, println};
 use colored::Colorize;
 use std::fs::{self, OpenOptions};
@@ -19,7 +22,7 @@ pub fn run(args: &RunArgs, dry_run: bool) {
         return check();
     }
     // A mistake in a file was reported before.
-    let Ok(config) = config::config() else { return };
+    let Ok(config) = current_config() else { return };
     let commands = &config.commands;
     if commands.is_empty() {
         let user = config.global_commands_file().map(|path| format!(" or {}", path.display()));
@@ -66,7 +69,7 @@ pub fn run(args: &RunArgs, dry_run: bool) {
 /// Lists the mistakes in both files, and exits with status 1 if there are any.
 fn check() {
     let mut count = 0;
-    for (path, problems) in config::check() {
+    for (path, problems) in config::check(&command_without_config(), check_saved) {
         let shown = path.display();
         match problems.as_deref() {
             None => println!("{shown}: {}", "not there".dimmed()),

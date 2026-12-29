@@ -1,8 +1,7 @@
-use crate::cli::processor::show_controls;
 use crate::placeholder::processor::{render_placeholders, tags, unknown_placeholders};
 use crate::print_error;
 use crate::repository::repositories::Properties;
-use crate::style::tip;
+use crate::style::{show_controls, tip};
 
 /// Also decides between repositories that are equal by another order.
 pub const BY_PATH: &str = "{_nesting_}{_path:r_}{_name_}";

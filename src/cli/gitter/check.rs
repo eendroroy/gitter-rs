@@ -3,10 +3,8 @@ use super::command::command_without_config;
 use super::saved::expand;
 use super::unused::{merge_how, reject_unused};
 use super::{Gitter, RepoArgs};
-use crate::config::Saved;
-use crate::placeholder::processor::unknown_placeholders;
+use crate::config::{Saved, check_template, first_line};
 use crate::repository::filter_repositories::check_filter;
-use crate::repository::sort::check_sort;
 use clap::FromArgMatches;
 use clap::error::ErrorKind;
 use std::ffi::OsString;
@@ -26,7 +24,9 @@ fn parse(saved: &Saved) -> Result<Option<RepoArgs>, String> {
     let parse = |args: &[OsString]| {
         command_without_config().try_get_matches_from(expand_attached_values(args.to_vec()))
     };
-    let is_incomplete = |result: &Result<_, clap::Error>| matches!(result, Err(e) if e.kind() == ErrorKind::MissingRequiredArgument);
+    let is_incomplete = |result: &Result<_, clap::Error>| {
+        result.as_ref().is_err_and(|e| e.kind() == ErrorKind::MissingRequiredArgument)
+    };
     let mut matches = parse(&args);
     // What is missing can follow when it is run: `gitter run test -- cargo test`. Any text does here,
     // and no command needs more than a label and a repository.
@@ -56,23 +56,4 @@ fn check_values(repo: &RepoArgs) -> Vec<String> {
     let templates = [("info-template", &repo.info_template), ("sort", &repo.sort)];
     let templates = templates.into_iter().filter_map(|(name, value)| check_template(name, value));
     filter.into_iter().chain(templates).collect()
-}
-
-/// What is wrong with the value of `sort` or `info-template`.
-pub fn check_template(name: &str, value: &str) -> Option<String> {
-    if name == "sort"
-        && let Err(problem) = check_sort(value)
-    {
-        return Some(format!("invalid sort order: {problem}"));
-    }
-    let unknown = unknown_placeholders(value);
-    let word = if unknown.len() == 1 { "placeholder" } else { "placeholders" };
-    (!unknown.is_empty()).then(|| format!("unknown {word} {} in `{name}`", unknown.join(", ")))
-}
-
-/// The problem in an error of clap, without the usage and tips below it.
-pub fn first_line(error: &clap::Error) -> String {
-    let message = error.to_string();
-    let first = message.lines().next().unwrap_or_default();
-    first.trim_start_matches("error: ").to_string()
 }
