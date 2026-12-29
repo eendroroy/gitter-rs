@@ -38,4 +38,4 @@ A command that can change something has `--dry-run`, or changes nothing until yo
 | [`gitter help [COMMAND]`](commands.md#show-help) | Explains `gitter` or a command, as `--help` does | Nothing |
 | `gitter help <TOPIC>` | Explains `placeholders`, `filters`, `gitterignore`, `completions` or `config` | Nothing |
 
-`--fetch` with `list`, `tidy`, `meta` and `meta status` runs `git fetch` in the repositories first. For the options that many commands share, such as `--filter`, see [the options](options.md).
+`--fetch` with `list`, `tidy`, `meta` and `meta status` runs `git fetch` first, with a `--filter` such as `name:api` only in the repositories that match. For the options that many commands share, such as `--filter`, see [the options](options.md).

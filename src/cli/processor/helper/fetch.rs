@@ -21,11 +21,11 @@ pub struct Fetch {
 
 /// With `--fetch`, runs `git fetch` in the repositories that were `found` below `base`, and in
 /// `more`. One that fails is only a warning, as its details can still be shown.
-pub fn fetch(Fetch { args, more }: Fetch, found: &[PathBuf], base: &Path) {
+pub fn fetch(Fetch { args, more }: &Fetch, found: &[PathBuf], base: &Path) {
     if !args.fetch {
         return;
     }
-    let mut dirs = [found, &more].concat();
+    let mut dirs = [found, more].concat();
     dirs.sort();
     dirs.dedup();
     // Linked worktrees share what is fetched, so once is enough, and more would wait for a lock.

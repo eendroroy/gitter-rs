@@ -26,6 +26,11 @@ impl Filter {
         self.0.needed()
     }
 
+    /// Whether the filter can choose where to fetch, as fetching does not change what it reads.
+    pub fn before_fetch(&self) -> bool {
+        !self.needed().can_change_by_fetch()
+    }
+
     pub fn matches(&self, props: &Properties) -> bool {
         self.0.evaluate(props)
     }

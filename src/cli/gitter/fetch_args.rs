@@ -3,8 +3,9 @@ use clap::Args;
 
 #[derive(Args, Debug, Clone, Copy, Default)]
 pub struct FetchArgs {
-    /// Run `git fetch` in all repositories first, to compare with what the remotes have now
+    /// Run `git fetch` in the repositories first, to compare with what the remotes have now
     ///
+    /// Only in those that `--filter` selects, unless fetching can change that, as with `behind:`.
     /// 8 at once, or as many as --jobs before the command says. --timeout works too.
     #[arg(long)]
     pub fetch: bool,

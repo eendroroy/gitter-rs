@@ -26,6 +26,22 @@ impl Needed {
 
     pub const ALL: Needed = Needed((1 << 16) - 1);
 
+    /// What `git fetch` does not change, so it can be read before. Only add what surely belongs here:
+    /// anything else is read after. In a mirror, a fetch can also create or delete the branch that
+    /// is checked out, but that is rare.
+    const SAME_AFTER_FETCH: Needed = Needed(
+        Self::REMOTE.0
+            | Self::BRANCH.0
+            | Self::DIRTY.0
+            | Self::LANGUAGE.0
+            | Self::USER.0
+            | Self::LABELS.0,
+    );
+
+    pub fn can_change_by_fetch(self) -> bool {
+        !self.without(Self::SAME_AFTER_FETCH).is_empty()
+    }
+
     pub fn has(self, other: Needed) -> bool {
         self.0 & other.0 != 0
     }

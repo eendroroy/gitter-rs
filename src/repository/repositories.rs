@@ -81,15 +81,21 @@ where
 
 impl Repositories {
     /// Cheap fields needed by the filter are computed first; the rest (`display`) only for repositories that pass.
+    /// `fetch` gets the directories to fetch in: those that pass, if fetching cannot change that, or else all.
     pub async fn new(
         repositories: Vec<PathBuf>,
         path: &Path,
         filter: Option<&Filter>,
         display: Needed,
         labels: Labels,
+        fetch: impl Fn(&[PathBuf]),
     ) -> Self {
         let base_path = path.to_owned();
         let first = filter.map_or(display, Filter::needed);
+        let filter_first = filter.is_some_and(Filter::before_fetch);
+        if !filter_first {
+            fetch(&repositories);
+        }
 
         let (mut props, mut unreadable) =
             run_bounded(repositories, path, PathBuf::as_path, move |repo| {
@@ -104,6 +110,9 @@ impl Repositories {
         if let Some(filter) = filter {
             undecided = std::mem::take(&mut unreadable);
             props.retain(|p| filter.matches(p));
+        }
+        if filter_first {
+            fetch(&props.iter().map(|p| p.repo_path.clone()).collect::<Vec<_>>());
         }
 
         let remaining = display.without(first);

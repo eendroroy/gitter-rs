@@ -70,12 +70,10 @@ pub async fn find_repos_with(
         Labels::new()
     };
 
-    // After all that can stop the command, and before anything is read. Not only where the filter
-    // matches, as `behind:` needs what this gets.
-    fetch(to_fetch, &repositories, &base_path);
-
+    // From here on, nothing stops the command, so it can fetch.
+    let fetch = |dirs: &[PathBuf]| fetch(&to_fetch, dirs, &base_path);
     let mut repos =
-        Repositories::new(repositories, &base_path, filter.as_ref(), display, labels).await;
+        Repositories::new(repositories, &base_path, filter.as_ref(), display, labels, fetch).await;
     repos.unopened = found.unopened.into_iter().map(|dir| dir.path).collect();
 
     repos.sort(sort, repo.reverse);

@@ -17,8 +17,9 @@ cli/processor             one function per command
 find_repos                one search for each command, in this order:
    │  search              follow .gitterignore, warn about what cannot be opened
    │  --failed            keep only those in which the last command failed
-   │  --fetch             fetch in what is left, for list, tidy and meta status
    │  read and filter     first what the filter needs, then the rest for those that match
+   │  --fetch             for list, tidy and meta status: after the filter, or before it if
+   │                      fetching can change what the filter reads
    │  sort, measure       the widths of the columns
    ▼
 placeholder               fill in {_name_} and the others
@@ -59,6 +60,8 @@ The parts depend on each other in one direction: `cli` uses all others, and none
 ### Only what is needed is read
 
 Some details are slow to get: the size, the languages, or whether there are uncommitted changes. `Needed` is a set of flags for such groups. The templates, the filter and the command say which they use, and only those are read. The filter comes first: what it needs is read for all repositories, and the rest only for those that match. `list --long` and `list --json` read everything.
+
+`SAME_AFTER_FETCH` next to `Needed` lists what `git fetch` does not change: remotes, the branch, uncommitted changes, languages, the user and labels. A filter that needs only these chooses where `--fetch` fetches. Anything not in the list counts as changed, so a new detail is safe without doing anything.
 
 Up to 20 repositories are read at once, on the thread pool of Tokio. `--jobs` has nothing to do with this: it sets how many commands run at once.
 
@@ -104,7 +107,7 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 **Add a filter**
 
 1. Add it to `FilterType` in `repository/filter_repositories/clause.rs`, and follow the compiler to where it is parsed there, and compared in `matching.rs`.
-2. Name the details it reads, so that they are there when the filter runs.
+2. Name the details it reads, so that they are there when the filter runs. If `git fetch` can never change them, they may go into `SAME_AFTER_FETCH` in `needed.rs`.
 3. Add it to `help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`.
 
 **Add an option**

@@ -521,6 +521,40 @@ mod long {
     }
 
     #[test]
+    fn a_filter_chooses_where_to_fetch() {
+        let root = workspace("fetch-filter");
+        for name in ["one", "two", "a/b/deep"] {
+            let repo = repository(&root, name);
+            git(&repo, &["commit", "-q", "--allow-empty", "-m", "one"]);
+            git(&repo, &["remote", "add", "origin", &format!("/nothing/{name}.git")]);
+        }
+        fs::write(root.join("one/new"), "").unwrap();
+        git(&root.join("one"), &["checkout", "-q", "-b", "topic"]);
+        assert_eq!(gitter(&root, &["-d4", "meta", "dump"]).0, 0);
+        assert_eq!(gitter(&root, &["meta", "label", "team", "one"]).0, 0);
+
+        // The deep one is recorded, but the search does not find it.
+        for command in [&["ls"][..], &["tidy"], &["meta", "status"]] {
+            let fetched = |filter: &str| {
+                let args = [&["-d1", "-f", filter], command, &["--fetch"]].concat();
+                let err = gitter(&root, &args).2;
+                ["./one", "./two", "./a/b/deep"]
+                    .map(|repo| err.contains(&format!("{repo} not fetched")))
+            };
+            let meta = command[0] == "meta";
+            for filter in ["name:one", "dirty:", "branch:topic", "label:team", "remote:+one.git"] {
+                assert_eq!(fetched(filter), [true, false, false], "{command:?} {filter}");
+            }
+            assert_eq!(fetched("name:deep"), [false, false, meta], "{command:?}");
+            // Known only after fetching.
+            for filter in ["behind:", "!ahead:", "name:one && behind:", "active:<1d"] {
+                assert_eq!(fetched(filter), [true, true, meta], "{command:?} {filter}");
+            }
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn nothing_is_fetched_if_the_command_cannot_go_on() {
         let root = behind("fetch-stops");
         git(&root.join("other"), &["remote", "set-url", "origin", "../gone.git"]);

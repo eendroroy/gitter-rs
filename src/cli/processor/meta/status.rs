@@ -1,7 +1,9 @@
 use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::address::without_password;
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
-use crate::cli::processor::helper::{Fetch, directory_or_exit, find_repos_with, warn_undecided};
+use crate::cli::processor::helper::{
+    Fetch, directory_or_exit, filter_or_exit, find_repos_with, warn_undecided,
+};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{Metadata, same_url};
 use crate::println;
@@ -18,13 +20,16 @@ use std::path::Path;
 pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     let recorded = load_or_fail(file).repos;
     let base = directory_or_exit(repo);
+    // As in `find_repos_with`: the filter chooses where to fetch, unless fetching can change it.
+    let filter_first = filter_or_exit(repo).is_none_or(|filter| filter.before_fetch());
+    let chosen = filter_first.then(|| matching(repo, &recorded));
+    let to_fetch = chosen.as_ref().unwrap_or(&recorded);
     let fetch = Fetch {
         args: args.fetch,
-        more: recorded.iter().map(|meta| base.join(&meta.path)).collect(),
+        more: to_fetch.iter().map(|meta| base.join(&meta.path)).collect(),
     };
-    // Before `matching`, as the filter needs what this fetches.
     let found = find_repos_with(repo, file, fetch, false, Needed::NONE).await;
-    let repos = matching(repo, &recorded);
+    let repos = chosen.unwrap_or_else(|| matching(repo, &recorded));
     let untracked = untracked(&found, &recorded, &base);
 
     if args.json {
