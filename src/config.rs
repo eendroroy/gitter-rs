@@ -4,7 +4,7 @@
 //! saved command. It can come from someone else, so its commands run only through `gitter run`, and it is
 //! never searched for in other directories.
 
-use crate::cli::gitter::command_without_config;
+use crate::cli::gitter::{check_saved, check_template, command_without_config, first_line};
 use crate::repository::sort::sort_names;
 use crate::style::reason;
 use serde::Deserialize;
@@ -188,28 +188,106 @@ fn load() -> Result<Config, String> {
 
 /// One file, or an empty configuration if it is not there.
 fn read(path: &Path) -> Result<Config, String> {
+    let (config, problems) = read_all(path)?.unwrap_or_default();
+    match problems.first() {
+        None => Ok(config),
+        Some(problem) => {
+            Err(format!("invalid configuration {}: {}", path.display(), problem.trim_end()))
+        }
+    }
+}
+
+/// What is valid in a file, and all mistakes in it except those in saved commands. `None` if it is
+/// not there, and a message if it cannot be read.
+fn read_all(path: &Path) -> Result<Option<(Config, Vec<String>)>, String> {
     let content = match std::fs::read_to_string(path) {
         Ok(content) => content,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Config::default()),
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
         Err(e) => return Err(format!("cannot read {}: {}", path.display(), reason(&e))),
     };
-    let invalid = |e: String| format!("invalid configuration {}: {}", path.display(), e.trim_end());
-    let mut config: Config = toml::from_str(&content).map_err(|e| invalid(e.to_string()))?;
+    let mut config: Config = match toml::from_str(&content) {
+        Ok(config) => config,
+        Err(e) => return Ok(Some((Config::default(), vec![e.to_string()]))),
+    };
+    let mut problems = Vec::new();
     if config.misplaced.is_some() {
-        let problem = format!("`ignore-global` only works below [local.config] in {LOCAL_PATH}");
-        return Err(invalid(problem));
+        problems.push(format!("`ignore-global` only works below [local.config] in {LOCAL_PATH}"));
     }
     if let Some(local) = config.local.take().filter(|_| path == Path::new(LOCAL_PATH)) {
-        config.ignore_global = local_config(local).map_err(invalid)?;
+        match local_config(local) {
+            Ok(value) => config.ignore_global = value,
+            Err(problem) => problems.push(problem),
+        }
     }
-    config.command_defaults = take_command_defaults(&mut config.defaults).map_err(invalid)?;
-    for (name, value) in &mut config.defaults {
-        *value = Value::String(check_default(name, value).map_err(invalid)?);
+    config.command_defaults = take_command_defaults(&mut config.defaults, &mut problems);
+    for (name, value) in std::mem::take(&mut config.defaults) {
+        match check_default(&name, &value) {
+            Ok(text) => {
+                config.defaults.insert(name, Value::String(text));
+            }
+            Err(problem) => problems.push(problem),
+        }
     }
     for saved in config.commands.values_mut() {
         saved.file = path.to_path_buf();
     }
-    Ok(config)
+    Ok(Some((config, problems)))
+}
+
+/// Both files with all mistakes in them, or `None` for one that is not there. This is stricter than
+/// what stops a command: it also looks into saved commands, and for unknown placeholders.
+pub fn check() -> Vec<(PathBuf, Option<Vec<String>>)> {
+    let read = |path: &Path| match read_all(path) {
+        Ok(None) => (Config::default(), None),
+        Ok(Some((config, mut problems))) => {
+            problems.extend(check_templates(&config));
+            (config, Some(problems))
+        }
+        Err(problem) => (Config::default(), Some(vec![problem])),
+    };
+    let add_commands = |config: &Config, problems: &mut Option<Vec<String>>| {
+        for (name, saved) in &config.commands {
+            let found = check_saved(saved).into_iter();
+            let found = found.map(|problem| format!("in [commands.{name}], {problem}"));
+            problems.get_or_insert_default().extend(found);
+        }
+    };
+
+    let (mut local, mut local_problems) = read(Path::new(LOCAL_PATH));
+    let mut files = Vec::new();
+    if let Some(path) = path() {
+        let (mut global, mut problems) = read(&path);
+        add_commands(&global, &mut problems);
+        files.push((path, problems));
+        if !local.ignores_global("commands") {
+            for (name, saved) in &mut local.commands {
+                if let Some(global) = global.commands.remove(name) {
+                    saved.fill_from(global);
+                }
+            }
+        }
+    }
+    add_commands(&local, &mut local_problems);
+    files.insert(0, (PathBuf::from(LOCAL_PATH), local_problems));
+    files
+}
+
+/// Unknown placeholders in the defaults.
+fn check_templates(config: &Config) -> Vec<String> {
+    let commands = config.command_defaults.iter();
+    let commands =
+        commands.map(|(name, table)| (format!("[defaults.{}]", name.replace(' ', ".")), table));
+    let mut problems = Vec::new();
+    for (section, table) in
+        [("[defaults]".to_string(), &config.defaults)].into_iter().chain(commands)
+    {
+        for name in ["info-template", "sort"] {
+            let value = table.get(name).and_then(Value::as_str);
+            let problem = value.and_then(|value| check_template(name, value));
+            problems.extend(problem.map(|problem| format!("in {section}, {problem}")));
+        }
+    }
+    problems
 }
 
 /// Returns `ignore-global` from the section `[local.config]`, once it is checked.
@@ -244,8 +322,12 @@ fn check_ignore_global(value: &Value) -> Result<(), String> {
     }
 }
 
-/// Takes the sections for one command out of `[defaults]`, once they are checked.
-fn take_command_defaults(defaults: &mut Table) -> Result<BTreeMap<String, Table>, String> {
+/// Takes the sections for one command out of `[defaults]`, and adds the mistakes in them to
+/// `problems`.
+fn take_command_defaults(
+    defaults: &mut Table,
+    problems: &mut Vec<String>,
+) -> BTreeMap<String, Table> {
     let is_section =
         |(name, value): &(String, Value)| value.is_table() && !DEFAULTS.contains(&name.as_str());
     let (mut sections, others): (Vec<_>, Vec<_>) =
@@ -259,7 +341,8 @@ fn take_command_defaults(defaults: &mut Table) -> Result<BTreeMap<String, Table>
         let known = COMMAND_DEFAULTS.iter().find(|(name, _)| *name == command);
         let Some((_, possible)) = known else {
             let names = COMMAND_DEFAULTS.map(|(name, _)| name.replace(' ', "."));
-            return Err(format!("{section} is not for one of {}", names.join(", ")));
+            problems.push(format!("{section} is not for one of {}", names.join(", ")));
+            continue;
         };
         if command == "meta" {
             let (below, own): (Vec<_>, Vec<_>) =
@@ -267,20 +350,21 @@ fn take_command_defaults(defaults: &mut Table) -> Result<BTreeMap<String, Table>
             sections.extend(below.into_iter().map(|(name, value)| (format!("meta {name}"), value)));
             table = own.into_iter().collect();
         }
-        for (name, value) in &table {
-            if !possible.contains(&name.as_str()) {
-                let possible = possible.join(", ");
-                return Err(format!("`{name}` in {section} is not one of {possible}"));
-            }
-            check_command_default(&command, &section, name, value)?;
-        }
+        table.retain(|name, value| {
+            let result = if possible.contains(&name) {
+                check_command_default(&command, &section, name, value)
+            } else {
+                Err(format!("`{name}` in {section} is not one of {}", possible.join(", ")))
+            };
+            result.map_err(|problem| problems.push(problem)).is_ok()
+        });
         let formats: Vec<_> = is_on(&table).filter(|name| FORMATS.contains(name)).collect();
         if let [one, other, ..] = formats[..] {
-            return Err(format!("in {section}, `{one}` and `{other}` are different formats"));
+            problems.push(format!("in {section}, `{one}` and `{other}` are different formats"));
         }
         checked.insert(command, table);
     }
-    Ok(checked)
+    checked
 }
 
 /// The flags that are on.
@@ -345,11 +429,7 @@ fn check_value(section: &str, name: &str, value: &Value) -> Result<String, Strin
     let args = ["gitter".to_string(), format!("--{name}={text}"), "list".to_string()];
     match command_without_config().try_get_matches_from(args) {
         Ok(_) => Ok(text),
-        Err(e) => {
-            let message = e.to_string();
-            let first = message.lines().next().unwrap_or_default();
-            Err(format!("in {section}, {}", first.trim_start_matches("error: ")))
-        }
+        Err(e) => Err(format!("in {section}, {}", first_line(&e))),
     }
 }
 
@@ -461,7 +541,9 @@ mod tests {
 
     fn check_usual_defaults(example: &str) {
         let mut example: Config = toml::from_str(example).unwrap();
-        let commands = take_command_defaults(&mut example.defaults).unwrap();
+        let mut problems = Vec::new();
+        let commands = take_command_defaults(&mut example.defaults, &mut problems);
+        assert!(problems.is_empty(), "{problems:?}");
         // The flags are off, and the numbers of jobs are the ones in `main` and `meta sync`.
         for (command, defaults) in &commands {
             for (name, value) in defaults {

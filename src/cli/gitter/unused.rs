@@ -8,11 +8,11 @@ use std::process;
 /// These change nothing by mistake, so every command takes them.
 const HARMLESS: [&str; 3] = ["directory", "color", "no_defaults"];
 
-/// Exits with a message if a common option was given that the command does not use. Ignoring it
+/// Returns an error if a common option was given that the command does not use. Ignoring it
 /// could do damage: `gitter -f name:api meta remove web` would remove `web`. `command` hides these
 /// options from the help. Defaults from a configuration file are not meant for one command.
 /// Returns the names of the command.
-pub fn reject_unused(matches: &ArgMatches) -> String {
+pub fn reject_unused(matches: &ArgMatches) -> Result<String, Unused> {
     let root = command();
     let json_before = matches.get_flag("json");
     let (mut command, mut matches) = (&root, matches);
@@ -23,14 +23,14 @@ pub fn reject_unused(matches: &ArgMatches) -> String {
         path = format!("{path} {name}");
     }
     let is_common = |id: &str| root.get_arguments().any(|arg| arg.get_id() == id);
-    let unused = command.get_arguments().filter(|arg| arg.is_hide_set()).find(|arg| {
+    let found = command.get_arguments().filter(|arg| arg.is_hide_set()).find(|arg| {
         let id = arg.get_id().as_str();
         is_common(id)
             && !HARMLESS.contains(&id)
             && matches.value_source(id) == Some(ValueSource::CommandLine)
     });
-    if let Some(option) = unused.and_then(|arg| arg.get_long()) {
-        stop(&path, option, &format!("see `gitter help{path}`"));
+    if let Some(option) = found.and_then(|arg| arg.get_long()) {
+        return Err(unused(&path, option, &format!("see `gitter help{path}`")));
     }
     let given = |id: &str| matches!(matches.try_get_one::<bool>(id), Ok(Some(true)));
     let format = match path.as_str() {
@@ -50,20 +50,20 @@ pub fn reject_unused(matches: &ArgMatches) -> String {
         ] {
             if matches.value_source(id) == Some(ValueSource::CommandLine) {
                 let advice = "it is for the lines about each repository, which are not shown";
-                stop(&format!("{path} --{format}"), option, advice);
+                return Err(unused(&format!("{path} --{format}"), option, advice));
             }
         }
     }
-    path
+    Ok(path)
 }
 
 /// Brings together the options for how to run that come before the command and those after it, in
-/// `cli.how` or in the command of `meta`. Exits with a message if the command does not use one:
+/// `cli.how` or in the command of `meta`. Returns an error if the command does not use one:
 /// without `--dry-run`, it would run for real.
-pub fn merge_how(cli: &mut Gitter, path: &str) {
+pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
     let how = &mut cli.how;
     let own = match &mut cli.command {
-        None => return,
+        None => return Ok(()),
         Some(GitterCommand::Git(args)) => args.how,
         Some(GitterCommand::Exec(args)) => args.how,
         Some(GitterCommand::Bash(args)) => args.how,
@@ -72,7 +72,8 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
         Some(GitterCommand::List(args)) if how.json => {
             let other = [(args.long, "long"), (args.tree, "tree")];
             if let Some((_, other)) = other.into_iter().find(|(given, _)| *given) {
-                stop(&format!("{path} --{other}"), "json", "they are different formats");
+                let advice = "they are different formats";
+                return Err(unused(&format!("{path} --{other}"), "json", advice));
             }
             args.json = true;
             how.json = false;
@@ -87,12 +88,12 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
                 }
                 GitterCommand::Meta(args) => {
                     if let Err(option) = args.merge(how) {
-                        stop(path, option, &format!("see `gitter help{path}`"));
+                        return Err(unused(path, option, &format!("see `gitter help{path}`")));
                     }
                 }
                 _ => {}
             }
-            let unused = [
+            let options = [
                 (how.dry_run, "dry-run", "it only shows something, and changes nothing"),
                 (
                     how.jobs.is_some(),
@@ -104,10 +105,10 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
                 (how.plain, "plain", RUNS),
                 (how.json, "json", "it is for commands that list or run something"),
             ];
-            if let Some((_, option, advice)) = unused.into_iter().find(|(given, ..)| *given) {
-                stop(path, option, advice);
+            if let Some((_, option, advice)) = options.into_iter().find(|(given, ..)| *given) {
+                return Err(unused(path, option, advice));
             }
-            return;
+            return Ok(());
         }
     };
     how.dry_run |= own.dry_run;
@@ -116,11 +117,27 @@ pub fn merge_how(cli: &mut Gitter, path: &str) {
     how.timeout = own.timeout.or(how.timeout);
     how.plain |= own.plain;
     how.json |= own.json;
+    Ok(())
 }
 
 const RUNS: &str = "it is for git, exec, bash and script";
 
-fn stop(path: &str, option: &str, advice: &str) -> ! {
-    print_error!("`gitter{path}` does not use --{option}{}", tip(advice));
-    process::exit(2);
+/// An option that the command does not use.
+pub struct Unused {
+    pub problem: String,
+    advice: String,
+}
+
+impl Unused {
+    pub fn exit(self) -> ! {
+        print_error!("{}{}", self.problem, tip(&self.advice));
+        process::exit(2);
+    }
+}
+
+fn unused(path: &str, option: &str, advice: &str) -> Unused {
+    Unused {
+        problem: format!("`gitter{path}` does not use --{option}"),
+        advice: advice.to_string(),
+    }
 }

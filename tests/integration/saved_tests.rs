@@ -262,6 +262,96 @@ fn commands_can_have_their_own_defaults() {
     fs::remove_dir_all(root).unwrap();
 }
 
+#[test]
+fn check_lists_all_mistakes() {
+    let root = workspace("check", "");
+    let global = root.join("config/gitter/config.toml").display().to_string();
+    fs::create_dir_all(root.join("ws/.gitter")).unwrap();
+    let local = |config: &str| fs::write(root.join("ws/.gitter/config.toml"), config).unwrap();
+    let check = || {
+        let (status, out, err) = gitter(&root, &["run", "--check"]);
+        assert_eq!(err, "");
+        (status, out)
+    };
+    assert_eq!(check(), (0, format!(".gitter/config.toml: not there\n{global}: ok\n")));
+
+    // Not only the first mistake, and also those that only a saved command would run into.
+    write(
+        &root,
+        "[defaults]\nsort = \"nme\"\ninfo-template = \"{_nme_}\"\n\
+         [defaults.list]\nlong = 1\nfilter = \"x\"\n[defaults.ls]\ntree = true\n\
+         [commands.a]\nrun = [\"pull\"]\n\
+         [commands.b]\nfilter = \"nam:x\"\nrun = [\"git\", \"pull\"]\n\
+         [commands.c]\njobs = 2\nrun = [\"list\"]\n\
+         [commands.d]\nmax-deph = 2\nrun = [\"ls\"]\n\
+         [commands.e]\nrun = [\"list\", \"--tre\"]\n\
+         [commands.f]\nabout = \"x\"\n\
+         [commands.g]\nsort = \"nme\"\nrun = [\"ls\"]\n\
+         [commands.h]\nfilter = \"name:x\"\nrun = [\"meta\", \"remove\", \"x\"]\n\
+         [commands.fine]\nrun = [\"exec\"]\n\
+         [commands.help]\nrun = [\"list\", \"--help\"]\n",
+    );
+    let (status, out) = check();
+    assert_eq!(status, 1);
+    assert!(out.contains(&format!("{global}: 13 mistakes\n")), "{out}");
+    for expected in [
+        "in [defaults], invalid sort order: nme",
+        "in [defaults], unknown placeholder {_nme_} in `info-template`",
+        "in [defaults.list], `long` needs true or false",
+        "`filter` in [defaults.list] is not one of long",
+        "[defaults.ls] is not for one of list",
+        "in [commands.a], `pull` is not a command of gitter",
+        "in [commands.b], invalid filter: unknown prefix `nam:`",
+        "in [commands.c], `gitter list` does not use --jobs",
+        "in [commands.d], unknown option `max-deph`, did you mean `max-depth`?",
+        "in [commands.e], unexpected argument '--tre' found",
+        "in [commands.f], `run` is missing or empty",
+        "in [commands.g], invalid sort order: nme",
+        "in [commands.h], `gitter meta remove` does not use --filter",
+    ] {
+        assert!(out.contains(&format!("\n  {expected}")), "{expected}: {out}");
+    }
+    // Other commands stop at the first one, and say how to see all.
+    let (status, _, err) = gitter(&root, &["ls"]);
+    assert!(
+        status == 2 && err.ends_with("tip: `gitter run --check` lists all mistakes\n"),
+        "{err}"
+    );
+
+    // A local command can take what it does not set from the global one, unless that is ignored.
+    write(&root, "[commands.x]\nrun = [\"ls\"]\n");
+    local("[commands.x]\nreverse = true\n");
+    assert_eq!(check(), (0, format!(".gitter/config.toml: ok\n{global}: ok\n")));
+    local("[local.config]\nignore-global = true\n[commands.x]\nreverse = true\n");
+    let missing = "1 mistake\n  in [commands.x], `run` is missing or empty\n";
+    assert_eq!(check(), (1, format!(".gitter/config.toml: {missing}{global}: ok\n")));
+
+    // It runs nothing, and also works with a file that is no TOML.
+    local("[commands.x]\nrun = [\"exec\", \"touch\", \"RAN\"]\n");
+    assert_eq!(check().0, 0);
+    assert!(!root.join("ws/api/RAN").exists());
+    local("x = [\n");
+    let (status, out) = check();
+    assert!(status == 1 && out.contains("unclosed array"), "{out}");
+
+    // Nor can it be read if it is a directory. Nothing runs then, as defaults could be missing.
+    local("");
+    let file = root.join("config/gitter/config.toml");
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    let (status, out) = check();
+    let problem = format!("cannot read {global}: ");
+    assert!(status == 1 && out.contains(&format!("{global}: 1 mistake\n  {problem}")), "{out}");
+    let (status, out, err) = gitter(&root, &["ls"]);
+    assert_eq!((status, out.as_str()), (2, ""));
+    assert!(err.starts_with(&format!("error: {problem}")), "{err}");
+
+    let err = gitter(&root, &["-j2", "run", "--check"]).2;
+    assert!(err.contains("`gitter run --check` does not use --jobs"), "{err}");
+    assert_eq!(gitter(&root, &["run", "x", "--check"]).0, 2);
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// Each command takes each option that can have a default for it.
 #[test]
 fn all_possible_defaults_of_commands_work() {
@@ -559,6 +649,7 @@ fn init_creates_the_configuration_files() {
     }
     assert_eq!(gitter(&root, &["ls"]), before);
     // The examples work as they are.
+    assert_eq!(gitter(&root, &["run", "--check"]).0, 0);
     let (status, list, err) = gitter(&root, &["run"]);
     assert_eq!((status, err.as_str(), list.lines().count()), (0, "", 1), "{list}");
     assert_eq!(gitter(&root, &["run", "update", "-n"]).0, 0);
@@ -572,6 +663,8 @@ fn init_creates_the_configuration_files() {
         let (status, _, err) = gitter(&root, &["run", name, "-n"]);
         assert_eq!(status, 0, "{name}: {err}");
     }
+    let (status, out, _) = gitter(&root, &["run", "--check"]);
+    assert_eq!((status, out.matches(": ok\n").count()), (0, 2), "{out}");
     // It needs a metafile for the label.
     fs::write(root.join("ws/.gitter.meta.toml"), "version = 1\n").unwrap();
     assert_eq!(gitter(&root, &["run", "test", "-n"]).0, 0);

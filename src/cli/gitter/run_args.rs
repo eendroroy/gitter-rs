@@ -70,6 +70,12 @@ pub struct RunArgs {
     #[arg(long, requires = "init")]
     pub local: bool,
 
+    /// Look for mistakes in the configuration files, and list all of them
+    ///
+    /// Also checks the saved commands, without running them. Exits with status 1 if there are any.
+    #[arg(long, conflicts_with_all = ["init", "name", "args", "verbose"])]
+    pub check: bool,
+
     /// Show the full gitter command that a saved command stands for
     ///
     /// Without a name, for all of them. With one, before it runs; add --dry-run to not run it.

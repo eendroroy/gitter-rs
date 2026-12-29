@@ -5,6 +5,7 @@ use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
 use crate::config::{config, ignore_defaults};
 use crate::print_error;
+use crate::style::tip;
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
 use clap::{Arg, ArgMatches, Command, FromArgMatches, ValueEnum};
 use std::any::TypeId;
@@ -30,9 +31,9 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     };
     let mut matches = matches;
     COMMAND_LINE.get_or_init(|| args);
-    let path = reject_unused(&matches);
+    let path = reject_unused(&matches).unwrap_or_else(|unused| unused.exit());
     let mut cli = Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit());
-    merge_how(&mut cli, &path);
+    merge_how(&mut cli, &path).unwrap_or_else(|unused| unused.exit());
     cli.repo.name_main_repos();
     cli
 }
@@ -48,7 +49,7 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
     if !given.no_repos
         && let Err(e) = config()
     {
-        print_error!("{e}");
+        print_error!("{e}{}", tip("`gitter run --check` lists all mistakes"));
         std::process::exit(2);
     }
     let parse = |args: &[OsString]| {
@@ -86,7 +87,8 @@ struct Given {
     color: ColorChoice,
     /// Everything before the first command goes to git too, if there is none.
     for_git: bool,
-    /// Whether the command does not look for repositories: `completion`, `man` or `help`.
+    /// Whether the command does not look for repositories, and so has no use for a configuration:
+    /// `completion`, `man` or `help`. `gitter run --check` reports its mistakes in another way.
     no_repos: bool,
     no_defaults: bool,
     /// The index after the name of the command, or after the program if there is none.
@@ -119,6 +121,7 @@ impl Given {
                 }
                 Next::Option => {
                     given.no_defaults |= text == "--no-defaults";
+                    given.no_repos |= text == "--check" && command.get_name() == "run";
                     text.strip_prefix("--color=")
                 }
                 Next::Expanded(_) => None,
@@ -197,7 +200,7 @@ fn add_tip(error: &mut Error, option: &Arg, value: &str) {
 /// Where arguments may start with a hyphen, clap takes a group of short options for one of them if
 /// it contains an unknown letter, which most values do. `gitter -d1 pull` would run `git -d1 pull`.
 /// Everything from the first word of a git command, program or snippet on is left as it is.
-fn expand_attached_values(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
+pub fn expand_attached_values(args: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
     let mut command = command();
 
     let mut args = args.into_iter();

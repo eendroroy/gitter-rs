@@ -166,6 +166,7 @@ gitter run -v               # list them, with the full commands
 gitter run update -v -n     # show the full command, and what it would run
 gitter run --init           # create the global file
 gitter run --init --local   # create one for this directory
+gitter run --check          # look for mistakes in both files
 ```
 
 `gitter run` without a name lists them, with the text of `about`, and marks those from the local file. `--init` [creates a file](configuration.md#create-them) to start with, and never overwrites one. These are the samples that it writes: [global](../assets/config/global.toml) and [local](../assets/config/local.toml).

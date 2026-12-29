@@ -83,7 +83,7 @@ A Git command that should ask something, but fails or ends at once, may have `jo
 
 ## Every command says `invalid configuration`
 
-There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the problem. If it is about `ignore-global`, move that line below `[local.config]`: up to version 0.6.1, it was at the top of the file. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
+There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the first problem. `gitter run --check` [lists all of them](configuration.md#check-your-files). If it is about `ignore-global`, move that line below `[local.config]`: up to version 0.6.1, it was at the top of the file. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
 
 ## The Tab key completes nothing, or not my saved commands
 

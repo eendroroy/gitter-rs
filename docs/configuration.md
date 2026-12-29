@@ -61,6 +61,7 @@ Both have the same format, and both are optional.
 ```sh
 gitter run --init           # create the global file, with all defaults
 gitter run --init --local   # create the local file, with examples
+gitter run --check          # look for mistakes in both
 gitter help config          # show where they are, and what they can have
 ```
 
@@ -242,6 +243,23 @@ There is one exception: a `filter` on the command line does not replace the one 
 | A saved command has a wrong option, or no `run` | Only this command does not run |
 
 The message names the file and the problem.
+
+### Check your files
+
+After a change, look for mistakes in both files:
+
+```sh
+gitter run --check
+```
+
+```text
+.gitter/config.toml: ok
+/home/ada/.config/gitter/config.toml: 2 mistakes
+  in [defaults.list], `long` needs true or false
+  in [commands.update], unknown option `filtr`, did you mean `filter`?
+```
+
+It lists all mistakes, not only the first one, and exits with status 1 if there are any. It also looks into the saved commands, without running them: their options, filters and [placeholders](placeholders.md) in `info-template` and `sort`. What a command does with its own arguments is not checked, such as whether `git pul` exists.
 
 ## Files from other people
 

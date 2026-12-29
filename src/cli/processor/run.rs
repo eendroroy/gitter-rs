@@ -9,11 +9,14 @@ use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-/// Lists the saved commands, or creates a configuration file. With a name, `parse_args` has already
+/// Lists the saved commands, or creates or checks a configuration file. With a name, `parse_args` has already
 /// put in what it stands for.
 pub fn run(args: &RunArgs, dry_run: bool) {
     if args.init {
         return create(args.local, dry_run);
+    }
+    if args.check {
+        return check();
     }
     // A mistake in a file was reported before.
     let Ok(config) = config::config() else { return };
@@ -49,6 +52,30 @@ pub fn run(args: &RunArgs, dry_run: bool) {
             };
             println!("{}  {line}", " ".repeat(width));
         }
+    }
+}
+
+/// Lists the mistakes in both files, and exits with status 1 if there are any.
+fn check() {
+    let mut count = 0;
+    for (path, problems) in config::check() {
+        let shown = path.display();
+        match problems.as_deref() {
+            None => println!("{shown}: {}", "not there".dimmed()),
+            Some([]) => println!("{shown}: {}", "ok".green()),
+            Some(problems) => {
+                let word = if problems.len() == 1 { "mistake" } else { "mistakes" };
+                println!("{shown}: {}", format!("{} {word}", problems.len()).red());
+                for problem in problems {
+                    // Some show the line of the file below them.
+                    println!("  {}", problem.trim_end().replace('\n', "\n    "));
+                }
+                count += problems.len();
+            }
+        }
+    }
+    if count > 0 {
+        std::process::exit(1);
     }
 }
 

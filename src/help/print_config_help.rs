@@ -14,6 +14,7 @@ macro_rules! config_template {
   The first one wins, and what it does not set comes from the second. The format is TOML.
   {literal}gitter run --init{literal:#} creates the second one with all defaults, and
   {literal}gitter run --init --local{literal:#} the first one with examples.
+  {literal}gitter run --check{literal:#} looks for mistakes in both.
 
 {header}Without the second file:{header:#}
   {literal}[local.config]{literal:#}                 only in the first file, and not read from the second

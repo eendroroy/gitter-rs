@@ -25,20 +25,23 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<(Vec<OsString>, Vec<St
         .filter_map(|arg| Some((arg.get_long()?, given(arg, [run, matches])?)))
         .collect();
     let Some(name) = run.get_one::<String>("name") else {
-        let is_init = run.get_flag("init");
-        let used = if is_init { ["color", "dry-run"] } else { ["color", "pwd"] };
+        let action = ["init", "check"].into_iter().find(|name| run.get_flag(name));
+        let used = match action {
+            Some("init") => &["color", "dry-run"][..],
+            Some(_) => &["color"],
+            None => &["color", "pwd"],
+        };
         let unused = given.iter().find(|(long, _)| !used.contains(long));
-        if let Some((option, _)) = unused {
-            if is_init {
-                fail(
-                    &format!("`gitter run --init` does not use --{option}"),
-                    "see `gitter help run`",
-                );
-            }
-            fail(
+        match (unused, action) {
+            (Some((option, _)), Some(action)) => fail(
+                &format!("`gitter run --{action}` does not use --{option}"),
+                "see `gitter help run`",
+            ),
+            (Some((option, _)), None) => fail(
                 &format!("`gitter run` needs a name with --{option}"),
                 "it lists them without one",
-            );
+            ),
+            (None, _) => {}
         }
         return None;
     };

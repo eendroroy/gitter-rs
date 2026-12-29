@@ -586,19 +586,24 @@ impl Filter {
 
 /// Parses the value of `--filter`, or exits with a message.
 pub fn parse_filter(filter_str: &str) -> Filter {
+    check_filter(filter_str).unwrap_or_else(|problem| {
+        // Falling back to "no filter" would run commands in every repository.
+        let advice = if filter_str.trim().is_empty() {
+            "leave out --filter to select every repository"
+        } else {
+            "see `gitter help filters`"
+        };
+        print_error!("invalid filter: {problem}{}", tip(advice));
+        std::process::exit(2);
+    })
+}
+
+/// Parses a filter, or returns what is wrong with it.
+pub fn check_filter(filter_str: &str) -> Result<Filter, String> {
     if filter_str.trim().is_empty() {
         // Often a variable without a value. Running in every repository could do damage.
-        let tip = tip("leave out --filter to select every repository");
-        print_error!("invalid filter: it is empty{tip}");
-        std::process::exit(2);
+        return Err("it is empty".to_string());
     }
-
-    match FilterParser::new(filter_str).and_then(|mut parser| parser.parse()) {
-        Ok(expr) => Filter(expr),
-        Err(e) => {
-            // Falling back to "no filter" would run commands in every repository.
-            print_error!("invalid filter: {}{}", e, tip("see `gitter help filters`"));
-            std::process::exit(2);
-        }
-    }
+    let expression = FilterParser::new(filter_str).and_then(|mut parser| parser.parse());
+    expression.map(Filter).map_err(|e| e.to_string())
 }

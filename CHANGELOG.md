@@ -10,6 +10,7 @@ What changed in each version of `gitter`, newest first.
 
 - Commands can have defaults of their own in the [configuration file](docs/configuration.md#defaults-for-one-command): `tree = true` below `[defaults.list]`, or `jobs = 8` below `[defaults.git]`. `gitter help config` shows what each command can have.
 - `--no-defaults` ignores all defaults from the configuration files, for example in scripts.
+- `gitter run --check` looks for mistakes in both configuration files, also in the saved commands, and lists all of them. It runs nothing, and exits with status 1 if there are any. See [how](docs/configuration.md#check-your-files).
 
 ### Changed
 

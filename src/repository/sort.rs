@@ -30,19 +30,26 @@ pub fn sort_names() -> impl Iterator<Item = &'static str> {
 /// The template for the value of `--sort`, which may be one of the short names; exits with a
 /// message when it is neither.
 pub fn sort_template(sort: &str) -> &str {
+    check_sort(sort).unwrap_or_else(|problem| {
+        let names = sort_names().collect::<Vec<_>>().join(", ");
+        let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
+        print_error!("invalid sort order: {problem}{tip}");
+        std::process::exit(2);
+    })
+}
+
+/// The template for a sort order, or what is wrong with it.
+pub fn check_sort(sort: &str) -> Result<&str, &str> {
     if let Some((_, template)) = NAMES.iter().find(|(name, _)| *name == sort) {
-        return template;
+        return Ok(template);
     }
     // Text without a placeholder is the same for all repositories, and so would not sort them.
     let has_tags = tags(sort).next().is_some() || !unknown_placeholders(sort).is_empty();
-    if !has_tags {
-        let names = sort_names().collect::<Vec<_>>().join(", ");
-        let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
-        let problem = if sort.trim().is_empty() { "it is empty" } else { sort };
-        print_error!("invalid sort order: {problem}{tip}");
-        std::process::exit(2);
+    match has_tags {
+        true => Ok(sort),
+        false if sort.trim().is_empty() => Err("it is empty"),
+        false => Err(sort),
     }
-    sort
 }
 
 /// Ordered from first to last: what is missing, lower numbers, then text.
