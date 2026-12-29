@@ -1,10 +1,10 @@
 use super::helper::{command, fetch, find_repos, note_if_none};
 use super::report::{Columns, Mark, Report};
 use crate::cli::gitter::{RepoArgs, TidyArgs};
+use crate::eprintln;
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
 use crate::repository::needed::Needed;
 use crate::style::tip;
-use anstream::eprintln;
 use git2::Repository;
 use std::path::Path;
 

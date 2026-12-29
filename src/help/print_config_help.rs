@@ -1,6 +1,6 @@
 use crate::cli::gitter::{CLAP_STYLE, savable_options};
 use crate::config::{self, LOCAL_PATH};
-use anstream::print;
+use crate::print;
 use std::path::Path;
 
 macro_rules! config_template {

@@ -1,6 +1,6 @@
+use crate::println;
 use crate::repository::repositories::{Properties, or_missing};
 use crate::style::{Palette, display_width, padding};
-use anstream::println;
 use colored::Colorize;
 
 /// The path of a repository, and below it a labelled line for each of its details.

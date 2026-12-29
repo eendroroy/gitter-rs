@@ -11,13 +11,13 @@ mod sync;
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::warn_undecided;
 use crate::directory::find_repo_dirs::open_directory;
+use crate::eprintln;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
 use crate::repository::repositories::{Properties, shown_path};
 use crate::style::{ERROR, WARN};
-use anstream::eprintln;
 use std::path::Path;
 
 pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {

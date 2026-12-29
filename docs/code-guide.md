@@ -276,7 +276,7 @@ Prefer the last one. A common option appears in the help of every command, and e
 
 ## Output and messages
 
-- Print with `anstream::println!` and `anstream::eprintln!`, which take the color out where it is not wanted. Always build text with color, and never check for a terminal yourself.
+- Print with `println!` and `eprintln!` of this crate, which take the color out where it is not wanted. If standard output cannot be written, for example because the disk is full, `println!` ends the commands that still run, and exits with a message and status 1. Those of the standard library and of `anstream` panic. Always build text with color, and never check for a terminal yourself.
 - Take colors from `STYLE`, and add a new one to `Palette`.
 - Rows about repositories go through `Report`. If you need a new state, add a `Mark` with its word, its color, and whether it is a problem.
 - Align with `display_width` and `padding`, never with `len` or `{:<10}`. Follow `--align never`.
@@ -300,7 +300,7 @@ Prefer the last one. A common option appears in the help of every command, and e
 ## Errors
 
 - Code outside `cli` must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row. A few older functions, such as `parse_filter`, exit on their own. Do not add more.
-- Only processors and the parsing in `cli/gitter` exit. After an error, use status 1 for the work and 2 for the command line.
+- Only processors and the parsing in `cli/gitter` exit, and `println!` if it cannot print. After an error, use status 1 for the work and 2 for the command line.
 - A problem with one repository is a row with `Mark::Failed`, not the end.
 - Do not use `unwrap` outside tests, except for a fixed `Regex::new`. Use `expect` only for what cannot happen, with the reason as its text: `.expect("a command of gitter")`. Anything that depends on files, Git or the user can happen.
 - Repositories can be odd: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these, and do not panic.
@@ -325,7 +325,7 @@ A change to any of these needs a test in `tests/integration/security_tests.rs`. 
 
 - **Names:** functions are verbs or what they return (`find_repos`, `shown_repo`), structs of options end in `Args`, functions in `repository/helper` start with `get_`, and yes-or-no functions read like it (`has_problems`, `is_ignored`).
 - **Comments** say why, not what. Public functions that are not obvious get a `///` with what a caller must know. An example often says more than a sentence.
-- **Imports** are one block at the top, without empty lines. Import `println` from `anstream` where you print.
+- **Imports** are one block at the top, without empty lines. Import `crate::println` where you print.
 - Pass `&RepoArgs` and the like on, instead of single fields, but only inside `cli`.
 - Prefer `let ... else` and early returns to nested blocks. Prefer iterators for turning lists into others, and loops for doing things.
 - Name a value that appears twice, or that needs an explanation, with a `const` near its use.

@@ -8,6 +8,7 @@ mod help;
 mod macros;
 mod meta;
 mod repository;
+mod stop;
 mod style;
 
 use crate::cli::gitter::{
@@ -25,7 +26,7 @@ pub static IGNORE_FILE: &str = ".gitterignore";
 pub static META_FILE: &str = ".gitter.meta.toml";
 
 /// Stops quietly once nothing reads the output any more, as in `gitter list | head`. Rust ignores
-/// the signal for that by default, and `println!` then panics.
+/// the signal for that by default, and `println!` then reports an error.
 #[cfg(unix)]
 fn stop_on_closed_pipe() {
     // SAFETY: restores a default action, before any other thread or signal handler exists.

@@ -3,7 +3,7 @@ use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::meta::Metadata;
 use crate::repository::repositories::shown_path;
 use crate::style::{display_width, padding};
-use anstream::{eprintln, println};
+use crate::{eprintln, println};
 use colored::{Color, Colorize};
 
 /// The first column of a row: what is, was or (in a dry run) would be the case for a repository.

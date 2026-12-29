@@ -1,5 +1,6 @@
 use crate::cli::gitter::RepoArgs;
 use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::eprintln;
 use crate::failed::only_failed;
 use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
@@ -9,7 +10,6 @@ use crate::repository::repositories::{Labels, Repositories, Unreadable};
 use crate::repository::sort::sort_template;
 use crate::style::tip;
 use crate::{print_error, print_warn};
-use anstream::eprintln;
 use std::path::Path;
 
 /// `extra` lists the properties the caller needs beyond the sort template, and beyond the info

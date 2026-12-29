@@ -1,9 +1,9 @@
 use super::run_parallel::run_parallel;
 use super::run_per_repo::{problem, save_failed};
 use crate::cli::gitter::{OutputArgs, RepoArgs};
+use crate::println;
 use crate::repository::repositories::{Properties, Repositories};
 use anstream::adapter::strip_str;
-use anstream::println;
 use serde_json::{Value, json};
 use std::process::{Command, Stdio};
 

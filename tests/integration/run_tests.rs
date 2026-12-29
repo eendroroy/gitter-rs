@@ -561,6 +561,107 @@ fn interrupting_gitter_also_ends_commands_with_a_timeout() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// `gitter` as on a full disk: the file for its output has the largest size that is allowed.
+fn on_full_disk(root: &Path, args: &[&str]) -> Command {
+    let limit = "trap '' XFSZ; exec > out; head -c 102400 /dev/zero; ulimit -f 100; \
+        [ -z \"$GITTER_TEST_BOTH\" ] || exec 2>&1; exec \"$@\"";
+    let command = gitter_command(root);
+    let gitter = command.get_program().to_owned();
+    let mut shell = Command::new("bash");
+    shell.args(["-c", limit, "bash"]).arg(gitter).args(args).current_dir(root);
+    shell.envs(command.get_envs().filter_map(|(name, value)| Some((name, value?))));
+    shell
+}
+
+#[test]
+fn output_that_cannot_be_written_is_an_error() {
+    let root = workspace("full");
+    let expected = "error: cannot print the output: File too large\n";
+    for args in [
+        &["exec", "echo", "x"][..],
+        &["exec", "-n", "echo", "x"],
+        &["exec", "-j2", "echo", "x"],
+        &["exec", "-j2", "--plain", "echo", "x"],
+        &["exec", "--timeout", "1mi", "--plain", "echo", "x"],
+        &["exec", "--json", "echo", "x"],
+        &["ls"],
+        &["ls", "--long"],
+        &["ls", "--tree"],
+        &["ls", "--json"],
+        &["help", "filters"],
+        &["help", "placeholders"],
+        &["completion", "bash"],
+        &["run", "--check"],
+        &["meta", "init", "-n"],
+    ] {
+        let (status, out, err) = outcome(&mut on_full_disk(&root, args));
+        assert_eq!((status, out.as_str(), err.as_str()), (1, "", expected), "{args:?}");
+    }
+    // Nothing to write.
+    let quiet = on_full_disk(&root, &["exec", "-j2", "-q", "--plain", "echo", "x"]).output();
+    assert!(quiet.unwrap().status.success());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn an_error_does_not_need_a_place_to_print_it() {
+    let root = workspace("full-both");
+    for (args, expected) in
+        [(&["ls"][..], 1), (&["ls", "-f", "name:none"], 0), (&["-C", "no", "ls"], 1)]
+    {
+        let mut args = args.to_vec();
+        args.insert(0, "--color=never");
+        let status = on_full_disk(&root, &args).env("GITTER_TEST_BOTH", "1").status().unwrap();
+        assert_eq!(status.code(), Some(expected), "{args:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn sync_leaves_no_half_of_a_clone_if_output_cannot_be_written() {
+    let root = workspace("full-sync");
+    let entry = |name| format!("[[repos]]\npath = \"{name}\"\nurl = \"ssh://{name}/x\"\n");
+    let metafile = format!("version = 1\n{}{}", entry("fast"), entry("slow"));
+    fs::write(root.join(".gitter.meta.toml"), metafile).unwrap();
+    let pid = root.join("pid");
+    // `fast` fails, and so has a row, once the clone of `slow` runs.
+    let ssh = format!(
+        "case \"$*\" in *fast*) until [ -s {pid} ]; do sleep 0.1; done; exit 1;; esac; \
+         echo $PPID > {pid}; exec sleep 5",
+        pid = pid.display()
+    );
+    fs::write(root.join("ssh"), ssh).unwrap();
+    let mut sync = on_full_disk(&root, &["meta", "sync"]);
+    sync.env("GIT_SSH_COMMAND", format!("sh {}", root.join("ssh").display()));
+    sync.env("GIT_SSH_VARIANT", "ssh");
+    let (status, _, err) = outcome(&mut sync);
+    assert_eq!((status, err.as_str()), (1, "error: cannot print the output: File too large\n"));
+    assert!(ends(&fs::read_to_string(&pid).unwrap()));
+    assert!(!root.join("slow").exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn commands_do_not_go_on_if_output_cannot_be_written() {
+    let root = workspace("full-stop");
+    // `tool` is the first, and prints only once `apps/web` runs.
+    let pid = root.join("pid");
+    let code = "case {_name_} in \
+        tool) until [ -s ../pid ]; do sleep 0.1; done; echo x;; \
+        web) echo $$ > ../../pid; exec sleep 60;; \
+        esac";
+    for more in [&[][..], &["--timeout", "50s"]] {
+        let args = [&["-j3", "--plain"], more, &["bash", code]].concat();
+        let start = std::time::Instant::now();
+        let (status, _, err) = outcome(&mut on_full_disk(&root, &args));
+        assert_eq!((status, err.as_str()), (1, "error: cannot print the output: File too large\n"));
+        assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+        assert!(ends(&fs::read_to_string(&pid).unwrap()), "{more:?}");
+        fs::remove_file(&pid).unwrap();
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn timeout_needs_a_time() {
     let root = workspace("timeout-value");

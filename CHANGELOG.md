@@ -27,6 +27,7 @@ What changed in each version of `gitter`, newest first.
 - `gitter` also finds projects that an older version of Git cloned with `--filter`. It left them out without a word.
 - Projects that `gitter` cannot open, for example because `.git/config` is damaged, are no longer left out without a word. `gitter list` warns about them. Commands that run in each project, and `gitter tidy`, count them as failed and exit with status 1. With `--filter`, nothing runs in them, and there is a warning. See [how](docs/options.md#exit-status).
 - `gitter meta dump --replace` no longer removes such projects from the metafile. `gitter meta status` called them `missing`, and `gitter meta sync` said that they are not a Git repository. Both now show the reason.
+- If output cannot be written, for example because the disk is full, `gitter` says so and exits with status 1. It ended with a crash report, and commands in other projects went on.
 
 ## [0.6.1] - 2026-12-29
 

@@ -36,7 +36,8 @@ run_per_repo              run the command in each repository, list failures
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |
 | `meta` | The metafile: its format, checks, reading and writing. |
 | `help` | The topics of `gitter help`. |
-| `style`, `macros` | Colors, column widths, how a command line is shown, and the macros `print_error!` and `print_warn!`. |
+| `style`, `macros` | Colors, column widths, how a command line is shown, and the macros that print: `println!`, `eprintln!`, `print_error!` and `print_warn!`. |
+| `stop.rs` | Knows which commands run now, to stop them after a time limit, or if `gitter` has to end. |
 
 The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The exceptions are `help`, which shows the options, and `placeholder` and `repository`, which need each other: placeholders show details of a repository, and a sort order can be a template.
 
@@ -70,7 +71,7 @@ People see paths with `./` in front, from `shown_repo` and `shown_path`. Command
 
 Results go to standard output; notes, totals, warnings and errors to standard error. The exception is `run_per_repo`, which prints the line about each repository to standard output, next to the output of its command.
 
-Text is always built with colors. `anstream` removes them when printing, for each stream on its own, if they are not wanted. So print with `anstream::println!`, and measure text with `display_width`, not `len`.
+Text is always built with colors. `anstream` removes them when printing, for each stream on its own, if they are not wanted. So print with `crate::println!`, and measure text with `display_width`, not `len`.
 
 ## Common changes
 

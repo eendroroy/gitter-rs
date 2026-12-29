@@ -4,10 +4,10 @@
 
 use crate::config::user_directory;
 use crate::directory::find_repo_dirs::open_directory;
+use crate::eprintln;
 use crate::repository::repositories::shown_path;
 use crate::style::{reason, tip};
 use crate::{print_error, print_warn};
-use anstream::eprintln;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;

@@ -1,6 +1,6 @@
 use crate::IGNORE_FILE;
 use crate::cli::gitter::CLAP_STYLE;
-use anstream::print;
+use crate::print;
 
 macro_rules! gitterignore_template {
     () => {

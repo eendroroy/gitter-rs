@@ -53,11 +53,11 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<(Vec<OsString>, Vec<St
     });
     if saved.global.is_some() {
         // It may do something else than the user expects.
-        anstream::eprintln!("Using `{name}` with the changes in {}.", saved.file.display());
+        crate::eprintln!("Using `{name}` with the changes in {}.", saved.file.display());
     }
     if run.get_flag("verbose") {
         // Not on standard output, which can be meant for another program.
-        anstream::eprintln!("$ {}", gitter_line(&args));
+        crate::eprintln!("$ {}", gitter_line(&args));
     }
     let off = saved.options.iter().filter(|(_, value)| value.as_bool() == Some(false));
     Some((args, off.map(|(name, _)| name.clone()).collect()))

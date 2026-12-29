@@ -6,7 +6,7 @@ use crate::print_error;
 use crate::style::{
     ERROR, command_line, display_width, gitter_line, padding, reason, show_controls, tip,
 };
-use anstream::{eprintln, println};
+use crate::{eprintln, println};
 use colored::Colorize;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};

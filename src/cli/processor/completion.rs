@@ -1,5 +1,8 @@
 use crate::cli::gitter::{Completion, CompletionArgs, Shell, command, config, resolve_shell};
+use crate::macros::cannot_print;
+use crate::println;
 use clap::{Arg, Command, value_parser};
+use std::io::{self, Write};
 
 pub fn completion(args: &CompletionArgs) {
     let shell = match args.shell {
@@ -27,7 +30,8 @@ pub fn completion(args: &CompletionArgs) {
         script += &fish_arguments(&command);
     }
     script = with_saved(shell, script, &command);
-    print!("{script}");
+    // Not with `print!`, which would take out escape codes that belong to the script.
+    io::stdout().write_all(script.as_bytes()).unwrap_or_else(|e| cannot_print(&e));
 }
 
 /// One line for each saved command: its name, a tab, and what it does.

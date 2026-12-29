@@ -4,7 +4,7 @@ use crate::cli::gitter::{BoolChoice, MetaListArgs, RepoArgs};
 use crate::cli::processor::report::Columns;
 use crate::repository::repositories::or_missing;
 use crate::style::{display_width, padding};
-use anstream::{eprintln, println};
+use crate::{eprintln, println};
 use serde_json::json;
 use std::path::Path;
 

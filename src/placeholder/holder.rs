@@ -99,7 +99,7 @@ macro_rules! define_holders {
         #[macro_export]
         macro_rules! placeholder_template {
             ($header:expr, $usage:expr, $literal:expr, $placeholder:expr, $tag_width:expr) => {{
-                anstream::print!(
+                $crate::print!(
                     concat!(
                         "{header}Gitter Template Placeholders{header:#}\n\n",
                         "{usage}Usage:{usage:#}\n",
@@ -119,7 +119,7 @@ macro_rules! define_holders {
                         .replace("{literal}", &$literal.to_string())
                         .replace("{literal:#}", "\x1b[0m");
 
-                    anstream::println!(
+                    $crate::println!(
                         "  {literal}{tag_val:<width$}{literal:#} {desc}",
                         literal = $literal,
                         tag_val = $full_tag,

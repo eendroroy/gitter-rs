@@ -1,5 +1,5 @@
-use super::stop::{prepare, started, stop};
 use crate::cli::gitter::Limit;
+use crate::stop::{start, stop};
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::process::{Command, ExitStatus, Stdio};
@@ -109,12 +109,9 @@ const GRACE: Duration = Duration::from_secs(2);
 
 /// Without input: several commands cannot share it.
 fn run_captured(mut command: Command, limit: Option<Limit>) -> Finished {
-    if limit.is_some() {
-        prepare(&mut command);
-    }
-    let child = command.stdin(Stdio::null()).stderr(Stdio::piped()).spawn();
-    let mut child = match child {
-        Ok(child) => child,
+    command.stdin(Stdio::null()).stderr(Stdio::piped());
+    let (mut child, _running) = match start(&mut command, limit.is_some()) {
+        Ok(started) => started,
         Err(e) => {
             return Finished {
                 status: Err(e),
@@ -122,7 +119,6 @@ fn run_captured(mut command: Command, limit: Option<Limit>) -> Finished {
             };
         }
     };
-    let _running = limit.map(|_| started(&child));
     let (sender, receiver) = mpsc::channel();
     let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
     // Both are read at the same time, as a command blocks when either pipe is full. The threads end

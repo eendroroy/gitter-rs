@@ -1,9 +1,9 @@
 use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::cli::processor::print::info::get_info_line;
+use crate::println;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::repository::sort::{BY_PATH, sort_template};
 use crate::style::{Palette, display_width, padding};
-use anstream::println;
 use colored::Colorize;
 
 /// A directory, a repository, or a repository that contains others.

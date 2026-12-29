@@ -1,7 +1,9 @@
 use crate::cli::processor::helper::command;
 use crate::directory::find_repo_dirs::is_git_dir;
 use crate::meta::{CloneKind, Metadata};
+use crate::stop::start;
 use std::path::Path;
+use std::process::Stdio;
 
 /// What a clone leaves out: nothing by default.
 #[derive(Debug, Default, Clone, Copy)]
@@ -82,7 +84,11 @@ pub fn clone(
 
 /// Runs git with its output captured, and returns its standard error if it fails.
 fn git(args: &[&str], base: &Path) -> Result<(), String> {
-    let output = command("git", args, base).output().map_err(|e| e.to_string())?;
+    let mut command = command("git", args, base);
+    command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let output = start(&mut command, false)
+        .and_then(|(child, _running)| child.wait_with_output())
+        .map_err(|e| e.to_string())?;
     if output.status.success() {
         Ok(())
     } else {

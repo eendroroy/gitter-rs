@@ -5,9 +5,10 @@ use crate::cli::processor::helper::{note_if_none, warn_unknown_placeholders};
 use crate::cli::processor::print::print_info_line;
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::failed;
+use crate::macros::cannot_print;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::style::reason;
-use anstream::{eprintln, println};
+use crate::{eprintln, println};
 use colored::Colorize;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
@@ -104,7 +105,7 @@ where
         let jobs = output.jobs.min(commands.len());
         run_parallel(commands, jobs, output.fail_fast, output.timeout, |index, finished| {
             print_header(index, &shown[index]);
-            finished.print().expect("failed printing the output of a command");
+            finished.print().unwrap_or_else(|e| cannot_print(&e));
             check(index, finished.status);
         });
     } else {
