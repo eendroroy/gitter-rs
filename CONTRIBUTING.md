@@ -67,7 +67,7 @@ The workflow also takes the text of the release page from the [changelog](CHANGE
 The man pages come from the same text as `--help`, in `src/cli/gitter`. To see them after a change, write them to `artifacts`, which Git ignores:
 
 ```bash
-cargo run -- man artifacts/man/man1
+cargo run -- man --write artifacts/man/man1 --force
 MANPATH=artifacts/man man gitter-list
 ```
 

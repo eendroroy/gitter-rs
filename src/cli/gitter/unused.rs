@@ -91,6 +91,19 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
                         return Err(unused(path, option, &format!("see `gitter help{path}`")));
                     }
                 }
+                GitterCommand::Man(args) => {
+                    if args.former_directory.is_some() {
+                        return Err(Unused {
+                            problem: "`gitter man` writes pages only with --write".to_string(),
+                            advice: "use `gitter man --write <DIRECTORY>`".to_string(),
+                        });
+                    }
+                    if args.write.is_some() {
+                        args.dry_run |= std::mem::take(&mut how.dry_run);
+                    } else if how.dry_run {
+                        return Err(unused(path, "dry-run", "it is for --write"));
+                    }
+                }
                 _ => {}
             }
             let options = [

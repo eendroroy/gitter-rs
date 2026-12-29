@@ -95,9 +95,9 @@ There is a mistake in a configuration file: the global one, or `.gitter/config.t
 
 ## `man gitter` finds no page
 
-- The pages are not there yet. [Generate them](commands.md#generate-man-pages) with `gitter man ~/.local/share/man/man1`. The directory has to end in `man1`.
+- The pages are not there yet. [Generate them](commands.md#generate-man-pages) with `gitter man --write ~/.local/share/man/man1`. The directory has to end in `man1`.
 - `man` does not look there. `man -w` shows where it looks, and the line with `MANPATH` in [the same section](commands.md#generate-man-pages) adds the directory.
-- `gitter man` says that `man` is not a git command: your `gitter` is 0.6.0 or older, which passes it to Git.
+- `gitter man` says that `man` is not a git command: your `gitter` is 0.6.0 or older, which passes it to Git. If it does not know `--write`, it is 0.6.1, where the command is `gitter man ~/.local/share/man/man1`.
 
 ## `gitter meta` finds no metafile
 

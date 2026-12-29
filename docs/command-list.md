@@ -2,7 +2,7 @@
 
 # All commands
 
-A command that can change something has `--dry-run`, or changes nothing until you ask it to. The exception is `gitter man <DIRECTORY>`. Commands that you run in your repositories can change whatever they want.
+A command that can change something has `--dry-run`, or changes nothing until you ask it to. Commands that you run in your repositories can change whatever they want.
 
 | Command | What it does | What it changes |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ A command that can change something has `--dry-run`, or changes nothing until yo
 | `gitter meta sync` | Clones the recorded repositories that are missing | The workspace |
 | [`gitter completion [SHELL]`](commands.md#generate-shell-completions) | Prints the completions for a shell | Nothing |
 | [`gitter man`](commands.md#generate-man-pages) | Prints the man page of `gitter` | Nothing |
-| `gitter man <DIRECTORY>` | Writes the man pages of all commands, and replaces those that are there | That directory |
+| `gitter man --write <DIRECTORY>` | Writes the man pages of all commands. `--force` replaces those that differ | That directory |
 | [`gitter help [COMMAND]`](commands.md#show-help) | Explains `gitter` or a command, as `--help` does | Nothing |
 | `gitter help <TOPIC>` | Explains `placeholders`, `filters`, `gitterignore`, `completions` or `config` | Nothing |
 

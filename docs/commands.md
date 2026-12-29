@@ -272,25 +272,31 @@ After `gitter run`, the Tab key also offers your [saved commands](#save-commands
 ## Generate man pages
 
 ```sh
-gitter man [DIRECTORY]
+gitter man [--write <DIRECTORY>]
 ```
 
-Writes a man page for `gitter` and one for each of its commands to the directory, which is created if it does not exist. Pages from before are replaced. Without a directory, it prints only the page of `gitter`. This needs `gitter` 0.6.1 or newer.
+Prints the man page of `gitter`. With `--write`, it writes this page and one for each command to the directory instead, which is created if it does not exist. `--write` needs a version of `gitter` after 0.6.1.
+
+| Option | Meaning |
+| --- | --- |
+| `--write <DIRECTORY>` | Write the pages of all commands to this directory. If it has pages that differ, `gitter` lists them, writes nothing, and exits with status 1 |
+| `--force` | Replace pages that differ, such as those of an older version |
+| `-n`, `--dry-run` | Show what would be written, without writing it |
 
 ```sh
-gitter man ~/.local/share/man/man1
+gitter man --write ~/.local/share/man/man1
 man gitter
 man gitter-meta-sync
 ```
 
 The name of a page is the command with hyphens: `gitter-list` for `gitter list`, and `gitter-meta-sync` for `gitter meta sync`. Aliases such as `ls` have no page. Nor do the topics of [`gitter help`](#show-help), such as `filters`.
 
-If `man` does not find them, add the line `export MANPATH="$HOME/.local/share/man:"` to the startup file of your shell. The colon at the end keeps the other man pages. Run `gitter man` again after an update. The pages show the defaults of `gitter`, not those in your [configuration file](configuration.md).
+If `man` does not find them, add the line `export MANPATH="$HOME/.local/share/man:"` to the startup file of your shell. The colon at the end keeps the other man pages. After an update of `gitter`, run the command again with `--force`. The pages show the defaults of `gitter`, not those in your [configuration file](configuration.md).
 
 To only have a look, write them to another directory. Its last part must be `man1`, where `man` looks for commands:
 
 ```sh
-gitter man /tmp/gitter-man/man1
+gitter man --write /tmp/gitter-man/man1
 MANPATH=/tmp/gitter-man man gitter-list
 ```
 
