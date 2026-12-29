@@ -36,18 +36,19 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
             let base = repo.directory.clone();
             let semaphore = semaphore.clone();
             tasks.spawn(async move {
-                let _permit = semaphore.acquire_owned().await.expect("semaphore closed");
+                let _permit =
+                    semaphore.acquire_owned().await.expect("nothing closes the semaphore");
                 tokio::task::spawn_blocking(move || {
                     let (mark, note) = sync_one(&meta, &base, smaller, checkout, dry_run);
                     (meta, mark, note)
                 })
                 .await
-                .expect("sync task panicked")
+                .expect("`sync_one` returns its errors, and nothing cancels it")
             });
         }
 
         while let Some(result) = tasks.join_next().await {
-            let (meta, mark, note) = result.expect("sync task panicked");
+            let (meta, mark, note) = result.expect("nothing in the task panics or cancels it");
             report.repo(mark, &meta, &note);
         }
     }

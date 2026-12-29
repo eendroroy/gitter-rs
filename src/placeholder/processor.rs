@@ -25,10 +25,10 @@ where
     let mut evaluation = HashMap::new();
 
     for caps in PLACEHOLDER_RE.captures_iter(base_string) {
-        let full_tag = caps.get(0).expect("placeholder tag").as_str();
+        let full_tag = caps.get(0).expect("group 0 is the whole match").as_str();
 
         if let Entry::Vacant(slot) = evaluation.entry(full_tag.to_string()) {
-            let key = caps.get(1).expect("placeholder key").as_str();
+            let key = caps.get(1).expect("group 1 is not optional").as_str();
             if let Some(index) = HOLDER_INDEX.get(key) {
                 slot.insert(render(*index, &caps));
             }
@@ -56,12 +56,12 @@ pub fn render_placeholders(base_string: &str, status: &Properties) -> String {
 
     PLACEHOLDER_RE
         .replace_all(base_string, |caps: &Captures| {
-            let full_tag = caps.get(0).expect("placeholder tag").as_str();
+            let full_tag = caps.get(0).expect("group 0 is the whole match").as_str();
             if let Some(value) = cache.get(full_tag) {
                 return value.clone();
             }
 
-            let key = caps.get(1).expect("placeholder key").as_str();
+            let key = caps.get(1).expect("group 1 is not optional").as_str();
             if let Some(index) = HOLDER_INDEX.get(key) {
                 let value = (HOLDERS[*index].value)(status, Some(caps));
                 cache.insert(full_tag.to_string(), value.clone());
@@ -76,7 +76,7 @@ pub fn render_placeholders(base_string: &str, status: &Properties) -> String {
 pub fn replace_placeholders(base_string: &str, evaluation: &HashMap<String, String>) -> String {
     PLACEHOLDER_RE
         .replace_all(base_string, |caps: &Captures| {
-            let full_tag = caps.get(0).expect("placeholder tag").as_str();
+            let full_tag = caps.get(0).expect("group 0 is the whole match").as_str();
 
             match evaluation.get(full_tag) {
                 Some(evaluated_value) => evaluated_value.clone(),
@@ -97,7 +97,7 @@ pub fn tags(text: &str) -> impl Iterator<Item = (&str, &str)> {
 /// Properties that must be computed to render every placeholder found in `text`.
 pub fn needed_for(text: &str) -> Needed {
     PLACEHOLDER_RE.captures_iter(text).fold(Needed::NONE, |acc, caps| {
-        acc | Needed::for_tag(caps.get(1).expect("placeholder key").as_str())
+        acc | Needed::for_tag(caps.get(1).expect("group 1 is not optional").as_str())
     })
 }
 

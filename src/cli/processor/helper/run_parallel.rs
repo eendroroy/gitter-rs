@@ -68,7 +68,7 @@ pub fn run_parallel(
     let queue = Mutex::new(commands.into_iter().enumerate());
     let stopped = AtomicBool::new(false);
     let next = || {
-        let mut queue = queue.lock().expect("a worker panicked");
+        let mut queue = queue.lock().expect("nothing panics while it has the lock");
         if stopped.load(Ordering::SeqCst) { None } else { queue.next() }
     };
     let run = |command| {
