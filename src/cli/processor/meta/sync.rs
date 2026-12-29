@@ -1,4 +1,4 @@
-use super::clone::clone;
+use super::clone::{Smaller, clone};
 use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::STYLE;
 use crate::cli::gitter::{MetaSyncArgs, RepoArgs};
@@ -14,6 +14,10 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
     let recorded = load_or_fail(file).repos;
     let mut repos = matching(repo, &recorded);
     let (checkout, dry_run) = (!args.no_checkout, args.dry_run);
+    let smaller = Smaller {
+        blobs: args.filter_blobs,
+        depth: args.depth,
+    };
     let marks = [Mark::WrongRemote];
     let mut report = Report::new(repo, Columns::of(repo, &repos), &marks, dry_run);
 
@@ -33,7 +37,7 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
             tasks.spawn(async move {
                 let _permit = semaphore.acquire_owned().await.expect("semaphore closed");
                 tokio::task::spawn_blocking(move || {
-                    let (mark, note) = sync_one(&meta, &base, checkout, dry_run);
+                    let (mark, note) = sync_one(&meta, &base, smaller, checkout, dry_run);
                     (meta, mark, note)
                 })
                 .await
@@ -53,7 +57,13 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
     }
 }
 
-fn sync_one(meta: &Metadata, base: &Path, checkout: bool, dry_run: bool) -> (Mark, String) {
+fn sync_one(
+    meta: &Metadata,
+    base: &Path,
+    smaller: Smaller,
+    checkout: bool,
+    dry_run: bool,
+) -> (Mark, String) {
     let dir = base.join(&meta.path);
     if let Ok(repository) = git2::Repository::open(&dir) {
         let (_, remote, _) = get_remote(&repository);
@@ -67,7 +77,7 @@ fn sync_one(meta: &Metadata, base: &Path, checkout: bool, dry_run: bool) -> (Mar
         let reason = "directory is not empty and not a git repository";
         return (Mark::Failed, reason.to_string());
     }
-    match clone(meta, base, checkout, dry_run) {
+    match clone(meta, base, smaller.or_recorded(meta), checkout, dry_run) {
         Ok(()) => (Mark::Clone, STYLE.remote_fetch.apply(&meta.url)),
         Err(e) => (Mark::Failed, e),
     }

@@ -1,7 +1,43 @@
 use crate::cli::processor::helper::command;
 use crate::directory::find_repo_dirs::is_git_dir;
-use crate::meta::Metadata;
+use crate::meta::{CloneKind, Metadata};
 use std::path::Path;
+
+/// What a clone leaves out: nothing by default.
+#[derive(Debug, Default, Clone, Copy)]
+pub struct Smaller {
+    /// The contents of old files.
+    pub blobs: bool,
+    /// All but the last commits of each branch.
+    pub depth: Option<u32>,
+}
+
+impl Smaller {
+    /// These options, or without any what the metafile says about the repository.
+    pub fn or_recorded(self, meta: &Metadata) -> Self {
+        match meta.clone_kind {
+            Some(CloneKind::Blobless) if !self.is_any() => Smaller { blobs: true, depth: None },
+            Some(CloneKind::Shallow) if !self.is_any() => Smaller { blobs: false, depth: Some(1) },
+            _ => self,
+        }
+    }
+
+    fn is_any(self) -> bool {
+        self.blobs || self.depth.is_some()
+    }
+
+    fn git_options(self) -> Vec<String> {
+        let mut options = Vec::new();
+        if self.blobs {
+            options.push("--filter=blob:none".to_string());
+        }
+        if let Some(depth) = self.depth {
+            // By itself, `--depth` leaves out all branches but one, also for later fetches.
+            options.extend([format!("--depth={depth}"), "--no-single-branch".to_string()]);
+        }
+        options
+    }
+}
 
 /// Refuses a clone that would pass through a symlink, which can lead out of the workspace, or end
 /// up in the git directory of another repository, where it could install hooks.
@@ -21,13 +57,22 @@ pub fn check_target(meta: &Metadata, base: &Path) -> Result<(), String> {
 
 /// Clones the repository into `base` and checks out its recorded branch, if any and wanted.
 /// A dry run only tells whether the target would be refused.
-pub fn clone(meta: &Metadata, base: &Path, checkout: bool, dry_run: bool) -> Result<(), String> {
+pub fn clone(
+    meta: &Metadata,
+    base: &Path,
+    smaller: Smaller,
+    checkout: bool,
+    dry_run: bool,
+) -> Result<(), String> {
     check_target(meta, base).map_err(|e| format!("clone failed: {e}"))?;
     if dry_run {
         return Ok(());
     }
-    git(&["clone", "-q", "--", &meta.url, &meta.path], base)
-        .map_err(|e| format!("clone failed: {e}"))?;
+    let options = smaller.git_options();
+    let mut args = vec!["clone", "-q"];
+    args.extend(options.iter().map(String::as_str));
+    args.extend(["--", &meta.url, &meta.path]);
+    git(&args, base).map_err(|e| format!("clone failed: {e}"))?;
     match &meta.branch {
         Some(branch) if checkout => git(&["-C", &meta.path, "checkout", "-q", branch], base)
             .map_err(|e| format!("cloned, but checkout failed: {e}")),

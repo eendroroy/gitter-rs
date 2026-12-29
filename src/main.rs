@@ -34,10 +34,19 @@ fn stop_on_closed_pipe() {
     }
 }
 
+/// Reads clones without the contents of old files, which older versions of git mark with this
+/// extension. Only commits and files on disk are read, so nothing is missed.
+fn accept_partial_clones() {
+    // SAFETY: nothing has used libgit2 yet, and there is no other thread.
+    let result = unsafe { git2::opts::set_extensions(&["partialclone"]) };
+    result.expect("the name of an extension is valid");
+}
+
 #[tokio::main(flavor = "current_thread")]
 async fn main() {
     #[cfg(unix)]
     stop_on_closed_pipe();
+    accept_partial_clones();
 
     // Text is always built with color. Printing it through `anstream` takes the color out again,
     // separately for stdout and stderr, where it is not wanted.

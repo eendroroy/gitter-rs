@@ -3,35 +3,29 @@ use super::{fail, warn, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
-use crate::meta::{Metadata, normalize_path, same_url, store};
-use crate::style::tip;
+use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
+use crate::style::{reason, show_controls, tip};
+use std::io::Read;
 use std::path::Path;
 
+/// In place of an address: reads them from standard input.
+const LIST: &str = "-";
+
 pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
+    if args.url == LIST {
+        return add_list(repo, file, args);
+    }
     let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
 
-    let url_name = args.url.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("");
-    let name = args
-        .name
-        .clone()
-        .unwrap_or_else(|| url_name.strip_suffix(".git").unwrap_or(url_name).to_string());
+    let name = args.name.as_deref().unwrap_or_else(|| name_in(&args.url));
     if name.is_empty() {
-        fail(format!("the url has no repository name{}", tip("give one with --name")));
+        fail(format!("{NO_NAME}{}", tip("give one with --name")));
     }
-
-    let path = normalize_path(&format!("{}/{}", args.path.to_string_lossy(), name));
-    let mut meta = Metadata::new(&path, &args.url, args.branch.clone());
-    meta.labels = args.labels.clone();
-    meta.labels.sort();
-    meta.labels.dedup();
-    meta.validate().unwrap_or_else(|e| fail(e));
-
+    let meta = entry(args, &args.url, name).unwrap_or_else(|e| fail(e));
     if data.repos.iter().any(|r| r.path == meta.path) {
-        fail(format!("{} already exists in the metafile", meta.path));
+        fail(already_exists(&meta));
     }
-    if let Some(other) = data.repos.iter().find(|r| same_url(&r.url, &meta.url)) {
-        warn(format!("{} already records the same url", other.path));
-    }
+    same_elsewhere(&data, &meta).into_iter().for_each(warn);
 
     // Checked up front, so that a refused clone leaves the metafile alone.
     if args.clone {
@@ -47,10 +41,117 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
     let mut report = Report::new(repo, columns, marks, args.dry_run);
     report.repo(Mark::Add, &meta, &STYLE.remote_fetch.apply(&meta.url));
     if args.clone {
-        clone(&meta, &repo.directory, true, args.dry_run).unwrap_or_else(|e| fail(e));
+        clone(&meta, &repo.directory, Default::default(), true, args.dry_run)
+            .unwrap_or_else(|e| fail(e));
         report.repo(Mark::Clone, &meta, "");
     }
     if args.dry_run {
         report.summary("");
     }
+}
+
+/// Records the repositories of a list on standard input: all of them, or none if a line is wrong.
+fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
+    if args.name.is_some() {
+        fail(format!("--name is for one repository{}", tip("write a path after each address")));
+    }
+    if args.clone {
+        fail(format!("--clone is for one repository{}", tip("run `gitter meta sync` afterwards")));
+    }
+    let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
+    let mut input = Vec::new();
+    if let Err(e) = std::io::stdin().read_to_end(&mut input) {
+        fail(format!("cannot read standard input: {}", reason(&e)));
+    }
+
+    let mut added: Vec<Metadata> = Vec::new();
+    let mut known = 0;
+    let (mut wrong, mut warnings) = (Vec::new(), Vec::new());
+    let input = input.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&input);
+    for (index, line) in input.split(|byte| *byte == b'\n').enumerate() {
+        let line = line.trim_ascii();
+        if line.is_empty() || line.starts_with(b"#") {
+            continue;
+        }
+        match read_line(args, line, &data) {
+            Ok(Some(meta)) => {
+                warnings.extend(same_elsewhere(&data, &meta));
+                data.repos.push(meta.clone());
+                added.push(meta);
+            }
+            Ok(None) => known += 1,
+            Err(problem) => wrong.push(format!("\n  line {}: {problem}", index + 1)),
+        }
+    }
+    if !wrong.is_empty() {
+        fail(format!("nothing was added, as the list has mistakes{}", wrong.concat()));
+    }
+    warnings.into_iter().for_each(warn);
+    // Such as after a command that failed.
+    if added.is_empty() && known == 0 {
+        fail(format!("the list is empty{}", tip("write one address on each line")));
+    }
+    if !args.dry_run && !added.is_empty() {
+        write_or_fail(file, &data);
+    }
+
+    let mut report = Report::new(repo, Columns::of(repo, &added), &[Mark::Add], args.dry_run);
+    for meta in &added {
+        report.repo(Mark::Add, meta, &STYLE.remote_fetch.apply(&meta.url));
+    }
+    report.count(Mark::Ok, known);
+    report.summary("");
+}
+
+/// The repository of a line, or `None` if it is recorded already, so that a list can be read again.
+fn read_line(args: &MetaAddArgs, line: &[u8], data: &MetaFile) -> Result<Option<Metadata>, String> {
+    let line = std::str::from_utf8(line).map_err(|_| "it is not valid UTF-8")?;
+    // The path can have spaces. A tab may separate them, but other control characters could hide
+    // something in a terminal.
+    let (url, path) = line.split_once([' ', '\t']).unwrap_or((line, ""));
+    let path = path.trim();
+    if line.chars().any(|c| c.is_control() && c != '\t') || path.contains('\t') {
+        return Err("it has control characters".to_string());
+    }
+    let path = if path.is_empty() { name_in(url) } else { path };
+    if path.is_empty() {
+        return Err(NO_NAME.to_string());
+    }
+    let meta = entry(args, url, path)?;
+    match data.repos.iter().find(|recorded| recorded.path == meta.path) {
+        Some(recorded) if same_url(&recorded.url, &meta.url) => Ok(None),
+        Some(recorded) => {
+            Err(format!("{}, with {}", already_exists(&meta), show_controls(&recorded.url)))
+        }
+        None => Ok(Some(meta)),
+    }
+}
+
+const NO_NAME: &str = "the url has no repository name";
+
+/// The name of the repository in its address, or an empty text.
+fn name_in(url: &str) -> &str {
+    let name = url.trim_end_matches('/').rsplit(['/', ':']).next().unwrap_or("");
+    name.strip_suffix(".git").unwrap_or(name)
+}
+
+/// The checked entry for a repository at `path` in the directory of `--path`.
+fn entry(args: &MetaAddArgs, url: &str, path: &str) -> Result<Metadata, String> {
+    let path = normalize_path(&format!("{}/{path}", args.path.to_string_lossy()));
+    let mut meta = Metadata::new(&path, url, args.branch.clone());
+    meta.labels = args.labels.clone();
+    meta.labels.sort();
+    meta.labels.dedup();
+    meta.validate()?;
+    Ok(meta)
+}
+
+fn already_exists(meta: &Metadata) -> String {
+    format!("{} already exists in the metafile", meta.path)
+}
+
+/// A warning if another entry has the same address.
+fn same_elsewhere(data: &MetaFile, meta: &Metadata) -> Option<String> {
+    let other = data.repos.iter().find(|recorded| same_url(&recorded.url, &meta.url))?;
+    Some(format!("{} already records the same url", other.path))
 }

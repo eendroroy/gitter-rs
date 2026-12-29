@@ -68,8 +68,8 @@ const RUN_DEFAULTS: [&str; 12] = [
 /// The output formats, of which there can be only one.
 pub(super) const FORMATS: [&str; 3] = ["long", "tree", "json"];
 
-/// `options` is the command line, which knows the values that each option takes. Takes the sections for one command out of `[defaults]`, and adds the mistakes in them to
-/// `problems`.
+/// Takes the sections for one command out of `[defaults]`, and adds the mistakes in them to
+/// `problems`. `options` is the command line, which knows the values that each option takes.
 pub(super) fn take_command_defaults(
     options: &Command,
     defaults: &mut Table,

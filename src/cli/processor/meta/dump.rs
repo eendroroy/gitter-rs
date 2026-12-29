@@ -44,6 +44,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         // Only the metafile knows them.
         if let Some(was) = old.iter().find(|was| was.path == meta.path) {
             meta.labels = was.labels.clone();
+            meta.clone_kind = was.clone_kind;
         }
         match data.repos.iter_mut().find(|m| m.path == meta.path) {
             Some(existing) => *existing = meta,

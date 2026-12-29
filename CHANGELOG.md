@@ -11,9 +11,12 @@ What changed in each version of `gitter`, newest first.
 - Commands can have defaults of their own in the [configuration file](docs/configuration.md#defaults-for-one-command): `tree = true` below `[defaults.list]`, or `jobs = 8` below `[defaults.git]`. `gitter help config` shows what each command can have. Only `gitter` gets these options, never the commands that it runs in your projects. `fetch = true`, and the `file` of `meta`, only work in your own file: in `.gitter/config.toml`, which can come from someone else, they are errors.
 - `--no-defaults` ignores all defaults from the configuration files, for example in scripts.
 - `gitter run --check` looks for mistakes in both configuration files, also in the saved commands, and lists all of them. It runs nothing, and exits with status 1 if there are any. See [how](docs/configuration.md#check-your-files).
+- `gitter meta add -` records many repositories at once, from a list with one address on each line and an optional path after it. If a line is wrong, it records nothing and shows all wrong lines. See [how](docs/metafile.md#add-many-repositories), and [how to clone a whole organization](docs/recipes.md#clone-all-repositories-of-an-organization).
+- `gitter meta sync` can make smaller clones: `--filter-blobs` gets the contents of old files only when they are needed, and `--depth 1` gets only the last commit of each branch. To choose for one project, write `clone = "blobless"` or `clone = "shallow"` in the metafile. Older versions of `gitter` cannot read a metafile with `clone`; without it, nothing changes. See [how](docs/metafile.md#smaller-clones).
 
 ### Changed
 
+- `gitter meta list --json` also has `clone`, which is `null` unless the metafile sets it.
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
 - `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
 
@@ -21,6 +24,7 @@ What changed in each version of `gitter`, newest first.
 
 - A configuration file from someone else can no longer clear your screen or hide text with control characters: errors and the list of `gitter run` show them as text, such as `\u{1b}`.
 - On Linux, `gitter` no longer crashes if a directory has a name that is not valid UTF-8, and commands also run in such projects. It does not crash either if `/` itself is a project.
+- `gitter` also finds projects that an older version of Git cloned with `--filter`. It left them out without a word.
 
 ## [0.6.1] - 2026-12-29
 

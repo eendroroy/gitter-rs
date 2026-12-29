@@ -104,7 +104,10 @@ pub struct MetaInitArgs {
 
 #[derive(Args, Debug)]
 pub struct MetaAddArgs {
-    /// Remote URL of the repository
+    /// Remote URL of the repository, or `-` to read many from standard input
+    ///
+    /// The list has one URL on each line. The directory of the repository can follow after a space;
+    /// without it, it gets the name in the URL. If a line is wrong, nothing is recorded.
     #[arg(value_hint = ValueHint::Url)]
     pub url: String,
 
@@ -184,6 +187,18 @@ pub struct MetaSyncArgs {
     /// Skip checking out branches after cloning
     #[arg(long)]
     pub no_checkout: bool,
+
+    /// Leave out the contents of old files, and get them when they are needed
+    ///
+    /// The history stays complete. This and --depth win over `clone` in the metafile.
+    #[arg(long)]
+    pub filter_blobs: bool,
+
+    /// Get only the last N commits of each branch
+    ///
+    /// Commands such as `git log` then know nothing older.
+    #[arg(long, value_name = "N", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u32).range(1..=i32::MAX as i64))]
+    pub depth: Option<u32>,
 
     /// Number of repositories to clone at once [default: 4]
     #[arg(short, long, value_name = "N", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u16).range(1..))]

@@ -280,3 +280,47 @@ fn exec_never_evaluates_placeholders_in_shell_code() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Options of git can run programs, so the metafile has only fixed words for how to clone.
+#[test]
+fn metafile_cannot_pass_options_to_clone() {
+    let root = workspace("clone-words");
+    let ws = root.join("ws");
+    let url = source(&root, "source", |_| {});
+    for word in
+        ["--upload-pack=touch PWNED;", "blobless --upload-pack=x", "Blobless", "", "blob:none"]
+    {
+        let entry = format!("[[repos]]\npath = 'repo'\nurl = '{url}'\nclone = '{word}'\n");
+        fs::write(ws.join(".gitter.meta.toml"), format!("version = 3\n{entry}")).unwrap();
+        let o = gitter(&ws, &["meta", "sync"]);
+        assert_eq!(o.status.code(), Some(1), "{word:?}");
+        let stderr = String::from_utf8_lossy(&o.stderr);
+        assert!(stderr.contains("expected `blobless` or `shallow`"), "{stderr}");
+        assert!(!ws.join("repo").exists() && !ws.join("PWNED").exists(), "{word:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_list_of_repositories_is_checked_like_single_ones() {
+    let root = workspace("list");
+    let ws = root.join("ws");
+    let list = root.join("list");
+    for line in [
+        "--upload-pack=touch${IFS}PWNED repo",
+        "https://x.y/z ../outside",
+        "https://x.y/z libs/.git/hooks",
+        "https://x.y/z\x1b[2J",
+        "https://x.y/z a\rb",
+    ] {
+        fs::write(&list, format!("https://x.y/fine\n{line}\n")).unwrap();
+        let mut command = gitter_command_for(&ws);
+        command.args(["meta", "add", "-"]).stdin(fs::File::open(&list).unwrap());
+        let o = command.output().unwrap();
+        assert_eq!(o.status.code(), Some(1), "{line:?}");
+        let stderr = String::from_utf8_lossy(&o.stderr);
+        assert!(stderr.contains("\n  line 2: ") && !stderr.contains('\x1b'), "{stderr:?}");
+        assert!(!ws.join(".gitter.meta.toml").exists(), "{line:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}

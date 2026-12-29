@@ -115,6 +115,25 @@ gitter meta sync
 
 `dump` records addresses and branches, not your work. Push your commits first: see [what needs attention](#see-what-needs-attention). Repositories without a remote are skipped. See [the metafile](metafile.md) for more.
 
+## Clone all repositories of an organization
+
+With the [command line of GitHub](https://cli.github.com):
+
+```sh
+gh repo list my-org --limit 200 --no-archived --json sshUrl --jq '.[].sshUrl' | gitter meta add -
+gitter meta sync
+```
+
+With [that of GitLab](https://gitlab.com/gitlab-org/cli), for a group and the groups in it. The path after each address keeps the folders of the groups:
+
+```sh
+glab repo list --group my-group --include-subgroups --paginate --output json \
+  --jq '.[] | "\(.ssh_url_to_repo) \(.path_with_namespace)"' | gitter meta add -
+gitter meta sync --filter-blobs   # smaller clones, without the contents of old files
+```
+
+Run the first command again later to add new repositories; those that you have stay as they are. See [add many repositories](metafile.md#add-many-repositories) and [smaller clones](metafile.md#smaller-clones).
+
 ## Use the results in scripts
 
 Add `--no-defaults` in a script, so that the [configuration file](configuration.md#without-defaults) of whoever runs it makes no difference:

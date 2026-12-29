@@ -90,7 +90,7 @@ fn meta_list_prints_json() {
         serde_json::from_slice(&sb.gitter(&["list", "--json"]).stdout).unwrap();
     assert_eq!(
         list,
-        serde_json::json!([{ "path": "a", "labels": [], "url": "u", "branch": null }])
+        serde_json::json!([{ "path": "a", "labels": [], "url": "u", "branch": null, "clone": null }])
     );
 }
 
@@ -259,7 +259,7 @@ fn meta_rejects_a_metafile_from_a_newer_version() {
 
     let o = sb.gitter(&["list"]);
     assert!(!o.status.success());
-    assert!(err(&o).contains("supports up to 2"));
+    assert!(err(&o).contains("supports up to 3"));
 }
 
 #[test]
@@ -927,4 +927,170 @@ fn labels_line_up_in_the_list() {
         out(&sb.gitter(&["list"])),
         "./a     -  https://x.y/a\n./long  -  https://x.y/long\n"
     );
+}
+
+/// `gitter meta` with a list on standard input.
+fn add_list(sb: &Sandbox, args: &[&str], list: &[u8]) -> Output {
+    let input = sb.root.join("list");
+    fs::write(&input, list).unwrap();
+    let mut command = gitter_command(&sb.ws);
+    command.args(["meta", "add", "-"]).args(args);
+    command.stdin(fs::File::open(input).unwrap()).output().unwrap()
+}
+
+#[test]
+fn meta_add_reads_a_list() {
+    let sb = Sandbox::new("list");
+    let list = "\u{feff}# all of them\r\nhttps://x.y/api.git\r\n\n  git@x.y:team/web apps/my web  \n\
+                https://x.y/db\tdata/db";
+    let o = add_list(&sb, &["--label", "team", "--dry-run"], list.as_bytes());
+    assert!(o.status.success() && !sb.ws.join(".gitter.meta.toml").exists(), "{}", err(&o));
+    assert_eq!(err(&o), "3 to add (dry run, nothing changed)\n");
+
+    let o = add_list(&sb, &["--label", "team", "-p", "libs", "-b", "main"], list.as_bytes());
+    assert_eq!((o.status.code(), err(&o).as_str()), (Some(0), "3 added\n"));
+    let recorded: serde_json::Value =
+        serde_json::from_slice(&sb.gitter(&["list", "--json"]).stdout).unwrap();
+    let entry = |path: &str, url: &str| {
+        serde_json::json!({
+            "path": path, "url": url, "branch": "main", "labels": ["team"], "clone": null,
+        })
+    };
+    let expected = [
+        entry("libs/api", "https://x.y/api.git"),
+        entry("libs/apps/my web", "git@x.y:team/web"),
+        entry("libs/data/db", "https://x.y/db"),
+    ];
+    assert_eq!(recorded, serde_json::json!(expected));
+
+    // A list can be read again, and then adds only what is new.
+    let longer = format!("{list}\nhttps://x.y/new\nhttps://x.y/new\nhttps://x.y/db other");
+    let o = add_list(&sb, &["-p", "libs"], longer.as_bytes());
+    assert_eq!(out(&o).lines().count(), 2, "{}", out(&o));
+    let warning = "warning: libs/data/db already records the same url\n";
+    assert_eq!(err(&o), format!("{warning}4 ok, 2 added\n"));
+    let before = sb.metafile();
+    assert_eq!(err(&add_list(&sb, &["-p", "libs"], list.as_bytes())), "3 ok\n");
+    assert_eq!(sb.metafile(), before);
+}
+
+#[test]
+fn meta_add_records_nothing_from_a_list_with_mistakes() {
+    let sb = Sandbox::new("list-wrong");
+    assert!(sb.gitter(&["add", "https://x.y/web"]).status.success());
+    let before = sb.metafile();
+    let list =
+        b"https://x.y/ok\nhttps://x.y/a ../a\n\n/\nhttps://z/web\nhttps://x.y/\xff\nu x\x1b[2J\n";
+    let o = add_list(&sb, &[], list);
+    assert_eq!((o.status.code(), out(&o).as_str()), (Some(1), ""));
+    let expected = "\
+error: nothing was added, as the list has mistakes
+  line 2: path \"../a\" must stay inside the workspace
+  line 4: the url has no repository name
+  line 5: web already exists in the metafile, with https://x.y/web
+  line 6: it is not valid UTF-8
+  line 7: it has control characters
+";
+    assert_eq!(err(&o), expected);
+    assert_eq!(sb.metafile(), before);
+
+    for (args, list, problem) in [
+        (&[][..], "\n# nothing\n", "the list is empty"),
+        (&["--name", "x"], "u", "--name is for one repository"),
+        (&["--clone"], "u", "--clone is for one repository"),
+    ] {
+        let o = add_list(&sb, args, list.as_bytes());
+        assert_eq!(o.status.code(), Some(1), "{args:?}");
+        assert!(err(&o).starts_with(&format!("error: {problem}\n  tip: ")), "{}", err(&o));
+    }
+    assert_eq!(sb.metafile(), before);
+}
+
+/// A remote with three commits, two old contents of `file` and the branch `dev`, and its address:
+/// git makes no smaller clone from a path.
+fn with_history(name: &str) -> (Sandbox, String) {
+    let sb = Sandbox::new(name);
+    let remote = PathBuf::from(&sb.remote);
+    git(&remote, &["config", "uploadpack.allowFilter", "true"]);
+    for text in ["one", "two", "three"] {
+        fs::write(remote.join("file"), text).unwrap();
+        git(&remote, &["add", "file"]);
+        git(&remote, &["commit", "-q", "-m", text]);
+    }
+    let url = format!("file://{}", sb.remote);
+    (sb, url)
+}
+
+/// How many contents of files a clone lacks, and how many commits it has.
+fn left_out(sb: &Sandbox, repo: &str) -> (usize, String) {
+    let dir = sb.ws.join(repo);
+    let objects = git(&dir, &["rev-list", "--objects", "--all", "--missing=print"]);
+    let missing = objects.lines().filter(|line| line.starts_with('?')).count();
+    (missing, git(&dir, &["rev-list", "--count", "HEAD"]))
+}
+
+#[test]
+fn meta_sync_makes_smaller_clones() {
+    let (sb, url) = with_history("smaller");
+    let entry =
+        |path: &str, more: &str| format!("[[repos]]\npath = \"{path}\"\nurl = \"{url}\"\n{more}\n");
+    let entries = [
+        entry("blobless", "clone = \"blobless\""),
+        entry("full", ""),
+        entry("shallow", "branch = \"dev\"\nclone = \"shallow\""),
+    ];
+    let metafile = format!("version = 3\n{}", entries.concat());
+    let clones = |args: &[&str]| {
+        for repo in ["blobless", "full", "shallow"] {
+            let _ = fs::remove_dir_all(sb.ws.join(repo));
+        }
+        fs::write(sb.ws.join(".gitter.meta.toml"), &metafile).unwrap();
+        let o = sb.gitter(&[&["sync"], args].concat());
+        assert!(o.status.success(), "{args:?}: {}{}", out(&o), err(&o));
+        // Also with the recorded branch, which is not the default one.
+        assert_eq!(git(&sb.ws.join("shallow"), &["branch", "--show-current"]), "dev");
+        ["blobless", "full"].map(|repo| left_out(&sb, repo))
+    };
+    let all = || (0, "4".to_string());
+    assert_eq!(clones(&[]), [(2, "4".to_string()), all()]);
+    assert_eq!(left_out(&sb, "shallow"), (0, "1".to_string()));
+    // The other branches are there too, also for later fetches.
+    git(&sb.ws.join("shallow"), &["rev-parse", "--verify", "-q", "origin/main"]);
+
+    // Options are for all, and win over the metafile.
+    assert_eq!(clones(&["--depth", "2"]), [(0, "2".to_string()), (0, "2".to_string())]);
+    assert_eq!(clones(&["--filter-blobs"]), [(2, "4".to_string()), (2, "4".to_string())]);
+    let o = sb.gitter(&["sync", "--depth", "0"]);
+    assert_eq!(o.status.code(), Some(2), "{}", err(&o));
+
+    // Everything can be read, also with the mark that older versions of git set.
+    let blobless = sb.ws.join("blobless");
+    git(&blobless, &["config", "extensions.partialClone", "origin"]);
+    fs::write(blobless.join("file"), "changed").unwrap();
+    let shown = gitter_in(&sb, &["ls", "-f", "name:blobless", "-t", "{_name_} {_dirty_}"]);
+    assert_eq!(out(&shown), "blobless dirty\n");
+    assert!(gitter_in(&sb, &["ls", "--long"]).status.success());
+    assert!(out(&gitter_in(&sb, &["meta"])).contains("dirty"), "{}", err(&shown));
+}
+
+#[test]
+fn metafile_keeps_how_to_clone() {
+    let (sb, url) = with_history("clone-kept");
+    let file = sb.ws.join(".gitter.meta.toml");
+    let entry = |word: &str| {
+        format!("version = 3\n\n[[repos]]\npath = \"api\"\nurl = \"{url}\"\nclone = \"{word}\"\n")
+    };
+    fs::write(&file, entry("blobless")).unwrap();
+    assert!(sb.gitter(&["sync"]).status.success());
+    for args in [&["dump"][..], &["dump", "--replace"], &["label", "x", "api"], &["add", "u"]] {
+        assert!(sb.gitter(args).status.success(), "{args:?}");
+        let text = sb.metafile();
+        assert!(text.starts_with("version = 3\n"), "{args:?}: {text}");
+        assert!(text.contains("clone = \"blobless\"\n"), "{args:?}: {text}");
+    }
+    let list = out(&sb.gitter(&["list", "--json", "-f", "name:api"]));
+    assert!(list.contains("\"clone\": \"blobless\""), "{list}");
+    // Older versions can read the file again once nothing needs the new one.
+    assert!(sb.gitter(&["remove", "api"]).status.success());
+    assert!(sb.metafile().starts_with("version = 1\n"), "{}", sb.metafile());
 }

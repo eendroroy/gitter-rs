@@ -2,8 +2,19 @@ use serde::{Deserialize, Serialize};
 use std::path::{Component, Path};
 
 /// The newest version that can be read. Files get the oldest one that has all they need, so that
-/// older versions of gitter can read them too: 2 is only for labels, which 1 would lose.
-pub const META_VERSION: u32 = 2;
+/// older versions of gitter can read them too: 2 is only for labels and 3 for `clone`, which those
+/// before would lose.
+pub const META_VERSION: u32 = 3;
+
+/// How `sync` makes a clone smaller. Only these words, as options of git could run programs.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CloneKind {
+    /// Without the contents of old files.
+    Blobless,
+    /// Only the last commit of each branch.
+    Shallow,
+}
 
 /// A repository recorded in the metafile. `path` is the repository directory
 /// relative to the workspace, using `/` separators and no leading `./`.
@@ -15,6 +26,8 @@ pub struct Metadata {
     pub branch: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub labels: Vec<String>,
+    #[serde(rename = "clone")]
+    pub clone_kind: Option<CloneKind>,
 }
 
 /// Also reads the pre-versioned layout where `path` was the parent directory and `name` the leaf.
@@ -28,6 +41,8 @@ struct RawMetadata {
     branch: Option<String>,
     #[serde(default)]
     labels: Vec<String>,
+    #[serde(default)]
+    clone: Option<CloneKind>,
 }
 
 impl From<RawMetadata> for Metadata {
@@ -41,6 +56,7 @@ impl From<RawMetadata> for Metadata {
             url: raw.url,
             branch: raw.branch,
             labels: raw.labels,
+            clone_kind: raw.clone,
         }
     }
 }
@@ -52,6 +68,7 @@ impl Metadata {
             url: url.to_string(),
             branch,
             labels: Vec::new(),
+            clone_kind: None,
         }
     }
 
@@ -96,6 +113,19 @@ pub struct MetaFile {
     pub version: u32,
     #[serde(default)]
     pub repos: Vec<Metadata>,
+}
+
+impl MetaFile {
+    /// The oldest version that has all that is recorded here.
+    pub fn needed_version(&self) -> u32 {
+        if self.repos.iter().any(|repo| repo.clone_kind.is_some()) {
+            3
+        } else if self.repos.iter().any(|repo| !repo.labels.is_empty()) {
+            2
+        } else {
+            1
+        }
+    }
 }
 
 fn default_version() -> u32 {

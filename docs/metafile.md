@@ -8,11 +8,12 @@
 gitter meta [--json] [--fetch]
 gitter meta init [--force] [--dry-run]
 gitter meta add <URL> [-p|--path DIRECTORY] [-N|--name NAME] [-b|--branch BRANCH] [--label LABELS] [--clone] [--dry-run]
+gitter meta add - [-p|--path DIRECTORY] [-b|--branch BRANCH] [--label LABELS] [--dry-run]
 gitter meta remove <REPO>... [--dry-run]
 gitter meta label <LABELS> [REPO...] [--dry-run]
 gitter meta unlabel <LABELS> [REPO...] [--dry-run]
 gitter meta dump [--prune|--replace] [--dry-run]
-gitter meta sync [--no-checkout] [-j|--jobs N] [--dry-run]
+gitter meta sync [--no-checkout] [--filter-blobs] [--depth N] [-j|--jobs N] [--dry-run]
 gitter meta status [--json] [--fetch]
 gitter meta list [--json]
 ```
@@ -43,13 +44,13 @@ url = "https://example.com/team/cli.git"
 `path` is relative to the workspace and must stay inside it. `branch` is optional.
 
 - `init` creates an empty metafile. `--force` overwrites an existing file; `--dry-run` prints the target without writing.
-- `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided.
+- `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided. `add -` reads [a list](#add-many-repositories) from standard input.
 - `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. A path is relative to the workspace, or absolute. Alias: `rm`.
 - `label` gives recorded repositories one or more [labels](#labels), separated by commas, and `unlabel` takes them away. Name the repositories as for `remove`, or select them with `--filter`.
 - `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read. Repositories without a remote are skipped, as there is nothing to clone them from.
-- `sync` clones the recorded repositories that are missing. It does not update the others; use `gitter pull` for that. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`, or [your own default](configuration.md#defaults-for-one-command)), and can also go before `meta`: `gitter -j8 meta sync`; `--no-checkout` skips checking out recorded branches. It never clones through a symbolic link or into a git directory.
+- `sync` clones the recorded repositories that are missing. It does not update the others; use `gitter pull` for that. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`, or [your own default](configuration.md#defaults-for-one-command)), and can also go before `meta`: `gitter -j8 meta sync`; `--no-checkout` skips checking out recorded branches. `--filter-blobs` and `--depth` make [smaller clones](#smaller-clones). It never clones through a symbolic link or into a git directory.
 - `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. A `wrong-branch` row says what is checked out instead: `on <branch>`, `HEAD is detached`, or `no commits yet`. `--json` prints the same results as an array, with the remote or branch it found in `actual` if that is a wrong one. If there is none, `actual` is `null` and `reason` says why: `no-remote`, `detached` or `no-commits`. Every entry has the keys `path`, `url`, `branch`, `status`, `actual` and `reason`; `url` and `branch` are `null` for an untracked repository. Totals always come in the same order. `--fetch` runs `git fetch` in all repositories first, for filters such as `behind:`; see [`gitter list --fetch`](commands.md#list-repositories).
-- `list` prints recorded repositories, with their labels in the last column if there are any. `--json` prints them as an array. Alias: `ls`.
+- `list` prints recorded repositories, with their labels in the last column if there are any. `--json` prints them as an array, with the keys `path`, `url`, `branch`, `labels` and `clone`. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
 
 `status`, `sync` and `list` follow `--filter`, so `gitter meta sync -f 'path:libs/'` clones only what belongs in `libs`. The filter checks the repository on disk. If it is not cloned yet, the filter checks its recorded path, name, URL and branch, and everything else counts as empty: `dirty:` does not match it, and `! dirty:` does. `dump` records only the repositories that match. `label` and `unlabel` change those that match. `init`, `add` and `remove` do not accept a filter.
@@ -81,6 +82,52 @@ A label has letters, digits and any of `-_./`, and starts with a letter or digit
 
 A metafile with labels has `version = 2`. Versions of `gitter` before 0.6.0 do not know labels and refuse to read it, so that they cannot lose them.
 
+## Add many repositories
+
+`gitter meta add -` reads a list from standard input, with one address on each line. The path of the repository in the workspace can follow after a space. Without it, the repository gets the name in the address:
+
+```text
+# Empty lines and lines that start with # do not count.
+https://example.com/team/api.git
+https://example.com/team/web.git apps/web
+```
+
+```sh
+gitter meta add - --dry-run < repos.txt   # what would be added?
+gitter meta add - < repos.txt
+gitter meta sync                          # clone them
+```
+
+`--path`, `--branch` and `--label` count for the whole list: with `--path libs`, the second one above goes to `libs/apps/web`. `--name` and `--clone` are only for a single repository.
+
+If any line is wrong, `gitter` shows all wrong lines and records nothing. Repositories that are recorded already, with the same path and address, stay as they are and count as `ok`. So you can read a list again later to add only what is new.
+
+The [recipes](recipes.md#clone-all-repositories-of-an-organization) show how to get such a list from GitHub or GitLab.
+
+## Smaller clones
+
+Large repositories take less time and space if `sync` leaves something out:
+
+| Option of `sync` | In the metafile | What you get |
+| --- | --- | --- |
+| `--filter-blobs` | `clone = "blobless"` | All commits, but the contents of old files only when a command needs them. Git then gets them from the remote |
+| `--depth 1` | `clone = "shallow"` | Only the last commit of each branch. `git log` shows nothing older. `--depth 50` gets the last 50 |
+
+If you work in a repository, `--filter-blobs` is usually the better choice, as its history is complete.
+
+The options are for all repositories that `sync` clones, and win over the metafile. In the metafile, you choose for each repository:
+
+```toml
+[[repos]]
+path = "libs/large"
+url = "https://example.com/team/large.git"
+clone = "blobless"
+```
+
+Other words are an error. `dump` keeps what you chose. Repositories that are already cloned do not change. Git ignores all this if the address is a local path instead of a URL, and `--filter-blobs` if the server does not support it.
+
+A metafile with `clone` has `version = 3`. `gitter` 0.6.1 and older refuse to read it, so that they cannot lose the setting.
+
 ## Output
 
 All of them print one row per repository: what happened, its path, its recorded branch (`-` if there is none), and details such as the URL. `list` has no first column.
@@ -108,9 +155,11 @@ Examples:
 gitter meta init
 gitter meta add https://example.com/team/api.git --branch main --clone
 gitter meta add https://example.com/team/web.git --path apps --name web
+gitter meta add - --label team < repos.txt
 gitter meta remove apps/web
 gitter meta dump --prune
 gitter meta sync --jobs 8 --dry-run
+gitter meta sync --filter-blobs
 gitter meta status
 gitter meta --fetch -f 'behind:'
 gitter meta list --file workspace-repos.toml

@@ -18,6 +18,7 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
                 "url": meta.url,
                 "branch": meta.branch,
                 "labels": meta.labels,
+                "clone": meta.clone_kind,
             })
         });
         println!("{:#}", all.collect::<serde_json::Value>());
