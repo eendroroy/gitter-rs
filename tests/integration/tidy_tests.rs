@@ -3,6 +3,7 @@
 
 use assert_cmd::prelude::*;
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -166,5 +167,63 @@ fn tidy_leaves_repositories_alone_that_it_knows_too_little_about() {
     git(&work, &["update-ref", "refs/heads/--all", "main"]);
     assert_eq!(gitter(&root, &["tidy", "--delete"]).0, 0);
     assert_eq!(branches(&work), "main");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn tidy_says_which_branches_it_could_not_delete() {
+    let (root, work) = workspace("refused");
+    for branch in ["a", "b", "locked"] {
+        git(&work, &["branch", branch]);
+    }
+    commit(&work, "new");
+    let new = git(&work, &["rev-parse", "HEAD"]);
+    git(&work, &["push", "-q"]);
+    // Git refuses to change a branch that another process has locked.
+    fs::write(work.join(".git/refs/heads/locked.lock"), "").unwrap();
+    // While `a` is deleted, someone else gives `b` another commit.
+    let hook = work.join(".git/hooks/reference-transaction");
+    fs::create_dir_all(hook.parent().unwrap()).unwrap();
+    let code = format!(
+        "#!/bin/sh\n[ \"$1\" = committed ] && [ -z \"$MOVED\" ] || exit 0\n\
+         MOVED=1 git update-ref refs/heads/b {new}\n"
+    );
+    fs::write(&hook, code).unwrap();
+    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let (status, out, err) = gitter(&root, &["tidy", "--delete"]);
+    assert_eq!((status, err.as_str()), (1, "1 deleted, 2 failed\n"), "{out}");
+    let line = |branch: &str| {
+        let is_row = |line: &&str| line.split_whitespace().nth(2) == Some(branch);
+        out.lines().find(is_row).unwrap_or_else(|| panic!("{branch}: {out}"))
+    };
+    assert!(line("a").starts_with("deleted"), "{out}");
+    assert!(line("b").starts_with("failed"), "{out}");
+    assert!(line("b").ends_with("it has changed in the meantime"), "{out}");
+    assert!(line("locked").starts_with("failed"), "{out}");
+    assert!(line("locked").contains("locked.lock"), "{out}");
+    assert_eq!(branches(&work), "b locked main");
+    assert_eq!(git(&work, &["rev-parse", "b"]), new);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn tidy_deletes_nothing_in_a_damaged_repository() {
+    let (root, work) = workspace("damaged");
+    git(&root, &["clone", "-q", "remote.git", "ws/other"]);
+    for repo in ["work", "other"] {
+        git(&root.join("ws").join(repo), &["branch", "old"]);
+    }
+    // Its commit is missing.
+    let broken = work.join(".git/refs/heads/broken");
+    fs::write(&broken, format!("{}\n", "1".repeat(40))).unwrap();
+
+    // The other repository is still tidied.
+    let (status, out, err) = gitter(&root, &["tidy", "--delete"]);
+    assert_eq!((status, err.as_str()), (1, "1 deleted, 1 failed\n"), "{out}");
+    assert!(out.lines().any(|line| line.starts_with("failed") && line.contains("./work")), "{out}");
+    assert_eq!(branches(&root.join("ws/other")), "main");
+    fs::remove_file(broken).unwrap();
+    assert_eq!(branches(&work), "main old");
     fs::remove_dir_all(root).unwrap();
 }

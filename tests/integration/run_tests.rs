@@ -679,3 +679,38 @@ fn failed_runs_again_only_where_it_failed() {
     assert!(run(&["--failed", "meta"]).2.contains("does not use --failed"));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn failed_runs_nothing_if_it_cannot_read_where_it_failed() {
+    let root = workspace("failed-damaged");
+    let state = root.join("state");
+    fs::create_dir_all(root.join("ws")).unwrap();
+    fs::rename(root.join("apps"), root.join("ws/apps")).unwrap();
+    let run = |args: &[&str]| {
+        let mut command = Command::cargo_bin("gitter").unwrap();
+        command.current_dir(root.join("ws")).env("XDG_STATE_HOME", &state);
+        let output = command.args(args).output().unwrap();
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+    };
+    assert_eq!(run(&["exec", "false"]).0, 1);
+    let mut files = fs::read_dir(state.join("gitter/failed")).unwrap();
+    let file = files.next().unwrap().unwrap().path();
+
+    let expected = format!("error: cannot read {}: ", file.display());
+    let check = || {
+        for args in [&["--failed", "exec", "touch", "RAN"][..], &["ls", "--failed"]] {
+            let (status, out, err) = run(args);
+            assert_eq!((status, out.as_str()), (1, ""), "{err}");
+            assert!(err.starts_with(&expected), "{err}");
+        }
+        assert!(!root.join("ws/apps/api/RAN").exists());
+    };
+    // Not the JSON that was written, or no file at all.
+    fs::write(&file, "{\"repos\": ").unwrap();
+    check();
+    fs::remove_file(&file).unwrap();
+    fs::create_dir(&file).unwrap();
+    check();
+    fs::remove_dir_all(root).unwrap();
+}
