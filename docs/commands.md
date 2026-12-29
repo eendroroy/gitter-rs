@@ -270,7 +270,7 @@ After `gitter run`, the Tab key also offers your [saved commands](#save-commands
 gitter man [DIRECTORY]
 ```
 
-Writes a man page for `gitter` and one for each of its commands to the directory, which is created if it does not exist. Pages from before are replaced. Without a directory, it prints only the page of `gitter`.
+Writes a man page for `gitter` and one for each of its commands to the directory, which is created if it does not exist. Pages from before are replaced. Without a directory, it prints only the page of `gitter`. This needs `gitter` 0.6.1 or newer.
 
 ```sh
 gitter man ~/.local/share/man/man1

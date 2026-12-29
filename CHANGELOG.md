@@ -12,7 +12,7 @@ You can now read about `gitter` and its commands with `man`.
 
 ### New
 
-- `gitter man` generates man pages: `gitter man ~/.local/share/man/man1` writes one for each command, and then `man gitter` and `man gitter-list` show them. See [how](docs/commands.md#generate-man-pages). If you have a Git alias called `man`, write `gitter git man`.
+- `gitter man` generates man pages: `gitter man ~/.local/share/man/man1` writes one for each command, and then `man gitter` and `man gitter-list` show them. See [how](docs/commands.md#generate-man-pages). If you have a Git alias called `man`, write `gitter git man`. If you saved the completions in a file, create it again, so that the Tab key offers `man` too.
 
 ## [0.6.0] - 2026-12-29
 

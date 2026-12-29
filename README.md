@@ -19,6 +19,7 @@ Run a command in all your Git repositories, and see which ones have uncommitted 
 - Saves commands that you use often under a name, for you or for one workspace
 - Runs a command again only where it failed, and deletes branches that are merged
 - Prints aligned, colored lines that you can change, or JSON for scripts
+- Completes commands with the Tab key in five shells, and has man pages
 
 ## Installation
 
