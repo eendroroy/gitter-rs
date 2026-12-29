@@ -2,6 +2,7 @@
 
 use crate::cli::gitter::RepoArgs;
 use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::failed::{LastFailed, last_failed};
 use crate::print_error;
 use crate::repository::filter_repositories::{Filter, check_filter};
 use crate::repository::sort::{check_sort, sort_names};
@@ -23,6 +24,22 @@ pub fn repo_dirs_or_exit(repo: &RepoArgs, base: &Path) -> Vec<PathBuf> {
         print_error!("{problem}");
         exit(1);
     })
+}
+
+/// Of the repositories found at `base`, those in which the last command failed. If that is not
+/// known, the command must not run everywhere.
+pub fn last_failed_or_exit(found: Vec<PathBuf>, base: &Path) -> LastFailed {
+    match last_failed(found, base) {
+        Ok(Some(failed)) => return failed,
+        Ok(None) => {
+            let tip = tip("--failed is for the repositories in which the last command failed");
+            print_error!("no failed command is known in {}{tip}", base.display());
+        }
+        Err(problem) => {
+            print_error!("{problem}");
+        }
+    }
+    exit(1);
 }
 
 /// The filter of `--filter`, if there is one.

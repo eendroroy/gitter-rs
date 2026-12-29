@@ -1,14 +1,15 @@
-use super::or_exit::{directory_or_exit, filter_or_exit, repo_dirs_or_exit, sort_or_exit};
+use super::or_exit::{
+    directory_or_exit, filter_or_exit, last_failed_or_exit, repo_dirs_or_exit, sort_or_exit,
+};
 use crate::cli::gitter::RepoArgs;
 use crate::eprintln;
-use crate::failed::only_failed;
 use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
 use crate::repository::needed::Needed;
-use crate::repository::repositories::{Labels, Repositories, Unreadable};
+use crate::repository::repositories::{Labels, Repositories, Unreadable, shown_path};
 use crate::style::tip;
 use crate::{print_error, print_warn};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// `extra` lists the properties the caller needs beyond the sort template, and beyond the info
 /// template if `info` says that its line is shown. Some of them take time, such as `{_dirty_}`.
@@ -58,6 +59,16 @@ pub async fn find_repos_with(
     repos.sort(sort, repo.reverse);
     repos.compute_lengths();
     repos
+}
+
+/// For `--failed`. Says when the last command failed, and warns about repositories that are gone.
+fn only_failed(found: Vec<PathBuf>, base: &Path) -> Vec<PathBuf> {
+    let failed = last_failed_or_exit(found, base);
+    eprintln!("Only where a command failed on {}.", failed.time.format("%Y-%m-%d at %H:%M"));
+    for path in &failed.missing {
+        print_warn!("{} was not found", shown_path(path));
+    }
+    failed.repos
 }
 
 /// If the filter `selects` by labels, they must be known: without them, `!label:x` would match every

@@ -8,7 +8,7 @@ use crate::failed;
 use crate::macros::cannot_print;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::style::reason;
-use crate::{eprintln, println};
+use crate::{eprintln, print_warn, println};
 use colored::Colorize;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
@@ -20,7 +20,10 @@ pub fn save_failed(repo: &RepoArgs, repos: &Repositories, succeeded: impl Fn(usi
     let results = results.map(|(index, props)| (props.repo_path.clone(), succeeded(index)));
     let unreadable =
         repos.unreadable.iter().map(|failure| (failure.props.repo_path.clone(), false));
-    failed::save(&directory_or_exit(repo), repo.failed, results.chain(unreadable));
+    let base = directory_or_exit(repo);
+    if let Err(problem) = failed::save(&base, repo.failed, results.chain(unreadable)) {
+        print_warn!("{problem}");
+    }
 }
 
 /// Why a command counts as failed, or `None` if it does not.

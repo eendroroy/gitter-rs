@@ -3,10 +3,7 @@
 //! The files are in the directory of the user, as nothing must be written into the workspace.
 
 use crate::config::user_directory;
-use crate::eprintln;
-use crate::repository::repositories::shown_path;
-use crate::style::{reason, tip};
-use crate::{print_error, print_warn};
+use crate::style::reason;
 use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -45,38 +42,46 @@ fn load(base: &Path) -> Result<Option<Failed>, String> {
     }
 }
 
-/// Of the repositories found at `base`, those in which the last command failed. Exits with a message
-/// if that is not known, as the command must not run everywhere then.
-pub fn only_failed(found: Vec<PathBuf>, base: &Path) -> Vec<PathBuf> {
-    let failed = load(base).unwrap_or_else(|e| {
-        print_error!("{e}");
-        std::process::exit(1);
-    });
-    let Some(failed) = failed else {
-        let tip = tip("--failed is for the repositories in which the last command failed");
-        print_error!("no failed command is known in {}{tip}", base.display());
-        std::process::exit(1);
+/// The repositories in which the last command failed.
+pub struct LastFailed {
+    pub repos: Vec<PathBuf>,
+    pub time: DateTime<Local>,
+    /// Those that are no longer found, relative to the workspace.
+    pub missing: Vec<String>,
+}
+
+/// Of the repositories found at `base`, those in which the last command failed, or `None` if no
+/// failed command is known.
+pub fn last_failed(found: Vec<PathBuf>, base: &Path) -> Result<Option<LastFailed>, String> {
+    let Some(failed) = load(base)? else {
+        return Ok(None);
     };
-    let time = DateTime::from_timestamp(failed.time, 0)
-        .unwrap_or_default()
-        .with_timezone(&Local);
-    eprintln!("Only where a command failed on {}.", time.format("%Y-%m-%d at %H:%M"));
-    let shown: BTreeSet<_> = found.iter().map(|repo| repo.to_string_lossy()).collect();
-    for repo in failed.repos.iter().filter(|repo| !shown.contains(repo.as_str())) {
+    let known: BTreeSet<_> = found.iter().map(|repo| repo.to_string_lossy()).collect();
+    let missing = failed.repos.iter().filter(|repo| !known.contains(repo.as_str()));
+    let missing = missing.map(|repo| {
         let repo = Path::new(repo);
-        let path = repo.strip_prefix(base).unwrap_or(repo);
-        print_warn!("{} was not found", shown_path(&path.to_string_lossy()));
-    }
-    found
-        .into_iter()
-        .filter(|repo| failed.repos.contains(&*repo.to_string_lossy()))
-        .collect()
+        repo.strip_prefix(base).unwrap_or(repo).to_string_lossy().into_owned()
+    });
+    Ok(Some(LastFailed {
+        missing: missing.collect(),
+        time: DateTime::from_timestamp(failed.time, 0)
+            .unwrap_or_default()
+            .with_timezone(&Local),
+        repos: found
+            .into_iter()
+            .filter(|repo| failed.repos.contains(&*repo.to_string_lossy()))
+            .collect(),
+    }))
 }
 
 /// Saves where a command at `base` failed or was skipped, out of the repositories that it was for.
 /// With `--failed`, what failed before and was left out this time, by a filter, still counts.
-pub fn save(base: &Path, only_failed: bool, results: impl Iterator<Item = (PathBuf, bool)>) {
-    let Some(file) = file(base) else { return };
+pub fn save(
+    base: &Path,
+    only_failed: bool,
+    results: impl Iterator<Item = (PathBuf, bool)>,
+) -> Result<(), String> {
+    let Some(file) = file(base) else { return Ok(()) };
     let before = if only_failed { load(base).ok().flatten() } else { None };
     let mut repos = before.map(|failed| failed.repos).unwrap_or_default();
     repos.retain(|repo| Path::new(repo).exists() || repo.contains(char::REPLACEMENT_CHARACTER));
@@ -91,7 +96,7 @@ pub fn save(base: &Path, only_failed: bool, results: impl Iterator<Item = (PathB
         }
     }
     if !any {
-        return; // nothing was run
+        return Ok(()); // nothing was run
     }
     let result = if repos.is_empty() {
         match fs::remove_file(&file) {
@@ -106,9 +111,7 @@ pub fn save(base: &Path, only_failed: bool, results: impl Iterator<Item = (PathB
         };
         write(&file, &failed)
     };
-    if let Err(e) = result {
-        print_warn!("cannot save for --failed: {}: {}", file.display(), reason(&e));
-    }
+    result.map_err(|e| format!("cannot save for --failed: {}: {}", file.display(), reason(&e)))
 }
 
 fn write(file: &Path, failed: &Failed) -> io::Result<()> {

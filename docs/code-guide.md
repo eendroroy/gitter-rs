@@ -301,7 +301,7 @@ Prefer the last one. A common option appears in the help of every command, and e
 
 ## Errors
 
-- Code outside `cli` must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row. A few older functions, such as `only_failed`, exit on their own. Do not add more.
+- Code outside `cli` must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
 - Only processors and the parsing in `cli/gitter` exit, and `println!` if it cannot print. After an error, use status 1 for the work and 2 for the command line.
 - A problem with one repository is a row with `Mark::Failed`, not the end.
 - Do not use `unwrap` outside tests, except for a fixed `Regex::new`. Use `expect` only for what cannot happen, with the reason as its text: `.expect("a command of gitter")`. Anything that depends on files, Git or the user can happen.
