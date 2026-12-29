@@ -2,7 +2,7 @@
 
 # Architecture
 
-How the code of `gitter` is organized, for people who want to change it. For setting up and for the checks to run, see the [contributing guide](../CONTRIBUTING.md).
+How the code of `gitter` is organized, for people who want to change it. For setting up and for the checks to run, see the [contributing guide](../CONTRIBUTING.md). For the rules to follow in new code, and how to add a command, see the [code guide](code-guide.md).
 
 ## From the command line to the output
 

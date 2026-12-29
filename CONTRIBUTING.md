@@ -23,12 +23,12 @@ git checkout development
 cargo build
 ```
 
-The program is then at `target/debug/gitter`. To find your way in the code, read about its [architecture](docs/architecture.md).
+The program is then at `target/debug/gitter`. To find your way in the code, read about its [architecture](docs/architecture.md). The [code guide](docs/code-guide.md) has the rules for new code, and shows how to add a command.
 
 ## Making a change
 
 1. Fork the repository and create a branch from `development`.
-2. Make the change, with a test for it in `tests/integration/`.
+2. Make the change as the [code guide](docs/code-guide.md) describes, with a test for it in `tests/integration/`.
 3. If it changes what users see, update its page in the [usage guide](USAGE.md), and add a line to the "Unreleased" part of the [changelog](CHANGELOG.md). Start the line with `**Breaking:**` if users may have to change how they use `gitter`.
 4. Run the checks below.
 5. Open a pull request against `development`.

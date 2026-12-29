@@ -54,3 +54,4 @@ The [configuration file](docs/configuration.md) sets defaults for options, for a
 - [Recipes](docs/recipes.md): commands for common tasks, such as updating everything or searching all code.
 - [Troubleshooting](docs/troubleshooting.md): what to do if something does not work as expected.
 - [Architecture](docs/architecture.md): how the code is organized, for contributors.
+- [Code guide](docs/code-guide.md): the rules for new code, and how to add a command, for contributors.

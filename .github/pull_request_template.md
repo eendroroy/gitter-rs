@@ -11,5 +11,6 @@
 ## Checklist
 
 - [ ] `cargo xtask check` passes
+- [ ] It follows the code guide (`docs/code-guide.md`)
 - [ ] There is a test for the change
 - [ ] The usage guide (`docs`) and `CHANGELOG.md` are updated, if users will notice the change
