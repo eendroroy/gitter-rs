@@ -6,6 +6,10 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-29
+
+You can now read about `gitter` and its commands with `man`.
+
 ### New
 
 - `gitter man` generates man pages: `gitter man ~/.local/share/man/man1` writes one for each command, and then `man gitter` and `man gitter-list` show them. See [how](docs/commands.md#generate-man-pages). If you have a Git alias called `man`, write `gitter git man`.
@@ -345,7 +349,8 @@ The first version. It can:
 - skip the projects you name in a `.gitterignore` file;
 - complete commands for you when you press Tab, and explain itself with built-in help.
 
-[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.6.0...development
+[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.6.1...development
+[0.6.1]: https://github.com/eendroroy/gitter-rs/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/eendroroy/gitter-rs/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/eendroroy/gitter-rs/compare/0.4.0...0.5.0
 [0.4.0]: https://github.com/eendroroy/gitter-rs/compare/0.3.4...0.4.0

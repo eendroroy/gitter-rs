@@ -35,7 +35,7 @@ body:
     attributes:
       label: Version
       description: The output of `gitter --version`
-      placeholder: gitter 0.6.0
+      placeholder: gitter 0.6.1
     validations:
       required: true
   - type: dropdown
