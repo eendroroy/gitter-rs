@@ -1,3 +1,4 @@
+use crate::crash::or_crashed;
 use crate::repository::filter_repositories::Filter;
 use crate::repository::needed::Needed;
 use crate::repository::properties::Properties;
@@ -60,14 +61,14 @@ where
         tasks.spawn(async move {
             let _permit = sem.acquire_owned().await.expect("nothing closes the semaphore");
             let repo_path = path(&item).to_path_buf();
-            let result = tokio::task::spawn_blocking(move || work(item)).await;
-            (repo_path, result.unwrap_or_else(|e| Err(format!("cannot be read: {e}"))))
+            let result = tokio::task::spawn_blocking(move || or_crashed(|| work(item))).await;
+            (repo_path, result.expect("a crash of `work` is already an error"))
         });
     }
 
     let mut unreadable = Vec::new();
     while let Some(result) = tasks.join_next().await {
-        match result.expect("a panic of `work` is already an error") {
+        match result.expect("nothing in the task panics or cancels it") {
             (_, Ok(props)) => read.push(props),
             (path, Err(reason)) => unreadable.push(Unreadable {
                 props: Properties::unread(&path, base_path),
@@ -148,5 +149,27 @@ impl Repositories {
 
     pub fn compute_lengths(&mut self) {
         self.props.iter().map(Properties::shown).for_each(|props| self.lens.fit(&props));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_crash_is_the_error_of_one_repository() {
+        let items = ["/ws/one", "/ws/odd", "/ws/two"].map(PathBuf::from).to_vec();
+        let base = Path::new("/ws");
+        let (read, unreadable) = run_bounded(items, base, PathBuf::as_path, |path| {
+            assert!(!path.ends_with("odd"), "a crash of this test");
+            Ok(Properties::unread(&path, Path::new("/ws")))
+        })
+        .await;
+        let mut names: Vec<_> = read.iter().map(|props| props.name.as_str()).collect();
+        names.sort_unstable();
+        assert_eq!(names, ["one", "two"]);
+        let failed: Vec<_> =
+            unreadable.iter().map(|u| (u.props.name.as_str(), u.reason.as_str())).collect();
+        assert_eq!(failed, [("odd", "made gitter crash (please report it)")]);
     }
 }

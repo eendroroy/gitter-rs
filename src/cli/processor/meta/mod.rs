@@ -11,6 +11,7 @@ mod sync;
 use crate::address::without_password;
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::{directory_or_exit, filter_or_exit, warn_undecided};
+use crate::crash::or_crashed;
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
@@ -94,7 +95,7 @@ fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
     let base = directory_or_exit(repo);
     let matches = |meta: &&Metadata| {
         let path = base.join(&meta.path);
-        let found = open_if_there(&path).and_then(|found| match found {
+        let found = or_crashed(|| match open_if_there(&path)? {
             Some(_) => Properties::new(&path, &base, filter.needed()),
             None => Ok(not_cloned(meta)),
         });

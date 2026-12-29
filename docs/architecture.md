@@ -50,6 +50,7 @@ Everything that can stop the command, such as an invalid filter or sort order, i
 | `meta` | The metafile: its format, checks, reading and writing. It is replaced in one step, with `replace.rs`. |
 | `help` | The topics of `gitter help`. |
 | `style`, `macros` | Colors, column widths, how a command line is shown, and the macros that print: `println!`, `eprintln!`, `print_error!` and `print_warn!`. |
+| `crash.rs` | Turns a panic into the error of one repository. |
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it. For the metafile and `failed.rs`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
 | `stop.rs` | Starts commands and knows which of them run now, to stop them after a time limit, or if `gitter` has to end. On Unix, it passes signals such as the one of `kill` on to them. |
@@ -65,6 +66,8 @@ Some details are slow to get: the size, the languages, or whether there are unco
 `SAME_AFTER_FETCH` next to `Needed` lists what `git fetch` does not change: remotes, the branch, uncommitted changes, languages, the user and labels. A filter that needs only these chooses where `--fetch` fetches. Anything not in the list counts as changed, so a new detail is safe without doing anything.
 
 Up to 20 repositories are read at once, on the thread pool of Tokio. `--jobs` has nothing to do with this: it sets how many commands run at once.
+
+If `gitter` or a library panics while it reads a repository, `or_crashed` in `crash.rs` turns that into the error of this repository, so the others go on. `meta status`, `meta sync` and `tidy` use it for their own work in a repository, too. This needs `panic = "unwind"` in `Cargo.toml`.
 
 ### Commands run directly or captured
 

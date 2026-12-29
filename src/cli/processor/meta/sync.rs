@@ -3,6 +3,7 @@ use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::STYLE;
 use crate::cli::gitter::{MetaSyncArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
+use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::get_remote;
 use crate::repository::open::open_if_there;
@@ -39,11 +40,12 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
                 let _permit =
                     semaphore.acquire_owned().await.expect("nothing closes the semaphore");
                 tokio::task::spawn_blocking(move || {
-                    let (mark, note) = sync_one(&meta, &base, smaller, checkout, dry_run);
+                    let sync = || Ok(sync_one(&meta, &base, smaller, checkout, dry_run));
+                    let (mark, note) = or_crashed(sync).unwrap_or_else(|e| (Mark::Failed, e));
                     (meta, mark, note)
                 })
                 .await
-                .expect("`sync_one` returns its errors, and nothing cancels it")
+                .expect("a crash of `sync_one` is already an error")
             });
         }
 

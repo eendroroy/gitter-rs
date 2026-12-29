@@ -56,4 +56,4 @@ opt-level = "s"           # Optimize for size
 strip = true              # Strip debug symbols entirely
 lto = true                # Enable Link-Time Optimization to strip dead code
 codegen-units = 1         # Optimize globally for smaller size
-panic = "abort"           # Remove panic-unwinding formatting
+panic = "unwind"          # Lets a crash in one repository leave the others alone, see src/crash.rs

@@ -41,6 +41,7 @@ What changed in each version of `gitter`, newest first.
 - `gitter meta dump` with `--prune` or `--replace` no longer removes projects from the metafile if they are in a directory that it cannot open.
 - On Linux and macOS, `kill` on `gitter` also ends the commands that it runs, such as `cargo test` or `git clone`. Without `--timeout`, they went on. See [more](docs/options.md#stop-gitter).
 - The metafile is no longer lost if `gitter` is stopped while it writes it, or if the disk is full: it is either the old one or the new one. For this, `gitter` must be allowed to create files in the directory of the metafile.
+- If `gitter` crashes on one project, for example because a library cannot handle it, it reports that project as failed and goes on with the others. It ended at once, and showed none of them.
 - Messages of `gitter man`, `gitter meta sync` and `gitter tidy` no longer end with a number such as `(os error 2)`, and the last two say if Git cannot be started.
 - If output cannot be written, for example because the disk is full, `gitter` says so and exits with status 1. It ended with a crash report, and commands in other projects went on.
 

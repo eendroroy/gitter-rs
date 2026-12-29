@@ -86,7 +86,10 @@ pub fn run_parallel(
             let sender = sender.clone();
             scope.spawn(move || {
                 while let Some((index, command)) = next() {
-                    let _ = sender.send((index, run(command)));
+                    // Nobody listens any more if `done` has crashed: do not go on without it.
+                    if sender.send((index, run(command))).is_err() {
+                        break;
+                    }
                 }
             });
         }

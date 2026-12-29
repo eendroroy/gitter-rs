@@ -121,7 +121,13 @@ failed  ./tools/x   not started: No such file or directory
 failed  ./tools/new  cannot be opened: unsupported extension name extensions.example
 ```
 
-They do not stop the others, not even with `--fail-fast`. `list` only warns about them and exits with status 0. A filter cannot be checked for them, so with `--filter`, nothing runs there, and `gitter` warns about them without counting them as failed.
+It is the same for a repository that `gitter` crashes on, because of a mistake in `gitter`. The lines before say where, so please [report it](troubleshooting.md#something-else) with them:
+
+```text
+failed  ./odd  made gitter crash (please report it)
+```
+
+Such repositories do not stop the others, not even with `--fail-fast`. `list` only warns about them and exits with status 0. A filter cannot be checked for them, so with `--filter`, nothing runs there, and `gitter` warns about them without counting them as failed.
 
 If `gitter` cannot open a directory while it looks for repositories, it only warns, and the exit status stays the same, as nobody knows what is in there. To leave out such a directory, name it in [`.gitterignore`](ignoring-repositories.md):
 

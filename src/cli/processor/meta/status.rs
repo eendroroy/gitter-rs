@@ -5,6 +5,7 @@ use crate::cli::processor::helper::{
     Fetch, directory_or_exit, filter_or_exit, find_repos_with, warn_undecided,
 };
 use crate::cli::processor::report::{Columns, Mark, Report};
+use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::println;
 use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
@@ -13,6 +14,7 @@ use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
 use crate::repository::repositories::{Repositories, Unreadable};
 use crate::style::one_line;
+use git2::Repository;
 use serde_json::json;
 use std::collections::HashSet;
 use std::path::Path;
@@ -140,17 +142,18 @@ impl State {
 }
 
 fn inspect(meta: &Metadata, base: &Path) -> State {
-    let repository = match open_if_there(&base.join(&meta.path)) {
-        Ok(Some(repository)) => repository,
-        Ok(None) => return State::new(Mark::Missing),
-        Err(reason) => {
-            return State {
-                reason: Some(reason),
-                ..State::new(Mark::Failed)
-            };
-        }
-    };
-    let (_, remote, _) = get_remote(&repository);
+    let state = or_crashed(|| {
+        let repository = open_if_there(&base.join(&meta.path))?;
+        Ok(repository.map_or(State::new(Mark::Missing), |found| compare(meta, &found)))
+    });
+    state.unwrap_or_else(|reason| State {
+        reason: Some(reason),
+        ..State::new(Mark::Failed)
+    })
+}
+
+fn compare(meta: &Metadata, repository: &Repository) -> State {
+    let (_, remote, _) = get_remote(repository);
     if !same_url(&remote, &meta.url) {
         let actual = (!remote.is_empty()).then(|| without_password(&remote));
         let reason = actual.is_none().then(|| NO_REMOTE.to_string());
@@ -160,7 +163,7 @@ fn inspect(meta: &Metadata, base: &Path) -> State {
             reason,
         };
     }
-    let actual = get_branch_name(&repository);
+    let actual = get_branch_name(repository);
     if meta.branch.is_some() && actual != meta.branch {
         let reason = match actual {
             Some(_) => None,
@@ -173,5 +176,5 @@ fn inspect(meta: &Metadata, base: &Path) -> State {
             reason,
         };
     }
-    State::new(if get_dirty(&repository) { Mark::Dirty } else { Mark::Ok })
+    State::new(if get_dirty(repository) { Mark::Dirty } else { Mark::Ok })
 }

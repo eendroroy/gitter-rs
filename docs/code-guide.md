@@ -400,7 +400,7 @@ Prefer the first. The others are in the help of every command, and each command 
 - **A problem with one repository** is a row with `Mark::Failed`, not the end.
 - **Do not swallow** an error that changes the result. A metafile that cannot be read is an error, not an empty one.
 - **Odd repositories** are normal: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these.
-- **A panic** means a mistake in `gitter`, never a problem of the user. The released program ends at once (`panic = "abort"`) and nothing can catch it, so one odd repository would stop the work in all others.
+- **A panic** means a mistake in `gitter`, never a problem of the user. If it happens in one repository, `or_crashed` in `crash.rs` reports it there and the others go on, so put it around new code that reads or changes a repository on its own. That is only a safety net: anywhere else, a panic ends `gitter`.
   - No `unwrap` outside tests, except for a fixed `Regex::new`.
   - `expect` only for what cannot happen, with the reason as its text: `.expect("a command of gitter")`. Anything that depends on files, Git or the user can happen.
   - No `[index]`, slices of text or `/` with values from outside. Prefer `get`, `split_once` and the like.

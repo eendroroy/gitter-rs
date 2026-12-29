@@ -1,6 +1,7 @@
 use super::helper::{Fetch, command, fetch_and_find_repos, note_if_none};
 use super::report::{Columns, Mark, Report};
 use crate::cli::gitter::{RepoArgs, TidyArgs};
+use crate::crash::or_crashed;
 use crate::eprintln;
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
 use crate::repository::needed::Needed;
@@ -23,7 +24,11 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
         .props
         .iter()
         .map(|props| {
-            let finished = Repository::open(&props.repo_path).and_then(|r| finished_branches(&r));
+            let finished = or_crashed(|| {
+                let finished = Repository::open(&props.repo_path);
+                let finished = finished.and_then(|repository| finished_branches(&repository));
+                finished.map_err(|e| show_controls(e.message()))
+            });
             (props.shown_repo(), props.repo_path.as_path(), finished)
         })
         .collect();
@@ -49,7 +54,7 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
         let Finished { branches, unknown: remotes } = match finished {
             Ok(finished) => finished,
             Err(e) => {
-                report.path(Mark::Failed, path, &show_controls(e.message()));
+                report.path(Mark::Failed, path, e);
                 continue;
             }
         };

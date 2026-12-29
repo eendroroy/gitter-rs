@@ -3,6 +3,7 @@ mod placeholder;
 mod address;
 mod cli;
 mod config;
+mod crash;
 mod directory;
 mod failed;
 mod help;
