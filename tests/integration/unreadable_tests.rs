@@ -278,6 +278,24 @@ fn the_reason_cannot_control_the_terminal() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// Git needs `HEAD`, `objects` and `refs`, but no `config`.
+#[test]
+fn a_git_directory_is_one_as_git_sees_it() {
+    let root = temp_dir("unreadable-layout");
+    git(&root, &["init", "-q", "--bare", "-b", "main", "bare"]);
+    fs::remove_file(root.join("bare/config")).unwrap();
+    let other = root.join("other");
+    fs::create_dir_all(other.join("objects")).unwrap();
+    fs::write(other.join("HEAD"), "").unwrap();
+    fs::write(other.join("config"), "").unwrap();
+    // What is next to it is not its working tree.
+    fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
+    let template = "{_repo_} {_bare_} {_dirty_} {_language_}";
+    let (status, out, err) = gitter(&root, &["ls", "-t", template]);
+    assert_eq!((status, out.as_str(), err.as_str()), (0, "./bare bare -\n", ""));
+    fs::remove_dir_all(root).unwrap();
+}
+
 /// Directories without permissions. `root` can open these too, so the tests do nothing for it.
 #[cfg(unix)]
 mod locked {
@@ -359,6 +377,29 @@ mod locked {
             assert!(err.contains(warning), "{err}");
         }
         assert_eq!(err.matches("tip:").count(), 1, "{err}");
+    }
+
+    /// The search does not open directories at the last level, which is 2 by default.
+    #[test]
+    fn a_git_directory_at_the_last_level_is_reported_too() {
+        let Some(ws) = Workspace::new("last-level") else { return };
+        set_mode(&ws.locked, 0o755);
+        let git_dir = ws.locked.join("three/.git");
+        // Without any permission, and one whose files can be listed, but not read.
+        for mode in [0o000, 0o600] {
+            set_mode(&git_dir, mode);
+            for depth in ["-d2", "-d3"] {
+                let (status, out, err) = gitter(&ws.root, &["ls", depth, "-t", "{_repo_}"]);
+                assert_eq!((status, out.as_str()), (0, "./one\n"), "{mode:o} {depth}");
+                let warning = "warning: ./locked/three cannot be opened: Permission denied\n";
+                assert_eq!(err, format!("{warning}{TIP}"), "{mode:o} {depth}");
+            }
+            let (status, out, _) = gitter(&ws.root, &["meta", "dump", "--replace"]);
+            assert_eq!(status, 0);
+            assert!(!out.contains("remove"), "{mode:o}: {out}");
+            assert!(ws.metafile().contains("locked/three"), "{mode:o}: {}", ws.metafile());
+        }
+        set_mode(&git_dir, 0o755);
     }
 
     #[test]

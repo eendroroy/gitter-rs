@@ -204,7 +204,7 @@ They never stop the others, not even with `--fail-fast`:
 
 ### Directories that cannot be opened
 
-If `gitter` cannot open a directory while it looks for repositories, there is only a warning, as nobody knows what is in there. The exit status stays the same. To leave out such a directory, name it in [`.gitterignore`](filters.md#ignore-repositories):
+If `gitter` cannot open a directory while it looks for repositories, there is only a warning, as nobody knows what is in there. It is the same for a repository whose `.git` it cannot open. The exit status stays the same. To leave out such a directory, name it in [`.gitterignore`](filters.md#ignore-repositories):
 
 ```text
 warning: ./private cannot be opened: Permission denied

@@ -4,13 +4,14 @@ use crate::repository::open::open_if_there;
 use crate::style::reason;
 use ignore::gitignore::Gitignore;
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
-/// Whether `path` is the `.git` directory of a repository, or a bare repository.
+/// Whether `path` is the `.git` directory of a repository, or a bare repository, which look the same.
+/// As in Git, it does not need a `config`.
 pub fn is_git_dir(path: &Path) -> bool {
-    path.join("HEAD").is_file() && path.join("config").is_file() && path.join("objects").is_dir()
+    path.join("HEAD").is_file() && path.join("objects").is_dir() && path.join("refs").is_dir()
 }
 
 /// What a search found.
@@ -25,6 +26,19 @@ pub struct Found {
 pub struct Unopened {
     pub path: PathBuf,
     pub reason: String,
+}
+
+impl Unopened {
+    /// `depth` is how far `path` is below the directory that is searched.
+    fn new(path: &Path, depth: usize, error: &io::Error) -> Self {
+        // People know the repository, not its `.git`. The workspace itself was searched.
+        let is_git = path.file_name().is_some_and(|name| name == ".git");
+        let dir = path.parent().filter(|_| is_git && depth > 1).unwrap_or(path);
+        Unopened {
+            path: dir.to_path_buf(),
+            reason: reason(error),
+        }
+    }
 }
 
 /// Absolute path of the working directory, or why it cannot be opened.
@@ -74,13 +88,7 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Resu
                 }
                 // Something may be deleted during the search.
                 if error.kind() != ErrorKind::NotFound {
-                    // People know the repository, not its `.git`. The workspace itself was searched.
-                    let is_git = path.file_name().is_some_and(|name| name == ".git");
-                    let dir = path.parent().filter(|_| is_git && e.depth() > 1).unwrap_or(path);
-                    found.unopened.push(Unopened {
-                        path: dir.to_path_buf(),
-                        reason: reason(error),
-                    });
+                    found.unopened.push(Unopened::new(path, e.depth(), error));
                 }
                 continue;
             }
@@ -126,6 +134,19 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Resu
             found.repositories.push(repo_path.to_path_buf());
             it.skip_current_dir();
             continue;
+        }
+
+        // The search does not open directories at the last level, so it gives no error for a `.git`
+        // there. Nor does it for one whose files can be listed, but not read.
+        if entry.file_type().is_dir()
+            && entry.file_name() == ".git"
+            && let Err(error) = fs::metadata(current_entry_path.join("HEAD"))
+            && error.kind() != ErrorKind::NotFound
+        {
+            found
+                .unopened
+                .push(Unopened::new(current_entry_path, current_entry_depth, &error));
+            it.skip_current_dir();
         }
     }
 
