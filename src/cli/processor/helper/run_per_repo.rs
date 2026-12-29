@@ -1,7 +1,7 @@
 use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
 use crate::cli::processor::helper::run_json::run_json;
 use crate::cli::processor::helper::run_parallel::run_parallel;
-use crate::cli::processor::helper::{note_if_none, warn_unknown_placeholders};
+use crate::cli::processor::helper::{directory_or_exit, note_if_none, warn_unknown_placeholders};
 use crate::cli::processor::print::print_info_line;
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::failed;
@@ -20,7 +20,7 @@ pub fn save_failed(repo: &RepoArgs, repos: &Repositories, succeeded: impl Fn(usi
     let results = results.map(|(index, props)| (props.repo_path.clone(), succeeded(index)));
     let unreadable =
         repos.unreadable.iter().map(|failure| (failure.props.repo_path.clone(), false));
-    failed::save(&repo.directory, repo.failed, results.chain(unreadable));
+    failed::save(&directory_or_exit(repo), repo.failed, results.chain(unreadable));
 }
 
 /// Why a command counts as failed, or `None` if it does not.

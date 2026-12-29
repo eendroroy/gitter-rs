@@ -3,7 +3,6 @@
 //! The files are in the directory of the user, as nothing must be written into the workspace.
 
 use crate::config::user_directory;
-use crate::directory::find_repo_dirs::open_directory;
 use crate::eprintln;
 use crate::repository::repositories::shown_path;
 use crate::style::{reason, tip};
@@ -74,12 +73,11 @@ pub fn only_failed(found: Vec<PathBuf>, base: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-/// Saves where a command failed or was skipped, out of the repositories that it was for. With
-/// `--failed`, what failed before and was left out this time, by a filter, still counts.
-pub fn save(directory: &Path, only_failed: bool, results: impl Iterator<Item = (PathBuf, bool)>) {
-    let base = open_directory(directory);
-    let Some(file) = file(&base) else { return };
-    let before = if only_failed { load(&base).ok().flatten() } else { None };
+/// Saves where a command at `base` failed or was skipped, out of the repositories that it was for.
+/// With `--failed`, what failed before and was left out this time, by a filter, still counts.
+pub fn save(base: &Path, only_failed: bool, results: impl Iterator<Item = (PathBuf, bool)>) {
+    let Some(file) = file(base) else { return };
+    let before = if only_failed { load(base).ok().flatten() } else { None };
     let mut repos = before.map(|failed| failed.repos).unwrap_or_default();
     repos.retain(|repo| Path::new(repo).exists() || repo.contains(char::REPLACEMENT_CHARACTER));
     let mut any = false;

@@ -1,11 +1,21 @@
 //! What code outside `cli` returns as an error, for commands that can only stop because of it.
 
 use crate::cli::gitter::RepoArgs;
+use crate::directory::find_repo_dirs::open_directory;
 use crate::print_error;
 use crate::repository::filter_repositories::{Filter, check_filter};
 use crate::repository::sort::{check_sort, sort_names};
 use crate::style::{show_controls, tip};
+use std::path::PathBuf;
 use std::process::exit;
+
+/// Absolute path of the working directory.
+pub fn directory_or_exit(repo: &RepoArgs) -> PathBuf {
+    open_directory(&repo.directory).unwrap_or_else(|problem| {
+        print_error!("{problem}");
+        exit(1);
+    })
+}
 
 /// The filter of `--filter`, if there is one.
 pub fn filter_or_exit(repo: &RepoArgs) -> Option<Filter> {

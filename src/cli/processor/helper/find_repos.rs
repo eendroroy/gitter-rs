@@ -1,6 +1,6 @@
-use super::or_exit::{filter_or_exit, sort_or_exit};
+use super::or_exit::{directory_or_exit, filter_or_exit, sort_or_exit};
 use crate::cli::gitter::RepoArgs;
-use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::directory::find_repo_dirs::find_repo_dirs;
 use crate::eprintln;
 use crate::failed::only_failed;
 use crate::meta::store;
@@ -36,7 +36,7 @@ pub async fn find_repos_with(
     extra: Needed,
 ) -> Repositories {
     let sort = sort_or_exit(repo);
-    let base_path = open_directory(&repo.directory);
+    let base_path = directory_or_exit(repo);
     let filter = filter_or_exit(repo);
     let mut repositories = find_repo_dirs(&base_path, repo.max_depth, repo.worktrees);
     if repo.failed {

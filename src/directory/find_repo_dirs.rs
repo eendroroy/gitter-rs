@@ -1,7 +1,7 @@
+use crate::IGNORE_FILE;
 use crate::directory::ignore::{ignore_rules, is_ignored};
 use crate::repository::open::open_if_there;
 use crate::style::reason;
-use crate::{IGNORE_FILE, print_error};
 use ignore::gitignore::Gitignore;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,12 +12,10 @@ pub fn is_git_dir(path: &Path) -> bool {
     path.join("HEAD").is_file() && path.join("config").is_file() && path.join("objects").is_dir()
 }
 
-/// Absolute path of the working directory; exits with a message when it cannot be opened.
-pub fn open_directory(path: &Path) -> PathBuf {
-    fs::canonicalize(path).unwrap_or_else(|e| {
-        print_error!("cannot open directory {}: {}", path.display(), reason(&e));
-        std::process::exit(1);
-    })
+/// Absolute path of the working directory, or why it cannot be opened.
+pub fn open_directory(path: &Path) -> Result<PathBuf, String> {
+    fs::canonicalize(path)
+        .map_err(|e| format!("cannot open directory {}: {}", path.display(), reason(&e)))
 }
 
 /// Whether `file` is the `.git` file of a linked worktree. Those of submodules lead to `modules`.

@@ -9,8 +9,7 @@ mod status;
 mod sync;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
-use crate::cli::processor::helper::{filter_or_exit, warn_undecided};
-use crate::directory::find_repo_dirs::open_directory;
+use crate::cli::processor::helper::{directory_or_exit, filter_or_exit, warn_undecided};
 use crate::eprintln;
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::helper::Remote;
@@ -74,7 +73,7 @@ fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
     let Some(filter) = filter_or_exit(repo) else {
         return recorded.to_vec();
     };
-    let base = open_directory(&repo.directory);
+    let base = directory_or_exit(repo);
     let matches = |meta: &&Metadata| {
         let path = base.join(&meta.path);
         let found = open_if_there(&path).and_then(|found| match found {

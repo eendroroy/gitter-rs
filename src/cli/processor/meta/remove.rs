@@ -1,8 +1,8 @@
 use super::{fail, load_or_fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaRemoveArgs, RepoArgs};
+use crate::cli::processor::helper::directory_or_exit;
 use crate::cli::processor::report::{Columns, Mark, Report};
-use crate::directory::find_repo_dirs::open_directory;
 use crate::meta::{Metadata, normalize_path};
 use crate::style::tip;
 use std::path::Path;
@@ -30,7 +30,7 @@ pub fn find_recorded(repo: &RepoArgs, repos: &[Metadata], targets: &[String]) ->
     for target in targets {
         let is_absolute = Path::new(target).is_absolute();
         let wanted = if is_absolute {
-            path_in_workspace(&repo.directory, target)
+            path_in_workspace(repo, target)
         } else {
             normalize_path(target)
         };
@@ -52,8 +52,8 @@ pub fn find_recorded(repo: &RepoArgs, repos: &[Metadata], targets: &[String]) ->
 
 /// An absolute path as the metafile has it, relative to the workspace; exits with a message if it
 /// leads somewhere else. The repository does not have to exist.
-fn path_in_workspace(directory: &Path, target: &str) -> String {
-    let base = open_directory(directory);
+fn path_in_workspace(repo: &RepoArgs, target: &str) -> String {
+    let base = directory_or_exit(repo);
     let path = Path::new(target);
     // The workspace can be behind a symbolic link. A repository that is one itself keeps its name,
     // so only the part above it is resolved first.

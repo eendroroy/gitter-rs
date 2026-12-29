@@ -1,9 +1,9 @@
 use super::command;
-use super::or_exit::filter_or_exit;
+use super::or_exit::{directory_or_exit, filter_or_exit};
 use super::run_parallel::run_parallel;
 use super::run_per_repo::problem;
 use crate::cli::gitter::{FetchArgs, RepoArgs};
-use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::directory::find_repo_dirs::find_repo_dirs;
 use crate::print_warn;
 use crate::repository::repositories::shown_path;
 use crate::style::show_controls;
@@ -23,7 +23,7 @@ pub fn fetch(repo: &RepoArgs, args: &FetchArgs, more: impl IntoIterator<Item = P
     // Stops here if the filter is invalid, and not only after all the work.
     let _ = filter_or_exit(repo);
 
-    let base = open_directory(&repo.directory);
+    let base = directory_or_exit(repo);
     let mut dirs = find_repo_dirs(&base, repo.max_depth, repo.worktrees);
     dirs.extend(more);
     dirs.sort();
