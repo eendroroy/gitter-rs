@@ -6,6 +6,7 @@ use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
 use crate::print_warn;
 use crate::repository::filter_repositories::parse_filter;
 use crate::repository::repositories::shown_path;
+use crate::style::show_controls;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -50,7 +51,7 @@ pub fn fetch(repo: &RepoArgs, args: &FetchArgs, more: impl IntoIterator<Item = P
                 .find_map(|line| line.strip_prefix("fatal: ").or(line.strip_prefix("error: ")))
                 .filter(|_| finished.status.is_ok())
                 .unwrap_or(&problem);
-            print_warn!("{} not fetched: {reason}", shown(&dirs[index], &base));
+            print_warn!("{} not fetched: {}", shown(&dirs[index], &base), show_controls(reason));
         }
     });
 }

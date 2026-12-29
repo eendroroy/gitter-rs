@@ -72,8 +72,19 @@ impl Metadata {
         }
     }
 
-    /// Rejects entries that would leave the workspace or be read by git as options.
+    /// Rejects entries that would leave the workspace, be read by git as options, or control the
+    /// terminal. The messages show control characters as text.
     pub fn validate(&self) -> Result<(), String> {
+        let texts = [
+            ("path", Some(&self.path)),
+            ("url", Some(&self.url)),
+            ("branch", self.branch.as_ref()),
+        ];
+        for (name, text) in texts {
+            if let Some(text) = text.filter(|text| text.contains(char::is_control)) {
+                return Err(format!("{name} {text:?} must not have control characters"));
+            }
+        }
         let inside = Path::new(&self.path).components().all(|c| matches!(c, Component::Normal(_)));
         if self.path.is_empty() || !inside {
             return Err(format!("path {:?} must stay inside the workspace", self.path));

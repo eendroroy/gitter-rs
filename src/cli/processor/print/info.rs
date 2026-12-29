@@ -22,7 +22,7 @@ pub fn get_info_line(
     align: &BoolChoice,
 ) -> String {
     let lengths_context = if align == &BoolChoice::Always { lengths.as_ref() } else { None };
-    let evaluation = evaluate_placeholders_styled(template, status, lengths_context);
+    let evaluation = evaluate_placeholders_styled(template, &status.shown(), lengths_context);
     let mut line = String::new();
     // Of the spaces before and after an empty value, only the wider ones are kept.
     let (mut spaces, mut widest) = (0, 0);

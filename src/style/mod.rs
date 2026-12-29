@@ -1,6 +1,6 @@
 mod command_line;
 
-pub use command_line::{command_line, gitter_line, show_controls};
+pub use command_line::{command_line, gitter_line, one_line, show_controls};
 
 use colored::{Color, ColoredString, Colorize, Styles};
 use std::io;

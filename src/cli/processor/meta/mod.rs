@@ -17,7 +17,7 @@ use crate::repository::filter_repositories::parse_filter;
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
 use crate::repository::repositories::{Properties, shown_path};
-use crate::style::{ERROR, WARN};
+use crate::style::{ERROR, WARN, one_line};
 use std::path::Path;
 
 pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
@@ -116,6 +116,6 @@ fn wrong_remote(actual: &str, expected: &str) -> String {
     if actual.is_empty() {
         format!("no remote, expected {expected}")
     } else {
-        format!("remote is {actual}, expected {expected}")
+        format!("remote is {}, expected {expected}", one_line(actual))
     }
 }

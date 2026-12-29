@@ -35,7 +35,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
             continue;
         }
         if status.remote_fetch.is_empty() {
-            skipped.push((path, "no remote"));
+            skipped.push((path, "no remote".to_string()));
             continue;
         }
 
@@ -45,6 +45,11 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         if let Some(was) = old.iter().find(|was| was.path == meta.path) {
             meta.labels = was.labels.clone();
             meta.clone_kind = was.clone_kind;
+        }
+        // A metafile with such an entry could not be read any more.
+        if let Err(problem) = meta.validate() {
+            skipped.push((path, problem));
+            continue;
         }
         match data.repos.iter_mut().find(|m| m.path == meta.path) {
             Some(existing) => *existing = meta,
@@ -64,7 +69,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         if let Some(was) = was.filter(|_| args.replace) {
             data.repos.push(was.clone());
         }
-        skipped.push((path, reason));
+        skipped.push((path, reason.clone()));
     }
     data.repos.sort_by(|a, b| a.path.cmp(&b.path));
 

@@ -9,6 +9,7 @@ use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
 use crate::repository::needed::Needed;
 use crate::repository::open::open_if_there;
 use crate::repository::repositories::{Properties, Unreadable, shown_path};
+use crate::style::one_line;
 use serde_json::json;
 use std::collections::HashSet;
 use std::path::Path;
@@ -126,7 +127,7 @@ impl State {
             (Mark::WrongRemote, _) => wrong_remote(actual, &meta.url),
             (Mark::WrongBranch, Some(DETACHED)) => "HEAD is detached".to_string(),
             (Mark::WrongBranch, Some(_)) => "no commits yet".to_string(),
-            (Mark::WrongBranch, None) => format!("on {actual}"),
+            (Mark::WrongBranch, None) => format!("on {}", one_line(actual)),
             (Mark::Failed, reason) => reason.unwrap_or_default().to_string(),
             _ => String::new(),
         }

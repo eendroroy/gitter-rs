@@ -16,6 +16,7 @@ What changed in each version of `gitter`, newest first.
 
 ### Changed
 
+- **Breaking:** a metafile with control characters in a `path`, `url` or `branch` is refused. They could clear your screen or hide text, and no real address needs them.
 - `gitter meta list --json` also has `clone`, which is `null` unless the metafile sets it.
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
 - `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
@@ -23,6 +24,8 @@ What changed in each version of `gitter`, newest first.
 ### Fixed
 
 - A configuration file from someone else can no longer clear your screen or hide text with control characters: errors and the list of `gitter run` show them as text, such as `\u{1b}`.
+- A project from someone else can no longer clear your screen or hide text either: control characters in names, commit messages and addresses are shown as text. Commands and `--json` still get the real ones.
+- `gitter meta dump` skips a project whose path, address or branch the metafile cannot have, and says why. It recorded them, and then could not read the file any more.
 - On Linux, `gitter` no longer crashes if a directory has a name that is not valid UTF-8, and commands also run in such projects. It does not crash either if `/` itself is a project.
 - `gitter` also finds projects that an older version of Git cloned with `--filter`. It left them out without a word.
 - Projects that `gitter` cannot open, for example because `.git/config` is damaged, are no longer left out without a word. `gitter list` warns about them. Commands that run in each project, and `gitter tidy`, count them as failed and exit with status 1. With `--filter`, nothing runs in them, and there is a warning. See [how](docs/options.md#exit-status).

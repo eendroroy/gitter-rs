@@ -3,7 +3,7 @@ use crate::cli::processor::print::info::get_info_line;
 use crate::println;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::repository::sort::{BY_PATH, sort_template};
-use crate::style::{Palette, display_width, padding};
+use crate::style::{Palette, display_width, one_line, padding};
 use colored::Colorize;
 
 /// A directory, a repository, or a repository that contains others.
@@ -72,24 +72,27 @@ pub fn print_tree(repos: &Repositories, args: &RepoArgs, style: &Palette) {
     let mut rows = vec![(String::new(), &root)];
     root.rows("", &mut rows);
 
-    let width = |(lines, node): &(String, &Node)| display_width(lines) + display_width(node.name);
+    let width = |(lines, node): &(String, &Node)| {
+        display_width(lines) + display_width(&one_line(node.name))
+    };
     let widest = match args.align {
         BoolChoice::Always => rows.iter().filter(|row| row.1.repo.is_some()).map(width).max(),
         BoolChoice::Never => None,
     };
     let template = args.info_template.replace("{_repo_}", "");
     for (lines, node) in &rows {
+        let name = one_line(node.name);
         let lines_and = |name: String| format!("{}{name}", lines.dimmed());
         let Some(repo) = node.repo else {
-            println!("{}", lines_and(style.path.apply(node.name)));
+            println!("{}", lines_and(style.path.apply(&name)));
             continue;
         };
-        let tree = lines_and(style.name.apply(node.name));
+        let tree = lines_and(style.name.apply(&name));
         let info = get_info_line(&template, repo, Some(repos.lens), &args.align);
         if info.is_empty() {
             println!("{tree}");
         } else {
-            let plain = format!("{lines}{}", node.name);
+            let plain = format!("{lines}{name}");
             println!("{tree}{}  {info}", padding(&plain, widest.unwrap_or(0)));
         }
     }

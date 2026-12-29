@@ -2,6 +2,7 @@ use crate::cli::processor::helper::command;
 use crate::directory::find_repo_dirs::is_git_dir;
 use crate::meta::{CloneKind, Metadata};
 use crate::stop::start;
+use crate::style::show_controls;
 use std::path::Path;
 use std::process::Stdio;
 
@@ -92,6 +93,7 @@ fn git(args: &[&str], base: &Path) -> Result<(), String> {
     if output.status.success() {
         Ok(())
     } else {
-        Err(String::from_utf8_lossy(&output.stderr).trim().to_string())
+        // It can have text from the server.
+        Err(show_controls(String::from_utf8_lossy(&output.stderr).trim()))
     }
 }

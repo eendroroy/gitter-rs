@@ -61,9 +61,11 @@ Saved commands do run, so `config/files.rs` reads them only from the directory o
 
 Its defaults count at once, so `refuse_unsafe_defaults` in `config/defaults.rs` refuses those that could run a program or overwrite a file. Text from a configuration file can also have control characters, which a terminal would follow: print it with `show_controls`.
 
-A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace and values that Git would read as options, `CloneKind` allows only fixed words for how to clone, and `check_target` refuses to clone through a symbolic link or into a Git directory.
+Names, commit messages and addresses of a repository can have control characters too. `Properties` keeps them, as commands, filters and JSON need the real values. `Properties::shown` is a copy without them for output that people read, and is also what the columns are measured with.
 
-`tests/integration/security_tests.rs` tests these. Add to it if you change how placeholders are filled in, or what is cloned.
+A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace, control characters, and values that Git would read as options, `CloneKind` allows only fixed words for how to clone, and `check_target` refuses to clone through a symbolic link or into a Git directory.
+
+`tests/integration/security_tests.rs` tests these. Add to it if you change how placeholders are filled in, what is cloned, or what people see.
 
 ### Output
 

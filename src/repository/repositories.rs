@@ -10,7 +10,7 @@ use crate::repository::helper::{
 use crate::repository::needed::Needed;
 use crate::repository::open::open;
 use crate::repository::sort::sort_key;
-use crate::style::display_width;
+use crate::style::{display_width, one_line};
 use std::cmp::max;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -83,10 +83,10 @@ pub fn or_missing(value: &str) -> &str {
     if value.is_empty() { MISSING } else { value }
 }
 
-/// How output shows a path below the working directory. Commands, JSON and the metafile get it
-/// without the `./`.
+/// How output shows a path below the working directory, also one with control characters. Commands,
+/// JSON and the metafile get it as it is, without the `./`.
 pub fn shown_path(path: &str) -> String {
-    format!("./{path}")
+    format!("./{}", one_line(path))
 }
 
 impl Properties {
@@ -103,10 +103,43 @@ impl Properties {
     /// `repo` as people read it. Only the working directory itself has no `./` in front.
     pub fn shown_repo(&self) -> String {
         if self.is_workspace {
-            self.name.clone()
+            one_line(&self.name)
         } else {
             shown_path(&self.repo())
         }
+    }
+
+    /// A copy for output that people read. Names, messages and addresses come from others, and must
+    /// not control the terminal. Commands, filters and JSON need the real ones.
+    pub fn shown(&self) -> Self {
+        let mut shown = self.clone();
+        shown.repo_path = one_line(&self.repo_path.to_string_lossy()).into();
+        for remote in &mut shown.remotes {
+            for text in [&mut remote.name, &mut remote.fetch_url, &mut remote.push_url] {
+                *text = one_line(text);
+            }
+        }
+        for text in [
+            &mut shown.absolute_path,
+            &mut shown.relative_path,
+            &mut shown.name,
+            &mut shown.remote_name,
+            &mut shown.remote_fetch,
+            &mut shown.remote_push,
+            &mut shown.branch,
+            &mut shown.upstream,
+            &mut shown.upstream_gone,
+            &mut shown.author_name,
+            &mut shown.author_email,
+            &mut shown.user_name,
+            &mut shown.user_email,
+            &mut shown.commit_summary,
+            &mut shown.worktree_of,
+            &mut shown.main_name,
+        ] {
+            *text = one_line(text);
+        }
+        shown
     }
 
     pub fn lines_of_code(&self) -> usize {
@@ -121,7 +154,7 @@ impl Properties {
     pub fn shown_main(&self) -> String {
         let is_path = Path::new(&self.worktree_of).is_absolute() || self.worktree_of == ".";
         if is_path {
-            self.worktree_of.clone()
+            one_line(&self.worktree_of)
         } else {
             shown_path(&self.worktree_of)
         }
@@ -446,7 +479,7 @@ impl Repositories {
             digits
         };
 
-        self.props.iter().for_each(|s| {
+        self.props.iter().map(Properties::shown).for_each(|s| {
             self.lens.repo = max(self.lens.repo, display_width(&s.shown_repo()));
             self.lens.absolute_path = max(self.lens.absolute_path, display_width(&s.absolute_path));
             self.lens.relative_path = max(self.lens.relative_path, display_width(&s.relative_path));

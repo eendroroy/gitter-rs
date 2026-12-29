@@ -1,6 +1,6 @@
 use crate::META_FILE;
 use crate::meta::{META_VERSION, MetaFile};
-use crate::style::{reason, tip};
+use crate::style::{reason, show_controls, tip};
 use std::fs;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -22,7 +22,7 @@ pub fn load(path: &Path) -> Result<MetaFile, String> {
         _ => format!("cannot read metafile {}: {}", path.display(), reason(&e)),
     })?;
     let data: MetaFile = toml::from_str(&content).map_err(|e| {
-        format!("invalid metafile {}: {}", path.display(), e.to_string().trim_end())
+        format!("invalid metafile {}: {}", path.display(), show_controls(e.to_string().trim_end()))
     })?;
     if data.version > META_VERSION {
         return Err(format!(

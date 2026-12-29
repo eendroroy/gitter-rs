@@ -4,7 +4,8 @@ use crate::style::{Palette, display_width, padding};
 use colored::Colorize;
 
 /// The path of a repository, and below it a labelled line for each of its details.
-pub fn print_details(p: &Properties, style: &Palette) {
+pub fn print_details(props: &Properties, style: &Palette) {
+    let p = &props.shown();
     let field = |label: &str, value: &str| {
         println!("  {}{}  {value}", label.dimmed(), padding(label, 8));
     };

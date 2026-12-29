@@ -324,3 +324,143 @@ fn a_list_of_repositories_is_checked_like_single_ones() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Clears the screen, and hides what comes after it.
+const CLEAR: &str = "\u{1b}[2J\u{1b}[8m";
+const CLEAR_SHOWN: &str = "\\u{1b}[2J\\u{1b}[8m";
+
+/// With color, as in a terminal, because without it all escape codes are taken out. `gitter` itself
+/// uses only those that end in `m`, and never the one that hides text.
+fn colored(ws: &Path, args: &[&str]) -> (String, String) {
+    let output = gitter(ws, &[&["--color", "always"], args].concat());
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    let (out, err) = (text(&output.stdout), text(&output.stderr));
+    for text in [&out, &err] {
+        assert!(!text.contains("\u{1b}[2J") && !text.contains("\u{1b}[8m"), "{args:?}: {text:?}");
+        assert!(!text.contains(['\u{7}', '\r']), "{args:?}: {text:?}");
+    }
+    (out, err)
+}
+
+fn plain(ws: &Path, args: &[&str]) -> String {
+    String::from_utf8(gitter(ws, args).stdout).unwrap()
+}
+
+#[test]
+#[cfg(unix)]
+fn details_of_a_repository_cannot_control_the_terminal() {
+    let root = workspace("controls");
+    let ws = root.join("ws");
+    let repo = ws.join(format!("a{CLEAR}\nb/c{CLEAR}"));
+    fs::create_dir_all(&repo).unwrap();
+    git(&repo, &["init", "-q", "-b", "main"]);
+    let (name, email) = (format!("user.name=x{CLEAR}y"), format!("user.email=x{CLEAR}y"));
+    let message = format!("one{CLEAR}\u{7} two");
+    git(&repo, &["-c", &name, "-c", &email, "commit", "-q", "--allow-empty", "-m", &message]);
+    let url = format!("https://example.com/{CLEAR}.git");
+    git(&repo, &["remote", "add", "origin", &url]);
+    git(&repo, &["config", "remote.origin.pushurl", &format!("{url}/push")]);
+    git(&repo, &["config", "user.name", &format!("u{CLEAR}v")]);
+
+    let shown_repo = format!("a{CLEAR_SHOWN}\\nb/c{CLEAR_SHOWN}");
+    let (out, _) = colored(&ws, &["ls", "--long"]);
+    for part in [&format!("one{CLEAR_SHOWN}\\u{{7}} two"), &format!("u{CLEAR_SHOWN}v"), "path"] {
+        assert!(out.contains(part), "{part}: {out}");
+    }
+    let out = plain(&ws, &["ls", "-t", "{_repo_}|{_path:r_}|{_name_}"]);
+    assert_eq!(
+        out,
+        format!(
+            "./{shown_repo}|{}|c{CLEAR_SHOWN}\n",
+            &shown_repo[..shown_repo.rfind('/').unwrap() + 1]
+        )
+    );
+
+    for args in [
+        &[
+            "ls",
+            "-t",
+            "{_commit:s_} {_author:n_} {_author:e_} {_remote:f_} {_remote:p_} {_path:a_}",
+        ][..],
+        &["ls", "-t", "{_user:n_} {_branch:n_} {_upstream_}"],
+        &["ls", "--tree"],
+        &["exec", "true"],
+        &["exec", "false"],
+        &["exec", "-n", "echo", "{_commit:s_}"],
+        &["tidy"],
+        &["ls", "--fetch", "-f", "active:<1d"],
+        &["meta", "dump"],
+    ] {
+        colored(&ws, args);
+    }
+
+    // Commands, filters and JSON get the real values.
+    let (out, _) = colored(&ws, &["ls", "--json"]);
+    let json: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(json[0]["name"], format!("c{CLEAR}"));
+    let printed = gitter(&ws, &["exec", "--plain", "printf", "%s", "{_name_}"]).stdout;
+    assert_eq!(String::from_utf8(printed).unwrap(), format!("c{CLEAR}"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+#[cfg(unix)]
+fn columns_line_up_next_to_escaped_text() {
+    let root = workspace("controls-width");
+    let ws = root.join("ws");
+    for name in ["a\u{1b}b", "long-enough"] {
+        fs::create_dir(ws.join(name)).unwrap();
+        git(&ws.join(name), &["init", "-q", "-b", "main"]);
+    }
+    let output = gitter(&ws, &["ls", "-t", "{_name_} {_branch:n_}"]);
+    let out = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(out, "a\\u{1b}b    no commits\nlong-enough no commits\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn a_metafile_cannot_control_the_terminal() {
+    let root = workspace("controls-metafile");
+    let ws = root.join("ws");
+    let toml = "\\u001b[2J\\u001b[8m";
+    for (name, entry) in [
+        ("path", format!("path = \"a{toml}\"\nurl = \"x\"")),
+        ("url", format!("path = \"a\"\nurl = \"x{toml}\"")),
+        ("branch", format!("path = \"a\"\nurl = \"x\"\nbranch = \"x{toml}\"")),
+        ("path", "path = \"a\\nb\"\nurl = \"x\"".to_string()),
+    ] {
+        fs::write(ws.join(".gitter.meta.toml"), format!("version = 1\n[[repos]]\n{entry}\n"))
+            .unwrap();
+        for command in ["list", "status", "sync"] {
+            assert_eq!(gitter(&ws, &["meta", command]).status.code(), Some(1));
+            let (out, err) = colored(&ws, &["meta", command]);
+            let problem = format!("{name} \"");
+            assert!(out.is_empty() && err.contains(&problem), "{command} {entry}: {err}");
+            assert!(err.contains("must not have control characters"), "{command} {entry}: {err}");
+        }
+    }
+    // The error of the parser quotes the line.
+    fs::write(ws.join(".gitter.meta.toml"), format!("version = 1\nx = \"{CLEAR}\"\n")).unwrap();
+    let (_, err) = colored(&ws, &["meta", "list"]);
+    assert!(err.contains("invalid metafile") && err.contains(CLEAR_SHOWN), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn meta_dump_never_writes_what_cannot_be_read_again() {
+    let root = workspace("controls-dump");
+    let ws = root.join("ws");
+    for (name, url) in
+        [("bad", format!("x{CLEAR}")), ("good", "x".to_string()), ("option", "--x".into())]
+    {
+        fs::create_dir(ws.join(name)).unwrap();
+        git(&ws.join(name), &["init", "-q"]);
+        git(&ws.join(name), &["config", "remote.origin.url", &url]);
+    }
+    let out = plain(&ws, &["meta", "dump"]);
+    assert!(out.contains("skipped  ./bad     url \"x\\u{1b}[2J"), "{out}");
+    assert!(out.contains("skipped  ./option  url \"--x\" must not start with '-'"), "{out}");
+    let output = gitter(&ws, &["meta", "list"]);
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), "./good  -  x\n");
+    fs::remove_dir_all(root).unwrap();
+}

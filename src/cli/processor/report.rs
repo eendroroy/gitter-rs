@@ -2,7 +2,7 @@ use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::meta::Metadata;
 use crate::repository::repositories::shown_path;
-use crate::style::{display_width, padding};
+use crate::style::{display_width, one_line, padding};
 use crate::{eprintln, println};
 use colored::{Color, Colorize};
 
@@ -186,6 +186,7 @@ impl Report {
     /// One branch of a repository.
     pub fn branch(&mut self, mark: Mark, path: &str, branch: &str, note: &str) {
         let path = pad(STYLE.repo(path), path, self.columns.path);
+        let branch = &one_line(branch);
         let branch = pad(STYLE.branch.apply(branch), branch, self.columns.branch);
         self.row(mark, &format!("{path}  {branch}  {note}"));
     }

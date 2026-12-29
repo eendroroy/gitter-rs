@@ -281,7 +281,7 @@ Prefer the last one. A common option appears in the help of every command, and e
 - Rows about repositories go through `Report`. If you need a new state, add a `Mark` with its word, its color, and whether it is a problem.
 - Align with `display_width` and `padding`, never with `len` or `{:<10}`. Follow `--align never`.
 - People see `./libs/api`, from `shown_repo` or `shown_path`. Commands and JSON get `libs/api`, from `repo` or `json_path`.
-- Print text that comes from files or repositories of others with `show_controls` in messages, so that it cannot control the terminal.
+- Print text that comes from files or repositories of others with `show_controls`, or `one_line` if it must stay on one line, so that it cannot control the terminal. For the details of a repository, `Properties::shown` does that.
 - JSON is built with `serde_json`. An unknown value is `null`, not an empty text or a missing field. Nothing found is `[]`.
 
 | Kind | How | Looks like |

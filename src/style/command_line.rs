@@ -38,6 +38,11 @@ pub fn show_controls(text: &str) -> String {
     escape_controls(&text.replace("\r\n", "\n"))
 }
 
+/// `show_controls` for a value that has one line, such as a path: a line break is shown as text too.
+pub fn one_line(text: &str) -> String {
+    show_controls(text).replace('\n', "\\n")
+}
+
 fn escape_controls(text: &str) -> String {
     let is_hidden = |c: char| c.is_control() && c != '\n' && c != '\t';
     text.chars().fold(String::new(), |text, c| match is_hidden(c) {

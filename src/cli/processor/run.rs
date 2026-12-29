@@ -4,7 +4,7 @@ use crate::cli::gitter::{
 use crate::config::{self, LOCAL_PATH};
 use crate::print_error;
 use crate::style::{
-    ERROR, command_line, display_width, gitter_line, padding, reason, show_controls, tip,
+    ERROR, command_line, display_width, gitter_line, one_line, padding, reason, show_controls, tip,
 };
 use crate::{eprintln, println};
 use colored::Colorize;
@@ -36,7 +36,6 @@ pub fn run(args: &RunArgs, dry_run: bool) {
         return;
     }
     // A name or text on more than one line could look like another command, or like what this one runs.
-    let one_line = |name: &str| show_controls(name).replace('\n', "\\n");
     let commands: Vec<_> = commands.iter().map(|(name, saved)| (one_line(name), saved)).collect();
     let width = commands.iter().map(|(name, _)| display_width(name)).max().unwrap_or(0);
     for (name, saved) in &commands {

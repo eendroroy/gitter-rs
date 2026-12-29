@@ -4,7 +4,7 @@ use crate::cli::gitter::{RepoArgs, TidyArgs};
 use crate::eprintln;
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
 use crate::repository::needed::Needed;
-use crate::style::tip;
+use crate::style::{one_line, show_controls, tip};
 use git2::Repository;
 use std::path::Path;
 
@@ -46,7 +46,7 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
         let Finished { branches, unknown: remotes } = match finished {
             Ok(finished) => finished,
             Err(e) => {
-                report.path(Mark::Failed, path, e.message());
+                report.path(Mark::Failed, path, &show_controls(e.message()));
                 continue;
             }
         };
@@ -58,7 +58,7 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
                 }
                 State::Merged(into) => match args.delete.then(|| delete(directory, branch)) {
                     Some(Err(e)) => (Mark::Failed, e),
-                    _ => (Mark::Delete, format!("merged into {into}")),
+                    _ => (Mark::Delete, format!("merged into {}", one_line(into))),
                 },
             };
             to_delete |= mark == Mark::Delete;
@@ -67,7 +67,7 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
         }
         for remote in remotes {
             unknown = true;
-            let note = format!("the default branch of {remote} is not known");
+            let note = format!("the default branch of {} is not known", one_line(remote));
             report.path(Mark::Skip, path, &note);
         }
     }
@@ -106,10 +106,6 @@ fn delete(directory: &Path, branch: &Branch) -> Result<(), String> {
         return Ok(());
     }
     let errors = String::from_utf8_lossy(&output.stderr);
-    Err(errors
-        .lines()
-        .next()
-        .unwrap_or("git failed")
-        .trim_start_matches("error: ")
-        .to_string())
+    let error = errors.lines().next().unwrap_or("git failed");
+    Err(show_controls(error.trim_start_matches("error: ")))
 }

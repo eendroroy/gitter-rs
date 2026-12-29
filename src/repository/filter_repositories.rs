@@ -1,7 +1,7 @@
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Properties;
 use crate::repository::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
-use crate::style::{show_controls, tip};
+use crate::style::{one_line, show_controls, tip};
 use crate::{print_error, print_warn};
 use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
 use regex::Regex;
@@ -264,7 +264,7 @@ impl ParsedFilter {
                     match ParsedFilter::parse_with_system_offset(&repo_prop.absolute_time) {
                         Some(dt) => dt,
                         _ => {
-                            let name = &repo_prop.name;
+                            let name = one_line(&repo_prop.name);
                             if repo_prop.repo_path.as_os_str().is_empty() {
                                 print_warn!("{name} is not cloned yet, so its age is unknown");
                             } else if repo_prop.absolute_time.is_empty() {
