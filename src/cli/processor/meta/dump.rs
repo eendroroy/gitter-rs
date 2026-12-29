@@ -53,6 +53,12 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
             skipped.push((path, problem));
             continue;
         }
+        // Such as a backslash, which separates directories in a metafile. It would be another path.
+        if base.join(&meta.path) != status.repo_path {
+            let problem = format!("path {path:?} has a character that the metafile cannot have");
+            skipped.push((path, problem));
+            continue;
+        }
         match data.repos.iter_mut().find(|m| m.path == meta.path) {
             Some(existing) => *existing = meta,
             None => data.repos.push(meta),

@@ -59,14 +59,14 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | 2 | `cli/gitter` | A mistake in the command line or in a configuration file, or an unknown saved command |
 | 2 | `find_repos`, `matching` | An invalid sort order or filter |
 | 2 | `meta` | Options that do not go together, if clap cannot check it |
-| 1 | `find_repos` | The directory cannot be opened, `--failed` knows no failure, or the filter needs labels and the metafile cannot be read |
+| 1 | `find_repos` | The directory cannot be opened, a `.gitterignore` file is invalid, `--failed` knows no failure, or the filter needs labels and the metafile cannot be read |
 | 1 | `meta` | The metafile cannot be read or written |
 | 1 | `script` | The script cannot be read |
 | 1 | `run --init`, `man --write` | A file cannot be written |
 | 1 | `println!` | The output cannot be written |
 | 1 | The end of a command | Something failed in a repository, or `meta status` or `run --check` found a problem |
 
-`find_repos` stops before it fetches or reads anything, so a mistake costs no time. [Options](options.md#exit-status) explains the exit status to users.
+`find_repos` stops before it fetches or reads a repository, so a mistake costs no time. [Options](options.md#exit-status) explains the exit status to users.
 
 ## Modules
 
@@ -138,7 +138,7 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 1. Add a field to `Properties` in `repository/properties.rs`, and fill it in `fill`, with a function in `repository/helper`. If the column can be aligned, add its width to `PropertyLengths` in `property_lengths.rs`.
 2. Add an entry to the table in `placeholder/holder.rs`. `gitter help placeholders` lists it from there.
 3. If it needs work to read, add its tag to `Needed::for_tag` in `repository/needed.rs`. Without that, the value stays empty.
-4. Add it to [placeholders](placeholders.md) to `tests/scripts/print_placeholders.sh`, and to `tests/integration/placeholders_tests.rs`. A test fails if the script lacks one.
+4. Add it to [placeholders](placeholders.md), to `tests/scripts/print_placeholders.sh`, and to `tests/integration/placeholders_tests.rs`. A test fails if the script lacks one.
 
 **Add a filter**
 

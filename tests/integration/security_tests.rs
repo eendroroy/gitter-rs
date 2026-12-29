@@ -466,6 +466,24 @@ fn meta_dump_never_writes_what_cannot_be_read_again() {
     fs::remove_dir_all(root).unwrap();
 }
 
+/// A backslash separates directories in a metafile, so this would be recorded as `a/b`.
+#[cfg(unix)]
+#[test]
+fn meta_dump_never_records_another_path() {
+    let root = workspace("backslash-dump");
+    let ws = root.join("ws");
+    for name in ["a\\b", "good"] {
+        fs::create_dir(ws.join(name)).unwrap();
+        git(&ws.join(name), &["init", "-q"]);
+        git(&ws.join(name), &["config", "remote.origin.url", "x"]);
+    }
+    let out = plain(&ws, &["meta", "dump"]);
+    let skipped = "skipped  ./a\\b   path \"a\\\\b\" has a character that the metafile cannot have";
+    assert!(out.contains(skipped), "{out}");
+    assert_eq!(plain(&ws, &["meta", "list"]), "./good  -  x\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
 const WITH_PASSWORD: &str = "https://user:hunter2@example.com/one.git";
 const WITHOUT_PASSWORD: &str = "https://example.com/one.git";
 
@@ -541,7 +559,12 @@ fn meta_never_saves_a_password() {
     assert_eq!((status, err.as_str()), (0, "1 ok\n"), "{out}");
 
     // Without a path in the address, the name must not come from the password either.
-    for url in ["https://user:hunter2@example.com/two.git", "https://hunter2@three.example.com"] {
+    for url in [
+        "https://user:hunter2@example.com/two.git",
+        "https://hunter2@three.example.com",
+        "https://user:x/hunter2@example.com/five.git",
+        "https://user:hunter2?x@six.example.com",
+    ] {
         let (status, _, err) = without_password(&root, &["meta", "add", url]);
         assert!(status == 0 && err.contains("without the name or password"), "{err}");
     }
