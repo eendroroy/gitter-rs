@@ -1,20 +1,79 @@
-# For working on gitter itself. `gitter run` lists the commands, and all of them only read.
-# Tasks such as checks and builds are in `cargo xtask`.
+# For working on gitter itself. `gitter run` lists the commands, and `gitter run -v` shows what
+# they run. Builds, checks and other tasks for the code are in `cargo xtask`.
 #
-# No [defaults] here: the tests run gitter in this directory, and expect the usual ones. The
-# filters leave out the repositories that the tests create in `.local`.
+# Only `sync` and `publish` change something. `publish` is the only one that pushes.
+#
+# No [defaults] here: the tests run gitter in this directory, and expect the usual ones.
+# `max-depth = 0` is only this repository, without those that the tests create in `.local`.
 
-[commands.unreleased]
-about = "Commits since the last release, for the changelog"
-filter = "!path:.local+"
+# Every day
+
+[commands.status]
+about = "Changed files, and what is not pushed, published or released yet"
+max-depth = 0
 plain = true
-run = ["bash", 'git log --oneline "$(git describe --tags --abbrev=0)"..']
+run = ["bash", '''
+git status --short --branch
+tag=$(git describe --tags --abbrev=0) || exit
+echo
+echo "$(git rev-list --count --branches --not --remotes) commits are on no remote"
+echo "$(git rev-list --count origin/master..development) commits of development are not on origin/master"
+echo "$(git rev-list --count "$tag"..) commits since $tag"
+''']
+
+[commands.sync]
+about = "Pull the current branch, if nothing is changed here"
+filter = "!dirty:"
+max-depth = 0
+run = ["git", "pull", "--ff-only", "--prune"]
 
 [commands.unpushed]
 about = "Commits that are on no remote yet"
-filter = "!path:.local+"
+max-depth = 0
 plain = true
 run = ["git", "log", "--oneline", "--branches", "--not", "--remotes"]
+
+# No checks run on GitHub before a release, so they run here first. Without changed files, they
+# test exactly what is pushed. The fetch moves master, and fails if that is not a fast-forward.
+[commands.publish]
+about = "Run all checks, then move master to development and push both"
+filter = "branch:development && !dirty:"
+max-depth = 0
+run = ["bash", '''
+cargo xtask check &&
+git fetch . development:master &&
+git push --atomic origin development master
+''']
+
+# Releases. When the changelog is ready: `cargo release-check <VERSION>`
+
+[commands.unreleased]
+about = "Commits since the last release"
+max-depth = 0
+plain = true
+run = ["bash", 'git log --oneline "$(git describe --tags --abbrev=0)"..']
+
+# Not each of them needs a line: a fix of something that is not released yet does not.
+[commands.unnoted]
+about = "Features and fixes since the last release that did not change the changelog"
+max-depth = 0
+plain = true
+run = ["bash", '''
+tag=$(git describe --tags --abbrev=0) || exit
+git log --reverse --format='%h %s' -E --grep='^(feat|fix)(\(.+\))?!?:' "$tag".. |
+while read -r hash subject; do
+    git diff-tree --no-commit-id --name-only -r "$hash" | grep -qx CHANGELOG.md ||
+        echo "$hash $subject"
+done
+''']
+
+[commands.builds]
+about = "The last runs of the release workflow on GitHub (needs gh)"
+max-depth = 0
+plain = true
+run = ["exec", "gh", "run", "list", "--workflow", "release.yml", "--limit", "5"]
+
+# Trying things out
 
 [commands.fixtures]
 about = "The repositories of the tests, to try things on (after `cargo test`)"
