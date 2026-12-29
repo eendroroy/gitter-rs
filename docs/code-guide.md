@@ -50,6 +50,8 @@ The same idea has the same name everywhere: `--dry-run`, `--json`, `--fetch`, `-
 | `1` | It failed in a repository, found a problem, or could not do its work |
 | `2` | The command line or configuration is wrong, and nothing ran |
 
+A file or directory that cannot be opened is 1, even if it was named on the command line.
+
 ## Where code belongs
 
 | You write | It belongs in |
