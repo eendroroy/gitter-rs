@@ -141,7 +141,7 @@ A saved command starts with `[commands.<NAME>]`, and you run it with `gitter run
 | `gitter bash 'ls \| wc -l'` | `run = ["bash", "ls \| wc -l"]` |
 | `gitter list --tree` | `run = ["list", "--tree"]` |
 
-The first word is always a command of `gitter`. So write `"git"` before a Git command and `"exec"` before a program. `run`, `completion` and `help` cannot be saved.
+The first word is always a command of `gitter`. So write `"git"` before a Git command and `"exec"` before a program. `run`, `completion`, `man` and `help` cannot be saved.
 
 ### Options of a saved command
 
@@ -183,7 +183,7 @@ There is one exception: a `filter` on the command line does not replace the one 
 
 | Mistake | What happens |
 | --- | --- |
-| The file is not valid TOML, `[defaults]` has a wrong setting, or `run` is not a list | No command runs, except `help` and `completion` |
+| The file is not valid TOML, `[defaults]` has a wrong setting, or `run` is not a list | No command runs, except `help`, `completion` and `man` |
 | A saved command has a wrong option, or no `run` | Only this command does not run |
 
 The message names the file and the problem.

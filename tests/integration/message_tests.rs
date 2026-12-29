@@ -395,6 +395,7 @@ fn the_configuration_file_sets_defaults() {
     for args in [
         &["completion", "bash"][..],
         &["--color", "never", "completion", "zsh"],
+        &["man"],
         &["help"],
         &["help", "list"],
         &["help", "filters"],

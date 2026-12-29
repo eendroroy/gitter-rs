@@ -30,6 +30,7 @@ Run `gitter --help` or `gitter <COMMAND> --help` for command-line help. See the 
 | [`tidy`](docs/commands.md#delete-finished-branches) | Show branches that are merged, or delete them |
 | [`meta`](docs/metafile.md) | Record your repositories in a file, check them, and clone them again |
 | [`completion`](docs/commands.md#generate-shell-completions) | Complete commands with the Tab key |
+| [`man`](docs/commands.md#generate-man-pages) | Generate man pages |
 | [`help`](docs/commands.md#show-help) | Explain a command or a topic |
 
 ## Filter expressions

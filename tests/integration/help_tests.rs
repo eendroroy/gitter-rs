@@ -196,6 +196,7 @@ mod commands {
             (&["meta", "init"], &["pwd", "color"]),
             (&["help"], &["color"]),
             (&["completion"], &[]),
+            (&["man"], &["pwd", "color"]),
         ] {
             // Each way to ask gives the help, and does not run the command.
             let (status, help, err) = gitter(&[command, &["-h"]].concat());
@@ -271,6 +272,7 @@ mod commands {
             (&["meta", "add", "-n", "x"], "meta add", &named),
             (&["meta", "init", "-n"], "meta init", &all),
             (&["completion", "bash"], "completion", &all),
+            (&["man"], "man", &all),
             (&["help", "filters"], "help", &all),
         ] {
             for option in unused {

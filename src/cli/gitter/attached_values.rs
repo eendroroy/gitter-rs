@@ -72,7 +72,7 @@ struct Given {
     color: ColorChoice,
     /// Everything before the first command goes to git too, if there is none.
     for_git: bool,
-    /// Whether the command does not look for repositories: `completion` or `help`.
+    /// Whether the command does not look for repositories: `completion`, `man` or `help`.
     no_repos: bool,
 }
 
@@ -91,7 +91,7 @@ impl Given {
                 Next::Subcommand(subcommand) => {
                     command = *subcommand;
                     given.for_git = command.get_name() == "git";
-                    given.no_repos |= ["completion", "help"].contains(&command.get_name());
+                    given.no_repos |= ["completion", "man", "help"].contains(&command.get_name());
                     None
                 }
                 Next::OptionAndValue(option) => {

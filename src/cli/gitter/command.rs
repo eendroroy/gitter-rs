@@ -38,7 +38,7 @@ fn build(with_config: bool) -> Command {
     for path in [&["meta", "add"], &["meta", "remove"]] {
         hide(&mut root, path, &[&SEARCH, &ORDER, &OUTPUT, &["filter"]]);
     }
-    for path in [&["meta", "init"][..], &["help"], &["completion"]] {
+    for path in [&["meta", "init"][..], &["help"], &["completion"], &["man"]] {
         hide(&mut root, path, &[&SEARCH, &ORDER, &OUTPUT, &["filter", "align"]]);
     }
     hide(&mut root, &["help"], &[&["directory"]]);
@@ -46,7 +46,7 @@ fn build(with_config: bool) -> Command {
 
     let meta = root.find_subcommand("meta").expect("a command of gitter");
     let names: Vec<_> = meta.get_subcommands().map(|c| c.get_name().to_string()).collect();
-    for path in [&["meta"][..], &["help"], &["completion"]] {
+    for path in [&["meta"][..], &["help"], &["completion"], &["man"]] {
         hide(&mut root, path, &[&["failed", "worktrees"]]);
     }
     for name in &names {

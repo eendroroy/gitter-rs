@@ -28,7 +28,7 @@ run_per_repo              run the command in each repository, list failures
 | Directory in `src` | What it does |
 | --- | --- |
 | `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
-| `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. |
+| `cli/processor` | The commands. `helper` has what they share, and `report.rs` prints the rows and totals of `meta` and of failures. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
 | `config.rs` | The configuration files, of the user and in the current directory. `config/*.toml` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line. |
 | `failed.rs` | Remembers where the last command failed, for `--failed`. |
 | `directory` | Finds repositories, and reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. |

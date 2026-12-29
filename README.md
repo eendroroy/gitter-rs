@@ -48,7 +48,7 @@ cargo install --git https://github.com/eendroroy/gitter-rs gitter-rs
 
 `cargo install gitter-rs` works too, but the version on [crates.io](https://crates.io/crates/gitter-rs) can be older than the latest release.
 
-To complete commands, options and your saved commands with the Tab key, follow the line for your shell in `gitter help completions`.
+To complete commands, options and your saved commands with the Tab key, follow the line for your shell in `gitter help completions`. For man pages, run `gitter man ~/.local/share/man/man1`, and then `man gitter`.
 
 ## Examples
 

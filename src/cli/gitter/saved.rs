@@ -9,7 +9,7 @@ use clap::{Arg, ArgMatches, Command};
 use std::ffi::OsString;
 
 /// Commands that make no sense to save. `run` could also run itself.
-const NOT_SAVED: [&str; 3] = ["run", "completion", "help"];
+const NOT_SAVED: [&str; 4] = ["run", "completion", "man", "help"];
 
 /// For `gitter run <NAME>`: the command line that it stands for, to be parsed like any other.
 /// Options that were given win over saved ones, but both filters apply.

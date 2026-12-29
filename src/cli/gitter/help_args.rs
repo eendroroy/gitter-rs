@@ -35,6 +35,8 @@ pub enum HelpTopic {
     Meta,
     /// The command `completion`
     Completion,
+    /// The command `man`
+    Man,
     /// The command `help`
     Help,
 }

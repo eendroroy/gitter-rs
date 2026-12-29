@@ -21,6 +21,7 @@ anstream = "1"
 chrono = "0"
 clap = { version = "4", features = ["derive", "wrap_help"] }
 clap_complete = "4"
+clap_mangen = "0.3.4"
 colored = "3"
 git2 = "0.22"
 lazy_static = "1"

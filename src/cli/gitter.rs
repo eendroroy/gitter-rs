@@ -8,6 +8,7 @@ mod help_args;
 mod how_args;
 mod limit;
 mod list_args;
+mod man_args;
 mod meta_args;
 mod mistyped;
 mod output_args;
@@ -36,6 +37,7 @@ pub use help_args::{HelpArgs, HelpTopic};
 pub use how_args::HowArgs;
 pub use limit::Limit;
 pub use list_args::ListArgs;
+pub use man_args::ManArgs;
 pub use meta_args::{
     MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs, MetaInitArgs, MetaLabelArgs, MetaListArgs,
     MetaRemoveArgs, MetaStatusArgs, MetaSyncArgs,
@@ -130,6 +132,11 @@ pub enum GitterCommand {
     /// Generate shell completion
     #[command(alias = "completions")]
     Completion(CompletionArgs),
+
+    /// Generate man pages
+    ///
+    /// Without a directory, it prints the page of `gitter` itself.
+    Man(ManArgs),
 
     /// Explain a command or a topic, e.g. `gitter help filters`
     Help(HelpArgs),
