@@ -1,5 +1,4 @@
-use super::remove::find_recorded;
-use super::{fail, load_or_fail, matching, no_rows, refuse, write_or_fail};
+use super::{fail, find_recorded, load_or_fail, matching, no_rows, refuse, write_or_fail};
 use crate::cli::gitter::{MetaLabelArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::Metadata;

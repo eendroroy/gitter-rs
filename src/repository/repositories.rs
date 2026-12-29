@@ -1,15 +1,16 @@
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
-    BARE, DIRTY, Remote, SHALLOW, Tracking, age_unit, get_absolute_path, get_absolute_time,
-    get_bare, get_branch_count, get_branch_name, get_commit_count, get_commit_summary,
-    get_contributor_count, get_current_branch, get_current_commit_info, get_dirty, get_languages,
-    get_main_repo, get_relative_path, get_relative_time, get_remote_count, get_remotes,
-    get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count,
-    get_tracking, get_unpushed, get_user, get_worktree_count, humanize_size,
+    BARE, DIRTY, Remote, SHALLOW, Tracking, get_absolute_path, get_absolute_time, get_bare,
+    get_branch_count, get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
+    get_current_branch, get_current_commit_info, get_dirty, get_languages, get_main_repo,
+    get_relative_path, get_relative_time, get_remote_count, get_remotes, get_repo_name,
+    get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count, get_tracking,
+    get_unpushed, get_user, get_worktree_count,
 };
 use crate::repository::needed::Needed;
 use crate::repository::open::open;
 use crate::repository::sort::sort_key;
+use crate::repository::units::{age_unit, humanize_size};
 use crate::style::{display_width, one_line};
 use std::cmp::max;
 use std::collections::HashMap;

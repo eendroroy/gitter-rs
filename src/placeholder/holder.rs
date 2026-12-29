@@ -1,6 +1,6 @@
 use crate::STYLE;
-use crate::repository::helper::age_unit;
 use crate::repository::repositories::{AgeWidths, Properties, PropertyLengths, or_missing};
+use crate::repository::units::age_unit;
 use crate::style::{ComponentStyle, padding};
 use regex::Captures;
 use std::cmp::min;

@@ -71,11 +71,6 @@ fn format_relative_time(commit_time_epoch: i64) -> (String, String) {
     (non_combined, combined)
 }
 
-/// The unit at the end of an age such as `2 h`; empty for a text without one, such as `future`.
-pub fn age_unit(age: &str) -> &str {
-    age.rsplit_once(' ').map_or("", |(_, unit)| unit)
-}
-
 pub fn get_relative_time(commit: Option<&Commit>) -> (String, String) {
     commit
         .map(|commit| format_relative_time(commit.time().seconds()))

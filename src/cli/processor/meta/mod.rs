@@ -10,11 +10,11 @@ mod sync;
 
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::{directory_or_exit, filter_or_exit, warn_undecided};
-use crate::meta::{MetaFile, Metadata, store};
+use crate::meta::{MetaFile, Metadata, normalize_path, store};
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
 use crate::repository::repositories::{Properties, shown_path};
-use crate::style::one_line;
+use crate::style::{one_line, tip};
 use crate::{print_error, print_warn};
 use std::path::Path;
 
@@ -91,6 +91,55 @@ fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
         filter.matches(&props)
     };
     recorded.iter().filter(matches).cloned().collect()
+}
+
+/// The positions of the repositories that `targets` name by their path or name, in order; exits
+/// with a message if one is not clear.
+fn find_recorded(repo: &RepoArgs, repos: &[Metadata], targets: &[String]) -> Vec<usize> {
+    let mut found = Vec::new();
+    for target in targets {
+        let is_absolute = Path::new(target).is_absolute();
+        let wanted = if is_absolute {
+            path_in_workspace(repo, target)
+        } else {
+            normalize_path(target)
+        };
+        let mut matches: Vec<usize> =
+            (0..repos.len()).filter(|&i| repos[i].path == wanted).collect();
+        if matches.is_empty() && !is_absolute {
+            matches = (0..repos.len()).filter(|&i| repos[i].name() == wanted).collect();
+        }
+        match matches.as_slice() {
+            [] => fail(format!("{target} is not in the metafile")),
+            [i] => found.push(*i),
+            _ => fail(format!("{target} is ambiguous{}", tip("use the full path"))),
+        }
+    }
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
+/// An absolute path as the metafile has it, relative to the workspace; exits with a message if it
+/// leads somewhere else. The repository does not have to exist.
+fn path_in_workspace(repo: &RepoArgs, target: &str) -> String {
+    let base = directory_or_exit(repo);
+    let path = Path::new(target);
+    // The workspace can be behind a symbolic link. A repository that is one itself keeps its name,
+    // so only the part above it is resolved first.
+    let above = path
+        .ancestors()
+        .skip(1)
+        .find_map(|above| Some(above.canonicalize().ok()?.join(path.strip_prefix(above).ok()?)));
+    let candidates = [Some(path.to_path_buf()), above, path.canonicalize().ok()];
+    let below = candidates.iter().flatten().find_map(|path| path.strip_prefix(&base).ok());
+    match below.map(|below| normalize_path(&below.to_string_lossy())) {
+        Some(below) if below.is_empty() => {
+            fail(format!("{target} is the workspace itself, which the metafile cannot have"))
+        }
+        Some(below) => below,
+        None => fail(format!("{target} is not in the workspace {}", base.display())),
+    }
 }
 
 /// What the metafile knows about a repository that is not there.

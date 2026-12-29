@@ -1,4 +1,4 @@
-use crate::cli::gitter::{BoolChoice, ColorChoice, Limit};
+use crate::cli::gitter::{BoolChoice, ColorChoice, HowArgs, Limit};
 use clap::Args;
 
 /// Controls what is printed around each command's output
@@ -57,6 +57,19 @@ pub struct OutputArgs {
 }
 
 impl OutputArgs {
+    /// These options, with those for how to run the command.
+    pub fn with(self, how: &HowArgs) -> Self {
+        Self {
+            dry_run: how.dry_run,
+            jobs: how.jobs.unwrap_or(1).into(),
+            fail_fast: how.fail_fast,
+            timeout: how.timeout,
+            plain: how.plain,
+            json: how.json,
+            ..self
+        }
+    }
+
     pub fn shows_info(&self) -> bool {
         !self.json && self.shows(&self.show_info)
     }

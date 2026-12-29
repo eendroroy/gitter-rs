@@ -54,7 +54,7 @@ async fn main() {
     colored::control::set_override(true);
     let cli = parse_args(std::env::args_os());
 
-    let (repo, mut output) = (&cli.repo, cli.output.clone());
+    let (repo, output) = (&cli.repo, &cli.output.with(&cli.how));
     let command = match (cli.command, cli.git_args) {
         (Some(command), _) => command,
         (None, args) if !args.is_empty() => {
@@ -65,13 +65,6 @@ async fn main() {
             .error(ErrorKind::MissingSubcommand, "a command or git arguments are required")
             .exit(),
     };
-    output.dry_run = cli.how.dry_run;
-    output.jobs = cli.how.jobs.unwrap_or(1).into();
-    output.fail_fast = cli.how.fail_fast;
-    output.timeout = cli.how.timeout;
-    output.plain = cli.how.plain;
-    output.json = cli.how.json;
-    let output = &output;
 
     match command {
         GitterCommand::List(args) => list(repo, &args).await,
