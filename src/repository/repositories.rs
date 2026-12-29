@@ -30,6 +30,8 @@ pub struct Repositories {
     pub unreadable: Vec<Unreadable>,
     /// Those for which the filter could not be checked.
     pub undecided: Vec<Unreadable>,
+    /// Directories that could not be searched for repositories.
+    pub unopened: Vec<PathBuf>,
     pub total: usize, // before filtering
     pub lens: PropertyLengths,
 }
@@ -121,6 +123,7 @@ impl Repositories {
             props,
             unreadable,
             undecided,
+            unopened: Vec::new(),
             total,
             lens: PropertyLengths::default(),
         }

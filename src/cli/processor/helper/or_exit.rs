@@ -1,7 +1,7 @@
 //! What code outside `cli` returns as an error, for commands that can only stop because of it.
 
 use crate::cli::gitter::RepoArgs;
-use crate::directory::find_repo_dirs::{find_repo_dirs, open_directory};
+use crate::directory::find_repo_dirs::{Found, find_repo_dirs, open_directory};
 use crate::failed::{LastFailed, last_failed};
 use crate::print_error;
 use crate::repository::filter_repositories::{Filter, check_filter};
@@ -19,7 +19,7 @@ pub fn directory_or_exit(repo: &RepoArgs) -> PathBuf {
 }
 
 /// The repositories below `base`, without those that `.gitterignore` leaves out.
-pub fn repo_dirs_or_exit(repo: &RepoArgs, base: &Path) -> Vec<PathBuf> {
+pub fn repo_dirs_or_exit(repo: &RepoArgs, base: &Path) -> Found {
     find_repo_dirs(base, repo.max_depth, repo.worktrees).unwrap_or_else(|problem| {
         print_error!("{problem}");
         exit(1);

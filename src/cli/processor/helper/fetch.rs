@@ -23,7 +23,8 @@ pub fn fetch(repo: &RepoArgs, args: &FetchArgs, more: impl IntoIterator<Item = P
     let _ = filter_or_exit(repo);
 
     let base = directory_or_exit(repo);
-    let mut dirs = repo_dirs_or_exit(repo, &base);
+    // `find_repos` searches again, and tells about directories that cannot be opened.
+    let mut dirs = repo_dirs_or_exit(repo, &base).repositories;
     dirs.extend(more);
     dirs.sort();
     dirs.dedup();

@@ -277,3 +277,141 @@ fn the_reason_cannot_control_the_terminal() {
     assert!(err.contains("\\u{1b}[2J") && !err.contains("\u{1b}[2J"), "{err:?}");
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Directories without permissions. `root` can open these too, so the tests do nothing for it.
+#[cfg(unix)]
+mod locked {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    const WARNING: &str = "warning: ./locked cannot be opened: Permission denied\n";
+    const TIP: &str = "  tip: to leave out such directories, name them in .gitterignore\n";
+
+    fn set_mode(dir: &Path, mode: u32) {
+        fs::set_permissions(dir, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    /// A workspace with `one`, and `three` in `locked`, both recorded.
+    struct Workspace {
+        root: PathBuf,
+        locked: PathBuf,
+    }
+
+    impl Workspace {
+        /// `None` if permissions do not count.
+        fn new(name: &str) -> Option<Self> {
+            let root = temp_dir(&format!("locked-{name}"));
+            for repo in ["one", "locked/three"] {
+                init(&root.join(repo));
+                git(&root.join(repo), &["remote", "add", "origin", &url(repo)]);
+            }
+            record(&root, &["locked/three", "one"]);
+            let locked = root.join("locked");
+            set_mode(&locked, 0o000);
+            let workspace = Workspace { root, locked };
+            fs::read_dir(&workspace.locked).is_err().then_some(workspace)
+        }
+
+        fn metafile(&self) -> String {
+            fs::read_to_string(self.root.join(METAFILE)).unwrap()
+        }
+    }
+
+    /// Also after a failure, as the directory could not be deleted otherwise.
+    impl Drop for Workspace {
+        fn drop(&mut self) {
+            set_mode(&self.locked, 0o755);
+            let _ = fs::remove_dir_all(&self.root);
+        }
+    }
+
+    #[test]
+    fn a_warning_names_the_directory_once() {
+        let Some(ws) = Workspace::new("warning") else { return };
+        for args in [
+            &["ls", "-t", "{_repo_}"][..],
+            &["ls", "-t", "{_repo_}", "-f", "name:one"],
+            &["ls", "--long"],
+            &["ls", "--json"],
+            &["exec", "-q", "git", "--version"],
+        ] {
+            let (status, out, err) = gitter(&ws.root, args);
+            assert!(out.contains("one") && !out.contains("three"), "{args:?}: {out}");
+            assert!(err.starts_with(&format!("{WARNING}{TIP}")), "{args:?}: {err}");
+            assert_eq!((status, err.matches("locked").count()), (0, 1), "{args:?}: {err}");
+        }
+
+        // `--fetch` searches too.
+        git(&ws.root.join("one"), &["remote", "remove", "origin"]);
+        let (status, _, err) = gitter(&ws.root, &["ls", "--fetch"]);
+        assert_eq!((status, err), (0, format!("{WARNING}{TIP}")));
+    }
+
+    #[test]
+    fn several_directories_share_one_tip() {
+        let Some(ws) = Workspace::new("several") else { return };
+        let git_dir = ws.root.join("one/.git");
+        set_mode(&git_dir, 0o000);
+        let (status, out, err) = gitter(&ws.root, &["ls"]);
+        set_mode(&git_dir, 0o755);
+        assert_eq!((status, out.as_str()), (0, ""));
+        for warning in [WARNING, "warning: ./one cannot be opened: Permission denied\n"] {
+            assert!(err.contains(warning), "{err}");
+        }
+        assert_eq!(err.matches("tip:").count(), 1, "{err}");
+    }
+
+    #[test]
+    fn an_ignored_directory_gives_no_warning() {
+        let Some(ws) = Workspace::new("ignored") else { return };
+        fs::write(ws.root.join(".gitterignore"), "locked\n").unwrap();
+        let (status, out, err) = gitter(&ws.root, &["ls", "-t", "{_repo_}"]);
+        assert_eq!((status, out.as_str(), err.as_str()), (0, "./one\n", ""));
+    }
+
+    #[test]
+    fn a_directory_that_is_too_deep_gives_no_warning() {
+        let Some(ws) = Workspace::new("deep") else { return };
+        let (status, _, err) = gitter(&ws.root, &["ls", "-d0"]);
+        assert!(status == 0 && !err.contains("warning"), "{err}");
+    }
+
+    #[test]
+    fn a_workspace_that_cannot_be_opened_is_an_error() {
+        let Some(ws) = Workspace::new("self") else { return };
+        let (status, out, err) = gitter(&ws.root, &["-C", "locked", "ls"]);
+        assert_eq!((status, out.as_str()), (1, ""));
+        assert!(err.starts_with("error: cannot open directory "), "{err}");
+        assert!(err.ends_with("locked: Permission denied\n"), "{err}");
+    }
+
+    #[test]
+    fn dump_keeps_what_may_still_be_there() {
+        let Some(ws) = Workspace::new("dump") else { return };
+        let gone = format!("remove  ./gone  -  {}\n", url("gone"));
+        for option in ["--prune", "--replace"] {
+            record(&ws.root, &["gone", "locked/three", "one"]);
+            let (status, out, err) = gitter(&ws.root, &["meta", "dump", option, "-n"]);
+            assert!(status == 0 && err.starts_with(WARNING), "{option}: {err}");
+            assert!(out.contains(&gone) && !out.contains("three"), "{option}: {out}");
+            assert_eq!(gitter(&ws.root, &["meta", "dump", option]).0, 0);
+            let saved = ws.metafile();
+            assert!(saved.contains("locked/three") && !saved.contains("gone"), "{saved}");
+        }
+
+        // The user has decided to leave it out, so `--replace` does too.
+        fs::write(ws.root.join(".gitterignore"), "locked\n").unwrap();
+        assert_eq!(gitter(&ws.root, &["meta", "dump", "--replace"]).0, 0);
+        assert!(!ws.metafile().contains("three"), "{}", ws.metafile());
+    }
+
+    #[test]
+    fn dump_removes_an_entry_below_a_file() {
+        let root = temp_dir("locked-file");
+        record(&root, &["file/repo"]);
+        fs::write(root.join("file"), "").unwrap();
+        let (status, out, _) = gitter(&root, &["meta", "dump", "--prune"]);
+        assert!(status == 0 && out.starts_with("removed  ./file/repo"), "{out}");
+        fs::remove_dir_all(root).unwrap();
+    }
+}

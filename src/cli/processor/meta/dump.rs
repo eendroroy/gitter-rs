@@ -7,6 +7,7 @@ use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
 use crate::repository::repositories::Unreadable;
+use std::io::ErrorKind;
 use std::path::Path;
 
 pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
@@ -21,7 +22,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         (data.repos.clone(), data)
     };
     if args.prune {
-        data.repos.retain(|meta| base.join(&meta.path).exists());
+        data.repos.retain(|meta| !is_gone(&base.join(&meta.path)));
     }
 
     let mut skipped = Vec::new();
@@ -71,6 +72,16 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         }
         skipped.push((path, reason.clone()));
     }
+    if args.replace {
+        // They may be there, as these directories were not searched.
+        let kept = old.iter().filter(|was| {
+            let path = base.join(&was.path);
+            found.unopened.iter().any(|dir| path.starts_with(dir))
+                && !data.repos.iter().any(|meta| meta.path == was.path)
+        });
+        let kept: Vec<_> = kept.cloned().collect();
+        data.repos.extend(kept);
+    }
     // Also of those that were not found, or that the filter leaves out.
     data.repos.iter_mut().for_each(|meta| meta.url = meta.shown_url());
     data.repos.sort_by(|a, b| a.path.cmp(&b.path));
@@ -97,6 +108,13 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         .iter()
         .for_each(|(path, note)| report.path(Mark::Skip, &shown_path(path), note));
     report.summary("The metafile is up to date.");
+}
+
+/// Whether it is certain that there is nothing at `path`. It is not if a directory above it cannot
+/// be opened.
+fn is_gone(path: &Path) -> bool {
+    path.metadata()
+        .is_err_and(|e| matches!(e.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory))
 }
 
 /// What changed between two lists of repositories, by path. Updates tell the previous values.

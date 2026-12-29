@@ -4,6 +4,7 @@ use crate::repository::open::open_if_there;
 use crate::style::reason;
 use ignore::gitignore::Gitignore;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
@@ -12,10 +13,27 @@ pub fn is_git_dir(path: &Path) -> bool {
     path.join("HEAD").is_file() && path.join("config").is_file() && path.join("objects").is_dir()
 }
 
+/// What a search found.
+#[derive(Debug, Default)]
+pub struct Found {
+    pub repositories: Vec<PathBuf>,
+    /// Directories that could not be searched, so they may be repositories or have some in them.
+    pub unopened: Vec<Unopened>,
+}
+
+#[derive(Debug)]
+pub struct Unopened {
+    pub path: PathBuf,
+    pub reason: String,
+}
+
 /// Absolute path of the working directory, or why it cannot be opened.
 pub fn open_directory(path: &Path) -> Result<PathBuf, String> {
-    fs::canonicalize(path)
-        .map_err(|e| format!("cannot open directory {}: {}", path.display(), reason(&e)))
+    fs::canonicalize(path).map_err(|e| cannot_open(path, &reason(&e)))
+}
+
+fn cannot_open(path: &Path, reason: &str) -> String {
+    format!("cannot open directory {}: {reason}", path.display())
 }
 
 /// Whether `file` is the `.git` file of a linked worktree. Those of submodules lead to `modules`.
@@ -34,14 +52,10 @@ fn is_worktree_file(file: &Path) -> bool {
     read().unwrap_or(false)
 }
 
-/// Linked worktrees are found only if `worktrees` is set. Returns an error if a `.gitterignore`
-/// file cannot be used.
-pub fn find_repo_dirs(
-    target_path: &Path,
-    depth: usize,
-    worktrees: bool,
-) -> Result<Vec<PathBuf>, String> {
-    let mut repositories: Vec<PathBuf> = vec![];
+/// Linked worktrees are found only if `worktrees` is set. Returns an error if `target_path`
+/// cannot be opened, or a `.gitterignore` file cannot be used.
+pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Result<Found, String> {
+    let mut found = Found::default();
     // The `.gitterignore` files of the directories above the current one, with their depths.
     let mut rules: Vec<(usize, Gitignore)> = Vec::new();
 
@@ -51,7 +65,25 @@ pub fn find_repo_dirs(
     while let Some(entry_result) = it.next() {
         let entry = match entry_result {
             Ok(e) => e,
-            Err(_) => continue,
+            Err(e) => {
+                let (Some(path), Some(error)) = (e.path(), e.io_error()) else {
+                    continue;
+                };
+                if e.depth() == 0 {
+                    return Err(cannot_open(path, &reason(error)));
+                }
+                // Something may be deleted during the search.
+                if error.kind() != ErrorKind::NotFound {
+                    // People know the repository, not its `.git`. The workspace itself was searched.
+                    let is_git = path.file_name().is_some_and(|name| name == ".git");
+                    let dir = path.parent().filter(|_| is_git && e.depth() > 1).unwrap_or(path);
+                    found.unopened.push(Unopened {
+                        path: dir.to_path_buf(),
+                        reason: reason(error),
+                    });
+                }
+                continue;
+            }
         };
 
         let current_entry_path = entry.path();
@@ -68,8 +100,8 @@ pub fn find_repo_dirs(
                 it.skip_current_dir();
                 continue;
             }
-            if let Some(found) = ignore_rules(current_entry_path, IGNORE_FILE)? {
-                rules.push((current_entry_depth, found));
+            if let Some(file) = ignore_rules(current_entry_path, IGNORE_FILE)? {
+                rules.push((current_entry_depth, file));
             }
         }
 
@@ -78,7 +110,7 @@ pub fn find_repo_dirs(
             && entry.file_name() == ".git"
             && is_worktree_file(current_entry_path)
         {
-            repositories.extend(current_entry_path.parent().map(Path::to_path_buf));
+            found.repositories.extend(current_entry_path.parent().map(Path::to_path_buf));
             continue;
         }
 
@@ -91,11 +123,12 @@ pub fn find_repo_dirs(
                 current_entry_path
             };
 
-            repositories.push(repo_path.to_path_buf());
+            found.repositories.push(repo_path.to_path_buf());
             it.skip_current_dir();
             continue;
         }
     }
 
-    Ok(repositories)
+    found.unopened.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(found)
 }

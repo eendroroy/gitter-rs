@@ -56,7 +56,7 @@ The rules for new code in `gitter`, and for reviews. Read [architecture](archite
 | `1` | It failed in a repository, found a problem, or could not do its work. Also if a file or directory from the command line cannot be opened |
 | `2` | The command line or configuration is wrong, and nothing ran |
 
-Two problems are only a warning, with status 0: a repository that `list` cannot open, and one for which the filter cannot be checked.
+Three problems are only a warning, with status 0: a repository that `list` cannot open, one for which the filter cannot be checked, and a directory that the search cannot open.
 
 ### What must stay the same
 

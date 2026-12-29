@@ -14,7 +14,7 @@ main.rs                   merge options given before and after the command, choo
    ▼
 cli/processor             one function per command
    │
-   ├─ directory           find repositories, follow .gitterignore
+   ├─ directory           find repositories, follow .gitterignore, note what cannot be opened
    ├─ repository          read details, filter, sort, measure the columns
    ├─ placeholder         fill in {_name_} and the others
    ▼

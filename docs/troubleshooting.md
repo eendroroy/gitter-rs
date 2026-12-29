@@ -8,6 +8,7 @@
 - **It is ignored.** Look for a `.gitterignore` file in the workspace and the directories below it. A name without `/`, such as `legacy`, ignores directories at any depth; write `/legacy` for only one. See [ignore repositories](ignoring-repositories.md).
 - **It is a linked worktree.** `gitter ls --worktrees` lists them too. See [linked worktrees](options.md#linked-worktrees).
 - **`gitter` cannot open it.** A warning then says why, for example because its `.git/config` is damaged.
+- **It is in a directory that you may not open.** A warning then names the directory. Change its permissions, or leave it out with `.gitterignore`.
 - **It is a submodule.** Those are not found. Use `gitter submodule foreach`.
 - **It is behind a symbolic link.** Links to directories are not followed. Start in the real directory with `--pwd`.
 

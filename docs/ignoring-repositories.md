@@ -31,7 +31,7 @@ vendor/*
 
 If a directory is ignored, so is everything in it. The last pattern that matches counts, and a file further down comes before those above it.
 
-`gitter` does not look into ignored directories. That makes it faster in large ones, but a repository in them cannot be brought back with `!`. Ignore the contents instead, as with `vendor/*` above. To allow only some directories:
+`gitter` does not look into ignored directories. That makes it faster in large ones, and there is no warning if one cannot be opened, but a repository in them cannot be brought back with `!`. Ignore the contents instead, as with `vendor/*` above. To allow only some directories:
 
 ```text
 /*

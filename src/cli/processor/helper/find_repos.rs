@@ -2,6 +2,7 @@ use super::or_exit::{
     directory_or_exit, filter_or_exit, last_failed_or_exit, repo_dirs_or_exit, sort_or_exit,
 };
 use crate::cli::gitter::RepoArgs;
+use crate::directory::find_repo_dirs::Unopened;
 use crate::eprintln;
 use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
@@ -39,7 +40,9 @@ pub async fn find_repos_with(
     let sort = sort_or_exit(repo);
     let base_path = directory_or_exit(repo);
     let filter = filter_or_exit(repo);
-    let mut repositories = repo_dirs_or_exit(repo, &base_path);
+    let found = repo_dirs_or_exit(repo, &base_path);
+    warn_unopened(&found.unopened, &base_path);
+    let mut repositories = found.repositories;
     if repo.failed {
         repositories = only_failed(repositories, &base_path);
     }
@@ -56,10 +59,22 @@ pub async fn find_repos_with(
 
     let mut repos =
         Repositories::new(repositories, &base_path, filter.as_ref(), display, labels).await;
+    repos.unopened = found.unopened.into_iter().map(|dir| dir.path).collect();
 
     repos.sort(sort, repo.reverse);
     repos.compute_lengths();
     repos
+}
+
+/// Only a warning, as nobody knows whether there are repositories in them.
+fn warn_unopened(dirs: &[Unopened], base: &Path) {
+    for (index, Unopened { path, reason }) in dirs.iter().enumerate() {
+        let path = path.strip_prefix(base).unwrap_or(path);
+        let is_last = index + 1 == dirs.len();
+        let tip = tip("to leave out such directories, name them in .gitterignore");
+        let tip = if is_last { tip } else { String::new() };
+        print_warn!("{} cannot be opened: {reason}{tip}", shown_path(&path.to_string_lossy()));
+    }
 }
 
 /// For `--failed`. Says when the last command failed, and warns about repositories that are gone.

@@ -115,6 +115,15 @@ failed  ./tools/new  cannot be opened: unsupported extension name extensions.exa
 
 They do not stop the others, not even with `--fail-fast`. `list` only warns about them and exits with status 0. A filter cannot be checked for them, so with `--filter`, nothing runs there, and `gitter` warns about them without counting them as failed.
 
+If `gitter` cannot open a directory while it looks for repositories, it only warns, and the exit status stays the same, as nobody knows what is in there. To leave out such a directory, name it in [`.gitterignore`](ignoring-repositories.md):
+
+```text
+warning: ./private cannot be opened: Permission denied
+  tip: to leave out such directories, name them in .gitterignore
+```
+
+If it cannot open the workspace itself, it stops with status 1.
+
 With `--fail-fast`, no further repositories are started after the first failure, and the total says how many were skipped: `2 ok, 3 skipped, 1 failed`. With `--jobs`, commands that are already running may finish, so there can be more than one failure.
 
 If no repository is found, or none matches the filter, `gitter` says so on standard error and exits with status 0. `list --json` prints `[]` instead.
