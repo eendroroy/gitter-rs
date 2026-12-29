@@ -1,29 +1,26 @@
-use crate::print_error;
 use crate::style::reason;
 use ignore::Match;
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
 use std::fmt::Display;
 use std::path::Path;
 
-/// The rules of a `.gitterignore` file, or `None` if there is no such file in `directory`. Exits
-/// with a message if it cannot be used, as commands could then run where they must not.
-pub fn ignore_rules(directory: &Path, name: &str) -> Option<Gitignore> {
+/// The rules of a `.gitterignore` file, or `None` if there is no such file in `directory`. If it
+/// cannot be used, returns the reason: commands could otherwise run where they must not.
+pub fn ignore_rules(directory: &Path, name: &str) -> Result<Option<Gitignore>, String> {
     let file = directory.join(name);
     if !file.exists() {
-        return None;
+        return Ok(None);
     }
-    let bytes = std::fs::read(&file).unwrap_or_else(|e| {
-        print_error!("cannot read {}: {}", file.display(), reason(&e));
-        std::process::exit(1);
-    });
+    let bytes = std::fs::read(&file)
+        .map_err(|e| format!("cannot read {}: {}", file.display(), reason(&e)))?;
     let text = String::from_utf8_lossy(&bytes);
     let mut rules = GitignoreBuilder::new(directory);
     for (index, line) in text.trim_start_matches('\u{feff}').lines().enumerate() {
-        if let Err(e) = rules.add_line(None, &literal_braces(&without_dot(line))) {
-            invalid(&file, Some(index + 1), &e);
-        }
+        rules
+            .add_line(None, &literal_braces(&without_dot(line)))
+            .map_err(|e| invalid(&file, Some(index + 1), &e))?;
     }
-    Some(rules.build().unwrap_or_else(|e| invalid(&file, None, &e)))
+    rules.build().map(Some).map_err(|e| invalid(&file, None, &e))
 }
 
 /// Paths are shown with `./` in front. Git has no such patterns, so here they mean the same as `/`.
@@ -49,10 +46,9 @@ fn literal_braces(line: &str) -> String {
     result
 }
 
-fn invalid(file: &Path, line: Option<usize>, error: &dyn Display) -> ! {
+fn invalid(file: &Path, line: Option<usize>, error: &dyn Display) -> String {
     let line = line.map(|line| format!(", line {line}")).unwrap_or_default();
-    print_error!("invalid pattern in {}{line}: {error}", file.display());
-    std::process::exit(1);
+    format!("invalid pattern in {}{line}: {error}", file.display())
 }
 
 /// Whether the directory is ignored. As in Git, the last pattern that matches counts, and a file

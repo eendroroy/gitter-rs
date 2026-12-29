@@ -34,8 +34,13 @@ fn is_worktree_file(file: &Path) -> bool {
     read().unwrap_or(false)
 }
 
-/// Linked worktrees are found only if `worktrees` is set.
-pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<PathBuf> {
+/// Linked worktrees are found only if `worktrees` is set. Returns an error if a `.gitterignore`
+/// file cannot be used.
+pub fn find_repo_dirs(
+    target_path: &Path,
+    depth: usize,
+    worktrees: bool,
+) -> Result<Vec<PathBuf>, String> {
     let mut repositories: Vec<PathBuf> = vec![];
     // The `.gitterignore` files of the directories above the current one, with their depths.
     let mut rules: Vec<(usize, Gitignore)> = Vec::new();
@@ -63,7 +68,7 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<
                 it.skip_current_dir();
                 continue;
             }
-            if let Some(found) = ignore_rules(current_entry_path, IGNORE_FILE) {
+            if let Some(found) = ignore_rules(current_entry_path, IGNORE_FILE)? {
                 rules.push((current_entry_depth, found));
             }
         }
@@ -92,5 +97,5 @@ pub fn find_repo_dirs(target_path: &Path, depth: usize, worktrees: bool) -> Vec<
         }
     }
 
-    repositories
+    Ok(repositories)
 }
