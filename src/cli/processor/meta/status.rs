@@ -17,7 +17,7 @@ use crate::style::one_line;
 use git2::Repository;
 use serde_json::json;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     let recorded = load_or_fail(file).repos;
@@ -90,10 +90,11 @@ fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
 
 /// Paths of the repositories that were `found` in the workspace, but are not recorded.
 fn untracked(found: &Repositories, recorded: &[Metadata], base: &Path) -> Vec<String> {
-    let known: HashSet<&str> = recorded.iter().map(|m| m.path.as_str()).collect();
+    // Not as text, as Windows has other separators than the metafile.
+    let known: HashSet<PathBuf> = recorded.iter().map(|m| base.join(&m.path)).collect();
     let untracked = |props: &Properties| {
         let path = props.repo_path.strip_prefix(base).ok()?.to_string_lossy().into_owned();
-        (!path.is_empty() && !known.contains(path.as_str())).then_some(path)
+        (!path.is_empty() && !known.contains(&props.repo_path)).then_some(path)
     };
     // `matching` tells about the recorded ones.
     for Unreadable { props, reason } in &found.undecided {

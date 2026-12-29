@@ -72,8 +72,9 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         if path.is_empty() {
             continue;
         }
-        // It is there, so `--replace` must not remove what is known about it.
-        let was = old.iter().find(|was| was.path == path);
+        // It is there, so `--replace` must not remove what is known about it. Not compared as text, as
+        // Windows has other separators than the metafile.
+        let was = old.iter().find(|was| base.join(&was.path) == props.repo_path);
         if let Some(was) = was.filter(|_| args.replace) {
             data.repos.push(was.clone());
         }
