@@ -1,30 +1,50 @@
-use crate::STYLE;
-use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
-use crate::cli::processor::helper::run_json::run_json;
-use crate::cli::processor::helper::run_parallel::run_parallel;
-use crate::cli::processor::helper::{directory_or_exit, note_if_none, warn_unknown_placeholders};
-use crate::cli::processor::print::print_info_line;
-use crate::cli::processor::report::{Columns, Mark, Report};
+use super::directory_or_exit;
+use super::run_parallel::{Finished, run_parallel};
+use super::show_json::ShowJson;
+use super::show_text::ShowText;
+use crate::cli::gitter::{OutputArgs, RepoArgs};
 use crate::failed;
-use crate::macros::cannot_print;
+use crate::print_warn;
 use crate::repository::properties::Properties;
 use crate::repository::repositories::Repositories;
 use crate::style::reason;
-use crate::{eprintln, print_warn, println};
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
 
-/// Remembers for `--failed` where a command did not succeed, also where it was skipped or could not
-/// run, as the repository is `unreadable`.
-pub fn save_failed(repo: &RepoArgs, repos: &Repositories, succeeded: impl Fn(usize) -> bool) {
-    let results = repos.props.iter().enumerate();
-    let results = results.map(|(index, props)| (props.repo_path.clone(), succeeded(index)));
-    let unreadable =
-        repos.unreadable.iter().map(|failure| (failure.props.repo_path.clone(), false));
-    let base = directory_or_exit(repo);
-    if let Err(problem) = failed::save(&base, repo.failed, results.chain(unreadable)) {
-        print_warn!("{problem}");
+/// The command in one repository.
+pub struct Run {
+    /// As people see it.
+    pub shown: String,
+    pub state: State,
+}
+
+impl Run {
+    pub fn succeeded(&self) -> bool {
+        matches!(self.state, State::Ok)
     }
+}
+
+pub enum State {
+    Ok,
+    /// With the reason.
+    Failed(String),
+    /// It did not run, because of `--fail-fast` or `--dry-run`.
+    Skipped,
+}
+
+/// How the results look. Whatever they look like, `run_per_repo` decides what runs, what counts as
+/// failed, and the exit status.
+pub trait Show {
+    /// Right before a command writes to the terminal, or before its `output`. In a dry run, for all
+    /// commands.
+    fn header(&mut self, index: usize, shown: &str);
+
+    /// What a command printed, if it did not write to the terminal. In the order of the
+    /// repositories.
+    fn output(&mut self, index: usize, finished: Finished);
+
+    /// Once, after all others, with a run for each repository that can be read.
+    fn end(&mut self, runs: &[Run]);
 }
 
 /// Why a command counts as failed, or `None` if it does not.
@@ -41,121 +61,82 @@ pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
 /// Shared execution of commands that run once per discovered repository. `build` returns the
 /// command as it is shown, and the one to run.
 ///
-/// A failure stops the others only with `--fail-fast`. Failures are listed at the end, and the
-/// process then exits with status 1. Repositories that are `unreadable` count as failed, also in a
-/// dry run, but do not stop the others.
-pub fn run_per_repo<F>(repo: &RepoArgs, output: &OutputArgs, repos: &Repositories, mut build: F)
-where
-    F: FnMut(&Properties) -> (String, Command),
-{
-    if output.json {
-        return run_json(repo, output, repos, build);
-    }
-    note_if_none(repo, repos);
-    let show_info = output.shows_info();
-    let show_command = output.shows_command();
-    if show_info {
-        warn_unknown_placeholders("--info-template", &repo.info_template);
-    }
-
-    // Only between outputs of commands, and not when stdout is to hold nothing else.
-    let separate = (show_info || show_command) && !output.quiet && !output.dry_run;
-    let print_header = |index: usize, shown: &str| {
-        if separate && index > 0 {
-            println!();
-        }
-        if show_info {
-            print_info_line(
-                &repo.info_template,
-                &repos.props[index],
-                Some(repos.lens),
-                &repo.align,
-                &BoolChoice::Always,
-            );
-        }
-        if output.dry_run || show_command {
-            println!("$ {}", shown);
-        }
+/// A failure stops the others only with `--fail-fast`. If there is one, the process exits with
+/// status 1 at the end. Repositories that are `unreadable` count as failed, also in a dry run, but
+/// do not stop the others.
+pub fn run_per_repo(
+    repo: &RepoArgs,
+    output: &OutputArgs,
+    repos: &Repositories,
+    build: impl FnMut(&Properties) -> (String, Command),
+) {
+    let mut show: Box<dyn Show> = if output.json {
+        Box::new(ShowJson::new(repos, output.dry_run, output.quiet))
+    } else {
+        Box::new(ShowText::new(repo, output, repos))
     };
 
-    let mut ended = 0;
-    let mut failures = Vec::new();
-    // Returns whether the command succeeded.
-    let mut check = |index: usize, status: io::Result<ExitStatus>| {
-        ended += 1;
-        let Some(problem) = problem(&status) else {
-            return true;
-        };
-        failures.push((index, problem));
-        false
-    };
+    let (shown, commands): (Vec<_>, Vec<_>) = repos.props.iter().map(build).unzip();
+    let skipped = |shown| Run { shown, state: State::Skipped };
+    let mut runs: Vec<Run> = shown.into_iter().map(skipped).collect();
+    if output.dry_run {
+        runs.iter().enumerate().for_each(|(index, run)| show.header(index, &run.shown));
+    } else {
+        run_all(output, commands, &mut runs, show.as_mut());
+        save_failed(repo, repos, &runs);
+    }
+    show.end(&runs);
 
-    let mut build = |props| {
-        let (shown, mut command) = build(props);
+    let has_failed = runs.iter().any(|run| matches!(run.state, State::Failed(_)));
+    if has_failed || !repos.unreadable.is_empty() {
+        std::process::exit(1);
+    }
+}
+
+/// Runs the commands, and sets the state of their `runs`.
+fn run_all(output: &OutputArgs, mut commands: Vec<Command>, runs: &mut [Run], show: &mut dyn Show) {
+    // Also with a time limit: a command that waits for input, or a pager, would only run into it.
+    let is_captured = output.json || output.jobs > 1 || output.timeout.is_some();
+    for command in &mut commands {
         if output.quiet {
             command.stdout(Stdio::null());
+        } else if is_captured {
+            command.stdout(Stdio::piped());
         }
-        (shown, command)
-    };
+    }
 
-    // Also with a time limit: a command that waits for input, or a pager, would only run into it.
-    if (output.jobs > 1 || output.timeout.is_some()) && !output.dry_run {
-        let (shown, mut commands): (Vec<_>, Vec<_>) = repos.props.iter().map(build).unzip();
-        if !output.quiet {
-            commands.iter_mut().for_each(|command| {
-                command.stdout(Stdio::piped());
-            });
-        }
+    if is_captured {
         let jobs = output.jobs.min(commands.len());
         run_parallel(commands, jobs, output.fail_fast, output.timeout, |index, finished| {
-            print_header(index, &shown[index]);
-            finished.print().unwrap_or_else(|e| cannot_print(&e));
-            check(index, finished.status);
+            runs[index].state = state(&finished.status);
+            show.header(index, &runs[index].shown);
+            show.output(index, finished);
         });
     } else {
         // Directly on the terminal, where commands can also ask for input.
-        for (index, props) in repos.props.iter().enumerate() {
-            let (shown, mut command) = build(props);
-            print_header(index, &shown);
-            if !output.dry_run && !check(index, command.status()) && output.fail_fast {
+        for (index, mut command) in commands.into_iter().enumerate() {
+            show.header(index, &runs[index].shown);
+            runs[index].state = state(&command.status());
+            if output.fail_fast && !runs[index].succeeded() {
                 break;
             }
         }
     }
+}
 
-    let count = repos.props.len();
-    if output.dry_run && count > 0 {
-        let word = if count == 1 { "repository" } else { "repositories" };
-        eprintln!("{count} {word} {}", STYLE.note.apply("(dry run, nothing run)"));
-    }
+fn state(status: &io::Result<ExitStatus>) -> State {
+    problem(status).map_or(State::Ok, State::Failed)
+}
 
-    if !output.dry_run {
-        let succeeded =
-            |index| index < ended && failures.iter().all(|(failed, _)| *failed != index);
-        save_failed(repo, repos, succeeded);
-    }
-
-    if !failures.is_empty() || !repos.unreadable.is_empty() {
-        let (succeeded, skipped) = (ended - failures.len(), count - ended);
-        let path = |index: usize| repos.props[index].shown_repo();
-        let failures = failures.into_iter().map(|(index, problem)| (path(index), problem));
-        let unreadable = repos.unreadable.iter();
-        let unreadable =
-            unreadable.map(|failure| (failure.props.shown_repo(), failure.reason.clone()));
-        let failures: Vec<_> = failures.chain(unreadable).collect();
-        if separate && ended > 0 {
-            eprintln!();
-        }
-        let columns = Columns::new(repo, failures.iter().map(|(path, _)| (path.as_str(), "")));
-        let mut report = Report::new(repo, columns, &[Mark::Failed], false).on_stderr();
-        if !output.dry_run {
-            report.count(Mark::Ok, succeeded);
-            report.count(Mark::Skip, skipped);
-        }
-        for (path, problem) in &failures {
-            report.path(Mark::Failed, path, problem);
-        }
-        report.summary("");
-        std::process::exit(1);
+/// Remembers for `--failed` where a command did not succeed, also where it was skipped or could not
+/// run, as the repository is `unreadable`.
+fn save_failed(repo: &RepoArgs, repos: &Repositories, runs: &[Run]) {
+    let results = repos.props.iter().zip(runs);
+    let results = results.map(|(props, run)| (props.repo_path.clone(), run.succeeded()));
+    let unreadable =
+        repos.unreadable.iter().map(|failure| (failure.props.repo_path.clone(), false));
+    let base = directory_or_exit(repo);
+    if let Err(problem) = failed::save(&base, repo.failed, results.chain(unreadable)) {
+        print_warn!("{problem}");
     }
 }

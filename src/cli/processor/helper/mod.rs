@@ -3,11 +3,12 @@ mod fetch;
 mod find_repos;
 mod or_exit;
 mod render_args;
-mod run_json;
 mod run_parallel;
 mod run_per_repo;
 mod script_file;
 mod shell_code;
+mod show_json;
+mod show_text;
 
 pub use command::command;
 pub use fetch::fetch;

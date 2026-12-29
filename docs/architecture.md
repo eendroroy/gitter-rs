@@ -18,7 +18,12 @@ cli/processor             one function per command
    ├─ repository          read details, filter, sort, measure the columns
    ├─ placeholder         fill in {_name_} and the others
    ▼
-run_per_repo              run the command in each repository, list failures
+run_per_repo              run the command in each repository, directly or captured
+   │
+   ├─ show_text           print each result right away, list failures at the end
+   ├─ show_json           print one array at the end
+   ▼
+exit status               1 if a command failed or a repository cannot be read
 ```
 
 `git`, `exec`, `bash` and `script` differ only in the command they build. Each passes a closure to `run_per_repo`, which returns the command as it is shown and the one to run. `list` prints the details directly, and `meta` works with the metafile.
@@ -52,7 +57,9 @@ Up to 20 repositories are read at once, on the thread pool of Tokio. `--jobs` ha
 
 ### Commands run directly or captured
 
-Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout` or `--json`, `run_parallel` captures the output, and prints it in the order of the repositories, as soon as all before it are done.
+Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout` or `--json`, `run_parallel` captures the output, and passes it on in the order of the repositories, as soon as all before it are done.
+
+Both ways are in `run_per_repo`, for text and for JSON. It decides what runs and what counts as failed, remembers that for `--failed`, and sets the exit status. What it looks like is in `show_text.rs` and `show_json.rs`, which get the results through the trait `Show`.
 
 ### Values never become code
 
@@ -74,7 +81,7 @@ A metafile can come from someone else too. `Metadata::validate` refuses paths ou
 
 People see paths with `./` in front, from `shown_repo` and `shown_path`. Commands, JSON and the metafile get them without it, from `repo`.
 
-Results go to standard output; notes, totals, warnings and errors to standard error. The exception is `run_per_repo`, which prints the line about each repository to standard output, next to the output of its command.
+Results go to standard output; notes, totals, warnings and errors to standard error. The exception is `show_text.rs`, which prints the line about each repository to standard output, next to the output of its command.
 
 Text is always built with colors. `anstream` removes them when printing, for each stream on its own, if they are not wanted. So print with `crate::println!`, and measure text with `display_width`, not `len`.
 

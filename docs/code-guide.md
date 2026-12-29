@@ -190,7 +190,7 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) // a su
 
 ### Three kinds of command
 
-**It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the exit status. Do not write another loop that runs commands.
+**It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the exit status. Do not write another loop that runs commands. How the results look is in `show_text.rs` and `show_json.rs`: they must not decide what runs or what counts as failed.
 
 ```rust
 pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
