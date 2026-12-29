@@ -71,7 +71,7 @@ The program does not exist, or is not in your `PATH`. Aliases and functions of y
 
 - `gitter help config` shows which files `gitter` looks for, and whether they are there.
 - The local file only counts in its own directory, not in those below it, and not with `--pwd`.
-- In a new local file, everything is a comment. Remove the `# ` in front of the line, and of the `[...]` above it.
+- A new local file has the usual defaults, which come before the ones in your global file. Delete the lines that the global file should decide.
 - Something else comes first: an option, a saved command, or the local file. See [which value counts](configuration.md#which-value-counts).
 
 ## Every command says `invalid configuration`

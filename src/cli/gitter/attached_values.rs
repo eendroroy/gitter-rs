@@ -1,8 +1,9 @@
 use super::command::command_without_config;
+use super::defaults::with_defaults;
 use super::saved::saved_command_line;
 use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
-use crate::config::config;
+use crate::config::{config, ignore_defaults};
 use crate::print_error;
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
 use clap::{Arg, ArgMatches, Command, FromArgMatches, ValueEnum};
@@ -21,8 +22,10 @@ pub fn argv() -> &'static [OsString] {
 /// Parses the command line, or exits with a message.
 pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     let args: Vec<OsString> = args.into_iter().collect();
-    let (matches, args) = match parse(&args) {
-        matches if let Some(saved) = saved_command_line(&matches) => (parse(&saved), saved),
+    let (matches, args) = match parse(&args, &[]) {
+        matches if let Some((saved, off)) = saved_command_line(&matches) => {
+            (parse(&saved, &off), saved)
+        }
         matches => (matches, args),
     };
     let mut matches = matches;
@@ -34,10 +37,14 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     cli
 }
 
-fn parse(args: &[OsString]) -> ArgMatches {
+/// Parses the arguments, together with the defaults for their command except those that are `off`.
+fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
     // Not only once the arguments are parsed, as clap prints help and errors before that.
     let given = Given::read(args);
     anstream::ColorChoice::from(given.color).write_global();
+    if given.no_defaults {
+        ignore_defaults();
+    }
     if !given.no_repos
         && let Err(e) = config()
     {
@@ -48,7 +55,7 @@ fn parse(args: &[OsString]) -> ArgMatches {
         let command = if given.no_repos { command_without_config() } else { command() };
         command.try_get_matches_from(expand_attached_values(args.to_vec()))
     };
-    parse(args).unwrap_or_else(|mut error| {
+    let matches = parse(args).unwrap_or_else(|mut error| {
         if given.for_git {
             add_git_tip(&mut error);
         }
@@ -63,7 +70,14 @@ fn parse(args: &[OsString]) -> ArgMatches {
             error.exit()
         }
         error.exit()
-    })
+    });
+    if given.no_repos {
+        return matches;
+    }
+    match with_defaults(&command(), &matches, args, given.after_command, off) {
+        Some(args) => parse(&args).unwrap_or_else(|error| error.exit()),
+        None => matches,
+    }
 }
 
 /// What can be read without clap, also if the arguments are not valid.
@@ -74,6 +88,9 @@ struct Given {
     for_git: bool,
     /// Whether the command does not look for repositories: `completion`, `man` or `help`.
     no_repos: bool,
+    no_defaults: bool,
+    /// The index after the name of the command, or after the program if there is none.
+    after_command: usize,
 }
 
 impl Given {
@@ -81,6 +98,7 @@ impl Given {
         let mut command = command();
         let mut given = Self {
             for_git: true,
+            after_command: 1,
             ..Self::default()
         };
         let mut index = 1;
@@ -90,6 +108,7 @@ impl Given {
             let color = match read(&command, text) {
                 Next::Subcommand(subcommand) => {
                     command = *subcommand;
+                    given.after_command = index;
                     given.for_git = command.get_name() == "git";
                     given.no_repos |= ["completion", "man", "help"].contains(&command.get_name());
                     None
@@ -98,7 +117,10 @@ impl Given {
                     index += 1;
                     texts(index - 1).filter(|_| option.get_id() == "color")
                 }
-                Next::Option => text.strip_prefix("--color="),
+                Next::Option => {
+                    given.no_defaults |= text == "--no-defaults";
+                    text.strip_prefix("--color=")
+                }
                 Next::Expanded(_) => None,
                 // The rest belongs to git, a program or a snippet.
                 Next::Rest if command.get_positionals().any(Arg::is_trailing_var_arg_set) => break,

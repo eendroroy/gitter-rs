@@ -6,7 +6,7 @@ use clap::parser::ValueSource;
 use std::process;
 
 /// These change nothing by mistake, so every command takes them.
-const HARMLESS: [&str; 2] = ["directory", "color"];
+const HARMLESS: [&str; 3] = ["directory", "color", "no_defaults"];
 
 /// Exits with a message if a common option was given that the command does not use. Ignoring it
 /// could do damage: `gitter -f name:api meta remove web` would remove `web`. `command` hides these

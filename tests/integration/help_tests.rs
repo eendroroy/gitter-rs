@@ -172,28 +172,39 @@ mod commands {
             "reverse",
         ];
         let print = ["show-command", "show-info", "quiet"];
-        let run = [&find[..], &print, &["color"]].concat();
-        let status = ["pwd", "max-depth", "filter", "align", "sort", "reverse", "color"];
-        let recorded = ["pwd", "filter", "align", "color"];
+        let run = [&find[..], &print, &["color", "no-defaults"]].concat();
+        let status =
+            ["pwd", "max-depth", "filter", "align", "sort", "reverse", "color", "no-defaults"];
+        let recorded = ["pwd", "filter", "align", "color", "no-defaults"];
         for (command, expected) in [
             (&["git"][..], &run[..]),
             (&["exec"], &run),
             (&["bash"], &run),
             (&["script"], &run),
             (&["run"], &run),
-            (&["list"], &[&find[..], &["color"]].concat()),
+            (&["list"], &[&find[..], &["color", "no-defaults"]].concat()),
             (
                 &["tidy"],
-                &["pwd", "max-depth", "filter", "failed", "align", "sort", "reverse", "color"],
+                &[
+                    "pwd",
+                    "max-depth",
+                    "filter",
+                    "failed",
+                    "align",
+                    "sort",
+                    "reverse",
+                    "color",
+                    "no-defaults",
+                ],
             ),
             (&["meta"], &status),
             (&["meta", "status"], &status),
             (&["meta", "dump"], &status),
             (&["meta", "sync"], &recorded),
             (&["meta", "list"], &recorded),
-            (&["meta", "add"], &["pwd", "align", "color"]),
-            (&["meta", "remove"], &["pwd", "align", "color"]),
-            (&["meta", "init"], &["pwd", "color"]),
+            (&["meta", "add"], &["pwd", "align", "color", "no-defaults"]),
+            (&["meta", "remove"], &["pwd", "align", "color", "no-defaults"]),
+            (&["meta", "init"], &["pwd", "color", "no-defaults"]),
             (&["help"], &["color"]),
             (&["completion"], &[]),
             (&["man"], &["pwd", "color"]),

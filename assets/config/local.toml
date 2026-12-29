@@ -1,0 +1,47 @@
+# The configuration of gitter for this directory. It comes before your own file, and what it does
+# not set comes from there. `gitter help config` shows what it can have.
+#
+# These are examples, with the usual defaults. Change what you want, and delete the lines that your
+# own file should decide.
+
+# About this file. Only the local file can have this section: it is not read from your own file.
+# `true` does not use your own file here, and a list such as ["defaults", "commands"] only leaves
+# out these sections of it.
+[local.config]
+ignore-global = false
+
+# Defaults for all commands in this directory. `--no-defaults` ignores all defaults for once.
+[defaults]
+max-depth = 2
+info-template = "{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}"
+sort = "path"
+align = "always"
+
+# Defaults for one command, which come before those for all.
+[defaults.list]
+worktrees = false
+reverse = false
+
+# For programs, such as `gitter exec cargo test`
+[defaults.exec]
+fail-fast = false
+
+# A Git command, only where the filter matches: `gitter run update`
+[commands.update]
+about = "Pull everything that is clean and behind"
+filter = "behind: && !dirty:"
+jobs = 4
+run = ["git", "pull", "--ff-only"]
+
+# A program, in the repositories with a label: `gitter run test`
+[commands.test]
+about = "Run the tests of the backend"
+filter = "label:backend"
+fail-fast = true
+run = ["exec", "cargo", "test"]
+
+# Shell code, without the lines about each repository: `gitter run todo`
+[commands.todo]
+about = "Find open tasks"
+plain = true
+run = ["bash", "git grep -n TODO | head -5"]

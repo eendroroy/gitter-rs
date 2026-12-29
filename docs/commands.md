@@ -168,7 +168,7 @@ gitter run --init           # create the global file
 gitter run --init --local   # create one for this directory
 ```
 
-`gitter run` without a name lists them, with the text of `about`, and marks those from the local file. `--init` [creates a file](configuration.md#create-them) to start with, and never overwrites one.
+`gitter run` without a name lists them, with the text of `about`, and marks those from the local file. `--init` [creates a file](configuration.md#create-them) to start with, and never overwrites one. These are the samples that it writes: [global](../assets/config/global.toml) and [local](../assets/config/local.toml).
 
 `run` is what you would write after `gitter`, with each argument on its own: `["exec", "cargo", "test"]` for a program, `["bash", "..."]` for shell code, or `["list", "--tree"]`. It must start with a command of `gitter`, such as `git`. No shell takes the list apart, and placeholders work as usual.
 
@@ -181,7 +181,7 @@ update  Pull everything that is clean and behind
         $ gitter --filter='behind: && !dirty:' --jobs=8 git pull --ff-only
 ```
 
-With a name, the command also runs, unless you add `--dry-run`. The line then goes to standard error. [Defaults](configuration.md#defaults) are not in it, as they apply to every command.
+With a name, the command also runs, unless you add `--dry-run`. The line then goes to standard error. [Defaults](configuration.md#defaults) are not in it, as they apply to other commands too.
 
 An option on the command line wins over the saved one, before `run` or after the name. If both have a filter, only repositories that match both are used. Arguments after `--` go to the end of the command.
 

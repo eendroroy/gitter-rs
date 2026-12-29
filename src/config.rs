@@ -13,11 +13,67 @@ use std::ffi::OsString;
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use toml::{Table, Value};
 
 /// The options that `[defaults]` can set. A forgotten default for others could change
 /// where commands run.
 pub const DEFAULTS: [&str; 4] = ["max-depth", "info-template", "sort", "align"];
+
+/// The options that `[defaults.<COMMAND>]` can set. Those that choose repositories, delete something
+/// or overwrite something are left out: a forgotten default must not change what is lost, or where
+/// commands run. Only `list` can have `worktrees`, as it runs nothing.
+pub const COMMAND_DEFAULTS: [(&str, &[&str]); 11] = [
+    (
+        "list",
+        &[
+            "long",
+            "tree",
+            "json",
+            "fetch",
+            "jobs",
+            "timeout",
+            "worktrees",
+            "max-depth",
+            "sort",
+            "reverse",
+            "info-template",
+            "align",
+        ],
+    ),
+    ("git", &RUN_DEFAULTS),
+    ("exec", &RUN_DEFAULTS),
+    ("bash", &RUN_DEFAULTS),
+    ("script", &RUN_DEFAULTS),
+    ("tidy", &["fetch", "jobs", "timeout", "max-depth", "sort", "reverse", "align"]),
+    ("meta", &["file"]),
+    (
+        "meta status",
+        &["json", "fetch", "jobs", "timeout", "max-depth", "sort", "reverse", "align"],
+    ),
+    ("meta list", &["json", "align"]),
+    ("meta sync", &["jobs", "no-checkout", "align"]),
+    ("meta dump", &["max-depth", "sort", "reverse", "align"]),
+];
+
+/// The same for all commands that run something in each repository.
+const RUN_DEFAULTS: [&str; 12] = [
+    "jobs",
+    "fail-fast",
+    "timeout",
+    "plain",
+    "quiet",
+    "show-info",
+    "show-command",
+    "max-depth",
+    "sort",
+    "reverse",
+    "info-template",
+    "align",
+];
+
+/// The output formats, of which there can be only one.
+const FORMATS: [&str; 3] = ["long", "tree", "json"];
 
 /// The parts of a file, for `ignore-global`.
 pub const SECTIONS: [&str; 2] = ["defaults", "commands"];
@@ -28,9 +84,18 @@ pub const LOCAL_PATH: &str = ".gitter/config.toml";
 #[derive(Debug, Default, Deserialize)]
 #[serde(default, deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Config {
-    /// In the local file: true, or the sections of the global file that do not count.
+    /// `[local.config]`, about the local file itself. Nobody reads it in the global one.
+    local: Option<Value>,
+    /// From `[local.config]`: true, or the sections of the global file that do not count.
+    #[serde(skip)]
     ignore_global: Option<Value>,
+    /// Up to 0.6.1, the setting was here.
+    #[serde(rename = "ignore-global")]
+    misplaced: Option<Value>,
     defaults: Table,
+    /// The sections of `defaults` for one command, such as `list` or `meta sync`.
+    #[serde(skip)]
+    command_defaults: BTreeMap<String, Table>,
     pub commands: BTreeMap<String, Saved>,
 }
 
@@ -51,6 +116,13 @@ pub struct Saved {
     /// Options by their long names, such as `jobs = 8`.
     #[serde(flatten)]
     pub options: Table,
+}
+
+static IGNORES_DEFAULTS: AtomicBool = AtomicBool::new(false);
+
+/// For `--no-defaults`: from now on, there are none.
+pub fn ignore_defaults() {
+    IGNORES_DEFAULTS.store(true, Ordering::Relaxed);
 }
 
 static CONFIG: LazyLock<Result<Config, String>> = LazyLock::new(load);
@@ -89,19 +161,22 @@ fn load() -> Result<Config, String> {
         Some(path) => read(&path)?,
         None => Config::default(),
     };
-    if config.ignore_global.is_some() {
-        let file = path().unwrap_or_default();
-        let problem = format!("`ignore-global` only works in {LOCAL_PATH}");
-        return Err(format!("invalid configuration {}: {problem}", file.display()));
-    }
     if local.ignores_global("defaults") {
         config.defaults.clear();
+        config.command_defaults.clear();
     }
     if local.ignores_global("commands") {
         config.commands.clear();
     }
     config.ignore_global = local.ignore_global;
     config.defaults.extend(local.defaults);
+    for (command, local) in local.command_defaults {
+        let defaults = config.command_defaults.entry(command).or_default();
+        if is_on(&local).any(|name| FORMATS.contains(&name)) {
+            defaults.retain(|name, _| !FORMATS.contains(&name));
+        }
+        defaults.extend(local);
+    }
     for (name, mut saved) in local.commands {
         if let Some(global) = config.commands.remove(&name) {
             saved.fill_from(global);
@@ -120,9 +195,14 @@ fn read(path: &Path) -> Result<Config, String> {
     };
     let invalid = |e: String| format!("invalid configuration {}: {}", path.display(), e.trim_end());
     let mut config: Config = toml::from_str(&content).map_err(|e| invalid(e.to_string()))?;
-    if let Some(value) = &config.ignore_global {
-        check_ignore_global(value).map_err(invalid)?;
+    if config.misplaced.is_some() {
+        let problem = format!("`ignore-global` only works below [local.config] in {LOCAL_PATH}");
+        return Err(invalid(problem));
     }
+    if let Some(local) = config.local.take().filter(|_| path == Path::new(LOCAL_PATH)) {
+        config.ignore_global = local_config(local).map_err(invalid)?;
+    }
+    config.command_defaults = take_command_defaults(&mut config.defaults).map_err(invalid)?;
     for (name, value) in &mut config.defaults {
         *value = Value::String(check_default(name, value).map_err(invalid)?);
     }
@@ -130,6 +210,26 @@ fn read(path: &Path) -> Result<Config, String> {
         saved.file = path.to_path_buf();
     }
     Ok(config)
+}
+
+/// Returns `ignore-global` from the section `[local.config]`, once it is checked.
+fn local_config(local: Value) -> Result<Option<Value>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Local {
+        config: Option<LocalConfig>,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields, rename_all = "kebab-case")]
+    struct LocalConfig {
+        ignore_global: Option<Value>,
+    }
+    let local: Local = local.try_into().map_err(|e: toml::de::Error| format!("in [local], {e}"))?;
+    let value = local.config.and_then(|config| config.ignore_global);
+    if let Some(value) = &value {
+        check_ignore_global(value)?;
+    }
+    Ok(value)
 }
 
 fn check_ignore_global(value: &Value) -> Result<(), String> {
@@ -144,14 +244,103 @@ fn check_ignore_global(value: &Value) -> Result<(), String> {
     }
 }
 
+/// Takes the sections for one command out of `[defaults]`, once they are checked.
+fn take_command_defaults(defaults: &mut Table) -> Result<BTreeMap<String, Table>, String> {
+    let is_section =
+        |(name, value): &(String, Value)| value.is_table() && !DEFAULTS.contains(&name.as_str());
+    let (mut sections, others): (Vec<_>, Vec<_>) =
+        std::mem::take(defaults).into_iter().partition(is_section);
+    defaults.extend(others);
+
+    let mut checked = BTreeMap::new();
+    while let Some((command, value)) = sections.pop() {
+        let Value::Table(mut table) = value else { continue };
+        let section = format!("[defaults.{}]", command.replace(' ', "."));
+        let known = COMMAND_DEFAULTS.iter().find(|(name, _)| *name == command);
+        let Some((_, possible)) = known else {
+            let names = COMMAND_DEFAULTS.map(|(name, _)| name.replace(' ', "."));
+            return Err(format!("{section} is not for one of {}", names.join(", ")));
+        };
+        if command == "meta" {
+            let (below, own): (Vec<_>, Vec<_>) =
+                table.into_iter().partition(|(_, value)| value.is_table());
+            sections.extend(below.into_iter().map(|(name, value)| (format!("meta {name}"), value)));
+            table = own.into_iter().collect();
+        }
+        for (name, value) in &table {
+            if !possible.contains(&name.as_str()) {
+                let possible = possible.join(", ");
+                return Err(format!("`{name}` in {section} is not one of {possible}"));
+            }
+            check_command_default(&command, &section, name, value)?;
+        }
+        let formats: Vec<_> = is_on(&table).filter(|name| FORMATS.contains(name)).collect();
+        if let [one, other, ..] = formats[..] {
+            return Err(format!("in {section}, `{one}` and `{other}` are different formats"));
+        }
+        checked.insert(command, table);
+    }
+    Ok(checked)
+}
+
+/// The flags that are on.
+fn is_on(defaults: &Table) -> impl Iterator<Item = &str> {
+    defaults
+        .iter()
+        .filter(|(_, value)| value.as_bool() == Some(true))
+        .map(|(name, _)| name.as_str())
+}
+
+fn check_command_default(
+    command: &str,
+    section: &str,
+    name: &str,
+    value: &Value,
+) -> Result<(), String> {
+    let is_flag = is_flag(command, name);
+    as_argument(name, value, is_flag).map_err(|problem| format!("in {section}, {problem}"))?;
+    // Only a common option can have a value that is not valid. `file` takes any text.
+    if !is_flag && name != "file" {
+        check_value(section, name, value)?;
+    }
+    Ok(())
+}
+
+/// Whether an option of this command, or a common one, takes no value.
+fn is_flag(command: &str, option: &str) -> bool {
+    let root = command_without_config();
+    let own = command
+        .split(' ')
+        .try_fold(&root, |command, name| command.find_subcommand(name));
+    let mut options = own.into_iter().chain([&root]).flat_map(|command| command.get_arguments());
+    options
+        .find(|arg| arg.get_long() == Some(option))
+        .is_some_and(|arg| !arg.get_action().takes_values())
+}
+
+/// Whether two options do not go together: there is only one format, and `--json` and `--long` have
+/// no lines about each repository that others could change.
+pub fn at_odds(one: &str, other: &str) -> bool {
+    const LINES: [&str; 5] = ["info-template", "align", "show-info", "show-command", "quiet"];
+    let has_no_lines = |name: &str| ["json", "long"].contains(&name);
+    (one != other && FORMATS.contains(&one) && FORMATS.contains(&other))
+        || (has_no_lines(one) && LINES.contains(&other))
+        || (has_no_lines(other) && LINES.contains(&one))
+}
+
 /// Returns the value as text, if the option takes it.
 fn check_default(name: &str, value: &Value) -> Result<String, String> {
     if !DEFAULTS.contains(&name) {
         return Err(format!("`{name}` in [defaults] is not one of {}", DEFAULTS.join(", ")));
     }
+    check_value("[defaults]", name, value)
+}
+
+/// Returns the value as text, if the common option with this name takes it.
+fn check_value(section: &str, name: &str, value: &Value) -> Result<String, String> {
     let text = as_text(value).ok_or_else(|| format!("`{name}` needs a text or a number"))?;
     if name == "sort" && !text.contains('{') && !sort_names().any(|name| name == text) {
-        return Err(format!("in [defaults], invalid sort order: {text}"));
+        return Err(format!("in {section}, invalid sort order: {text}"));
     }
     let args = ["gitter".to_string(), format!("--{name}={text}"), "list".to_string()];
     match command_without_config().try_get_matches_from(args) {
@@ -159,7 +348,7 @@ fn check_default(name: &str, value: &Value) -> Result<String, String> {
         Err(e) => {
             let message = e.to_string();
             let first = message.lines().next().unwrap_or_default();
-            Err(format!("in [defaults], {}", first.trim_start_matches("error: ")))
+            Err(format!("in {section}, {}", first.trim_start_matches("error: ")))
         }
     }
 }
@@ -207,7 +396,29 @@ impl Config {
 
     /// The default for the option with this long name.
     pub fn default_for(&self, option: &str) -> Option<&str> {
+        if IGNORES_DEFAULTS.load(Ordering::Relaxed) {
+            return None;
+        }
         self.defaults.get(option)?.as_str()
+    }
+
+    /// The defaults for one command, such as `meta sync`, as arguments with their long names. Those
+    /// of `meta` count for all commands below it.
+    pub fn command_defaults(&self, command: &str) -> Vec<(&str, OsString)> {
+        if IGNORES_DEFAULTS.load(Ordering::Relaxed) {
+            return Vec::new();
+        }
+        let above = command.split_once(' ').map(|(above, _)| above);
+        let sections = [Some(command), above].into_iter().flatten();
+        let defaults = sections.filter_map(|name| Some((name, self.command_defaults.get(name)?)));
+        defaults
+            .flat_map(|(section, table)| table.iter().map(move |option| (section, option)))
+            .filter_map(|(section, (name, value))| {
+                // Checked when the file was read, so only a flag that is off gives nothing.
+                let argument = as_argument(name, value, is_flag(section, name)).ok()??;
+                Some((name.as_str(), argument))
+            })
+            .collect()
     }
 }
 
@@ -223,25 +434,55 @@ pub fn as_argument(name: &str, value: &Value, is_flag: bool) -> Result<Option<Os
     }
 }
 
-/// What `gitter run --init` writes. The defaults are the ones of the command line.
+/// What `gitter run --init` writes. A test checks that its defaults are the ones of the command line.
 pub fn global_example() -> String {
-    let root = command_without_config();
-    let mut defaults = String::new();
-    for name in DEFAULTS {
-        let option = root.get_arguments().find(|arg| arg.get_long() == Some(name));
-        let value = option.and_then(|arg| arg.get_default_values().first());
-        let value = value.expect("these options have a default").to_string_lossy();
-        // A number needs no quotes.
-        let value = match value.parse::<i64>() {
-            Ok(number) => Value::Integer(number),
-            Err(_) => Value::String(value.into_owned()),
-        };
-        defaults += &format!("{name} = {value}\n");
-    }
-    include_str!("config/global.toml").replace("{defaults}\n", &defaults)
+    include_str!("../assets/config/global.toml").to_string()
 }
 
-/// What `gitter run --init --local` writes. Everything in it is a comment, so nothing changes yet.
+/// What `gitter run --init --local` writes. Its defaults are the usual ones, but
+/// they come before those of the user.
 pub fn local_example() -> String {
-    include_str!("config/local.toml").to_string()
+    include_str!("../assets/config/local.toml").to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_global_example_has_the_usual_defaults() {
+        check_usual_defaults(&global_example());
+    }
+
+    #[test]
+    fn the_local_example_has_the_usual_defaults() {
+        check_usual_defaults(&local_example());
+    }
+
+    fn check_usual_defaults(example: &str) {
+        let mut example: Config = toml::from_str(example).unwrap();
+        let commands = take_command_defaults(&mut example.defaults).unwrap();
+        // The flags are off, and the numbers of jobs are the ones in `main` and `meta sync`.
+        for (command, defaults) in &commands {
+            for (name, value) in defaults {
+                let usual = match (command.as_str(), name.as_str()) {
+                    ("git", "jobs") => Value::Integer(1),
+                    ("meta sync", "jobs") => Value::Integer(4),
+                    _ => Value::Boolean(false),
+                };
+                assert_eq!(value, &usual, "{name} of {command} in assets/config");
+            }
+        }
+        let names: Vec<&str> = example.defaults.keys().map(String::as_str).collect();
+        let mut expected = DEFAULTS.to_vec();
+        expected.sort_unstable();
+        assert_eq!(names, expected);
+
+        let root = command_without_config();
+        for (name, value) in &example.defaults {
+            let option = root.get_arguments().find(|arg| arg.get_long() == Some(name)).unwrap();
+            let usual = option.get_default_values()[0].to_str().unwrap();
+            assert_eq!(as_text(value).as_deref(), Some(usual), "{name} in assets/config");
+        }
+    }
 }

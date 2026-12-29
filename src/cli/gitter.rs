@@ -3,6 +3,7 @@ mod bool_choice;
 mod color_choice;
 mod command;
 mod completion_args;
+mod defaults;
 mod fetch_args;
 mod help_args;
 mod how_args;

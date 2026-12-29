@@ -43,6 +43,9 @@ fn build(with_config: bool) -> Command {
     }
     hide(&mut root, &["help"], &[&["directory"]]);
     hide(&mut root, &["completion"], &[&["directory", "color"]]);
+    for path in ["help", "completion", "man"] {
+        hide(&mut root, &[path], &[&["no_defaults"]]);
+    }
 
     let meta = root.find_subcommand("meta").expect("a command of gitter");
     let names: Vec<_> = meta.get_subcommands().map(|c| c.get_name().to_string()).collect();

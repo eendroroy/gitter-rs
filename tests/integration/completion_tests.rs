@@ -146,7 +146,7 @@ fn completion_works_in_zsh() {
         ("gitter ru", "gitter run"),
         ("gitter run --v", "gitter run --verbose"),
         ("gitter meta la", "gitter meta label"),
-        ("gitter meta sync --no", "gitter meta sync --no-checkout"),
+        ("gitter meta sync --no-c", "gitter meta sync --no-checkout"),
         ("gitter tidy --d", "gitter tidy --delete"),
         // Names from the configuration file are plain text.
         ("gitter run unp", "gitter run unpushed"),

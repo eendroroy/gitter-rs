@@ -12,8 +12,9 @@ use std::ffi::OsString;
 const NOT_SAVED: [&str; 4] = ["run", "completion", "man", "help"];
 
 /// For `gitter run <NAME>`: the command line that it stands for, to be parsed like any other.
-/// Options that were given win over saved ones, but both filters apply.
-pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
+/// Options that were given win over saved ones, but both filters apply. Also returns the flags that
+/// it turns off, which wins over a default.
+pub fn saved_command_line(matches: &ArgMatches) -> Option<(Vec<OsString>, Vec<String>)> {
     let (command, run) = matches.subcommand()?;
     if command != "run" {
         return None;
@@ -56,7 +57,8 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<Vec<OsString>> {
         // Not on standard output, which can be meant for another program.
         anstream::eprintln!("$ {}", gitter_line(&args));
     }
-    Some(args)
+    let off = saved.options.iter().filter(|(_, value)| value.as_bool() == Some(false));
+    Some((args, off.map(|(name, _)| name.clone()).collect()))
 }
 
 /// The command line of a saved command, together with the options and arguments that were `given`,

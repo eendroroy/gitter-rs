@@ -6,6 +6,16 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
+### New
+
+- Commands can have defaults of their own in the [configuration file](docs/configuration.md#defaults-for-one-command): `tree = true` below `[defaults.list]`, or `jobs = 8` below `[defaults.git]`. `gitter help config` shows what each command can have.
+- `--no-defaults` ignores all defaults from the configuration files, for example in scripts.
+
+### Changed
+
+- **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
+- `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
+
 ## [0.6.1] - 2026-12-29
 
 You can now read about `gitter` and its commands with `man`.

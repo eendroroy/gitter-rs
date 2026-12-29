@@ -15,7 +15,7 @@ Create the file, and open it in an editor. The first command shows where it is, 
 gitter run --init
 ```
 
-It has all [defaults](#defaults) with their usual values, so nothing changes yet. Change it to this:
+It has all [defaults](#defaults) with their usual values, so nothing changes yet, and an example of a saved command. You can also [look at it here](../assets/config/global.toml). Change it to this:
 
 ```toml
 [defaults]
@@ -61,8 +61,8 @@ gitter run --init --local   # create the local file, with examples
 gitter help config          # show where they are, and what they can have
 ```
 
-- **The global file** has all defaults with their usual values. They stay as they are, also if a later version of `gitter` has others, so delete the lines that you do not want to decide yourself.
-- **The local file** has only comments at first. Remove the `# ` in front of the lines that you want.
+- **The global file** ([sample](../assets/config/global.toml)) has all defaults with their usual values. They stay as they are, also if a later version of `gitter` has others, so delete the lines that you do not want to decide yourself.
+- **The local file** ([sample](../assets/config/local.toml)) has examples: the usual defaults, and three saved commands. Its defaults come before your global ones, so delete the lines that the global file should decide.
 
 `--init` never overwrites a file. With `--dry-run`, it only shows what it would write.
 
@@ -90,9 +90,10 @@ The local file is only read from the current directory: not from the directories
 
 ### Ignore the global file
 
-If a workspace should not use the global file, say so at the top of the local file, before the first `[...]`:
+If a workspace should not use the global file, say so in the local file, below `[local.config]`:
 
 ```toml
+[local.config]
 ignore-global = true
 ```
 
@@ -105,11 +106,13 @@ Or name the sections to ignore:
 | `ignore-global = ["commands"]` | used | ignored |
 | `ignore-global = false`, or nothing | used | used |
 
-With ignored commands, a local command also takes nothing from the global one with the same name. `ignore-global` in the global file is an error.
+With ignored commands, a local command also takes nothing from the global one with the same name.
+
+`[local.config]` is only for the local file. In the global file, `gitter` does not read this section, so nothing in it has an effect.
 
 ## Defaults
 
-Four options can have a default. Write them below `[defaults]`:
+Four options can have a default for all commands. Write them below `[defaults]`:
 
 | Setting | Example | What it does |
 | --- | --- | --- |
@@ -118,7 +121,54 @@ Four options can have a default. Write them below `[defaults]`:
 | `info-template` | `"{_repo_}  {_branch:n_}"` | The line about each repository, with [placeholders](placeholders.md) |
 | `align` | `"never"` | Whether to align the columns |
 
-Other options, such as `filter` or `jobs`, can only be set in a saved command. As a default, you could forget them, and then a command would run in other places than you think.
+### Defaults for one command
+
+A command of `gitter` can have defaults of its own, below `[defaults.<COMMAND>]`. Use the long names of the options, without `--`:
+
+```toml
+[defaults.list]
+tree = true
+
+[defaults.git]
+jobs = 8
+timeout = "1mi"
+
+[defaults.meta.sync]
+jobs = 8
+```
+
+Now `gitter ls` shows a tree, and `gitter fetch` runs in eight repositories at once.
+
+| Section | Possible settings |
+| --- | --- |
+| `[defaults.list]` | `long`, `tree`, `json`, `fetch`, `jobs`, `timeout`, `worktrees`, `max-depth`, `sort`, `reverse`, `info-template`, `align` |
+| `[defaults.git]`, `[defaults.exec]`, `[defaults.bash]`, `[defaults.script]` | `jobs`, `fail-fast`, `timeout`, `plain`, `quiet`, `show-info`, `show-command`, `max-depth`, `sort`, `reverse`, `info-template`, `align` |
+| `[defaults.tidy]` | `fetch`, `jobs`, `timeout`, `max-depth`, `sort`, `reverse`, `align` |
+| `[defaults.meta]` | `file`, for all commands of `meta`. The filter `label:` of other commands still reads `.gitter.meta.toml` |
+| `[defaults.meta.status]` | `json`, `fetch`, `jobs`, `timeout`, `max-depth`, `sort`, `reverse`, `align` |
+| `[defaults.meta.list]` | `json`, `align` |
+| `[defaults.meta.sync]` | `jobs`, `no-checkout`, `align` |
+| `[defaults.meta.dump]` | `max-depth`, `sort`, `reverse`, `align` |
+
+Good to know:
+
+- Use the full name of the command: `list`, not `ls`. The defaults also count if you type the short one.
+- `[defaults.git]` also counts without the word `git`, as in `gitter pull`. `[defaults.meta.status]` also counts for `gitter meta`.
+- An option that you type wins over a default that does not go together with it: with `tree = true`, `gitter ls --json` still prints JSON.
+- For `list`, `tidy` and `meta status`, `jobs` and `timeout` only matter when they fetch.
+- With `jobs` above 1 or a `timeout`, commands get no input. A Git command that asks something then needs `--no-defaults`.
+
+### Without defaults
+
+`--no-defaults` ignores all defaults, from both files. Use it to turn off a flag for once, and in scripts, so that they do the same for everyone:
+
+```sh
+gitter --no-defaults ls
+```
+
+### What cannot be a default
+
+Options that choose repositories, such as `filter`, `failed` and `pwd`, can only be set in a saved command. As a default, you could forget them, and then a command would run in other places than you think. `dry-run`, and options that delete or overwrite something, such as `tidy --delete` and `meta dump --prune`, cannot be a default either.
 
 ## Saved commands
 
@@ -158,7 +208,7 @@ Use the long name of a [common option](options.md), without `--`:
 | `info-template` | `"{_repo_}  {_branch:n_}"` | The line about each repository |
 | `align`, `show-info`, `show-command` | `"always"` or `"never"` | What the output looks like |
 | `plain`, `quiet`, `json` | `true` or `false` | How much of the output to print |
-| `reverse`, `fail-fast`, `dry-run`, `failed`, `worktrees` | `true` or `false` | As on the command line |
+| `reverse`, `fail-fast`, `dry-run`, `failed`, `worktrees`, `no-defaults` | `true` or `false` | As on the command line |
 
 Two things to know:
 
@@ -173,9 +223,11 @@ If an option is set in several places, `gitter` takes the first of these:
 
 1. the command line: `gitter --sort time ls`
 2. the saved command
-3. `[defaults]` in the local file
-4. `[defaults]` in the global file, unless the local file [ignores it](#ignore-the-global-file)
+3. the defaults for the command, such as `[defaults.list]`: first in the local file, then in the global one
+4. the defaults for all commands, in `[defaults]`: first in the local file, then in the global one
 5. the usual default of `gitter`
+
+The global file does not count if the local one [ignores it](#ignore-the-global-file).
 
 There is one exception: a `filter` on the command line does not replace the one of a saved command. Only repositories that match both are used.
 

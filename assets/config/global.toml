@@ -1,0 +1,31 @@
+# The configuration of gitter, for everything you do.
+# `gitter help config` shows what it can have.
+
+# These are the usual defaults, for all commands. Change the ones that you want.
+# `--no-defaults` ignores all defaults for once.
+[defaults]
+max-depth = 2
+info-template = "{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}"
+sort = "path"
+align = "always"
+
+# Defaults for one command, which come before those for all. These are the usual ones too.
+
+# `gitter list`: `tree = true` shows a tree.
+[defaults.list]
+tree = false
+
+# Git commands, also without the word `git`, as in `gitter fetch`. With more than one job, they run
+# in several repositories at once, and get no input.
+[defaults.git]
+jobs = 1
+
+# `gitter meta sync`: how many repositories to clone at once.
+[defaults.meta.sync]
+jobs = 4
+
+# A saved command: `gitter run update` runs it.
+[commands.update]
+about = "Pull everything that is clean and behind"
+filter = "behind: && !dirty:"
+run = ["git", "pull", "--ff-only"]

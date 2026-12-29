@@ -16,7 +16,8 @@ macro_rules! config_template {
   {literal}gitter run --init --local{literal:#} the first one with examples.
 
 {header}Without the second file:{header:#}
-  {literal}ignore-global = true{literal:#}           at the top of the first file: ignore all of it
+  {literal}[local.config]{literal:#}                 only in the first file, and not read from the second
+  {literal}ignore-global = true{literal:#}           ignore all of the second file
   {literal}ignore-global = [\"defaults\"]{literal:#}   ignore some sections of it (possible: {sections})
 
 {header}Defaults:{header:#}
@@ -26,6 +27,16 @@ macro_rules! config_template {
 
   Possible: {defaults}.
   An option on the command line comes first, then a saved command, and then these.
+  {literal}--no-defaults{literal:#} ignores all defaults.
+
+{header}Defaults for one command:{header:#}
+  {literal}[defaults.list]{literal:#}
+  {literal}long = true{literal:#}
+  {literal}[defaults.meta.sync]{literal:#}
+  {literal}jobs = 8{literal:#}
+
+  They come before the defaults for all commands. Possible:
+{command_defaults}
 
 {header}Saved commands:{header:#}
   {literal}[commands.update]{literal:#}
@@ -69,9 +80,27 @@ pub fn print_config_help() {
         local_state = state_of(Path::new(LOCAL_PATH)),
         sections = config::SECTIONS.join(", "),
         defaults = config::DEFAULTS.join(", "),
+        command_defaults = command_defaults(),
         with_value = list(false),
         flags = list(true),
     );
+}
+
+/// The options that each command can have a default for. Commands with the same ones share a line.
+fn command_defaults() -> String {
+    let mut groups: Vec<(Vec<String>, &[&str])> = Vec::new();
+    for (command, options) in config::COMMAND_DEFAULTS {
+        let command = command.replace(' ', ".");
+        match groups.iter_mut().find(|(_, others)| *others == options) {
+            Some((commands, _)) => commands.push(command),
+            None => groups.push((vec![command], options)),
+        }
+    }
+    let lines = groups.iter().map(|(commands, options)| {
+        let options: Vec<_> = options.iter().map(|name| name.to_string()).collect();
+        format!("  {}:\n    {}", commands.join(", "), lines(&options))
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 /// The names, a few on each line.

@@ -153,6 +153,21 @@ fn mistakes_in_saved_commands_run_nothing() {
         ("[defaults]\nsort = \"nme\"", "in [defaults], invalid sort order: nme"),
         ("[defaults]\njobs = 3", "`jobs` in [defaults] is not one of max-depth"),
         ("[defaults]\nmax-depth = true", "`max-depth` needs a text or a number"),
+        ("[defaults.ls]\nlong = true", "[defaults.ls] is not for one of list, git, "),
+        ("[defaults.meta.sink]\njobs = 2", "[defaults.meta.sink] is not for one of list, "),
+        ("[defaults.list]\nlong = 1", "in [defaults.list], `long` needs true or false"),
+        ("[defaults.list]\nsort = \"nme\"", "in [defaults.list], invalid sort order: nme"),
+        ("[defaults.git]\njobs = 0", "in [defaults.git], invalid value '0' for '--jobs"),
+        ("[defaults.git]\ntimeout = \"x\"", "in [defaults.git], invalid value 'x' for '--timeout"),
+        (
+            "[defaults.list]\nlong = true\ntree = true",
+            "in [defaults.list], `long` and `tree` are different formats",
+        ),
+        // Those that choose repositories, or lose something.
+        ("[defaults.list]\nfilter = \"x\"", "`filter` in [defaults.list] is not one of long"),
+        ("[defaults.git]\nworktrees = true", "`worktrees` in [defaults.git] is not one of jobs"),
+        ("[defaults.tidy]\ndelete = true", "`delete` in [defaults.tidy] is not one of fetch"),
+        ("[defaults.meta.dump]\nprune = true", "`prune` in [defaults.meta.dump] is not one of"),
     ] {
         write(&root, config);
         fails(&["ls"], expected);
@@ -181,6 +196,117 @@ fn defaults_come_after_options() {
     assert_eq!(gitter_with(&root, &["ls"], &variable).1, "file api\nfile web\n");
     // They are not meant for one command, so one that does not use them ignores them.
     assert_eq!(gitter(&root, &["ls", "--json"]).0, 0);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn commands_can_have_their_own_defaults() {
+    let config = "[defaults]\nsort = \"name\"\ninfo-template = \"all {_name_}\"\n\
+        [defaults.list]\ntree = true\nreverse = true\njobs = 2\ninfo-template = \"list {_name_}\"\n\
+        [defaults.git]\nplain = true\njobs = 2\n\
+        [defaults.exec]\nshow-command = \"never\"\n\
+        [commands.loud]\nplain = false\njobs = 1\nrun = [\"git\", \"--version\"]\n\
+        [commands.pure]\nno-defaults = true\nrun = [\"ls\", \"-t\", \"{_name_}\"]\n";
+    let root = workspace("command-defaults", config);
+    let out = |args: &[&str]| {
+        let (status, out, err) = gitter(&root, args);
+        assert_eq!((status, err.as_str()), (0, ""), "{args:?}");
+        out
+    };
+    let version = out(&["git", "--version"]);
+    assert!(version.starts_with("git version") && version.lines().count() == 2, "{version}");
+
+    // Without a command, the arguments are for git too, also with options before them.
+    let branch = out(&["branch", "--show-current"]);
+    assert_eq!(branch, "main\nmain\n");
+    assert_eq!(out(&["--reverse", "branch", "--show-current"]), branch);
+    // An option comes first, before the command or after it.
+    assert!(out(&["-i", "always", "branch", "--show-current"]).starts_with("all api\n"));
+    assert!(out(&["git", "-i", "always", "branch", "--show-current"]).starts_with("all api\n"));
+    // The defaults of a command come before those for all, and count only for it.
+    assert!(out(&["ls"]).contains("├─ web  list web"));
+    assert!(!out(&["exec", "true"]).contains("true"));
+    assert!(out(&["exec", "true"]).starts_with("all api\n"));
+    // They give way to an option that does not go together with them.
+    assert!(out(&["ls", "--json"]).starts_with('['));
+    assert!(out(&["--json", "ls"]).starts_with('['));
+    assert!(!out(&["ls", "--long"]).contains("list web"));
+    assert!(out(&["--json", "git", "--version"]).starts_with('['));
+    // Saved commands come before them, also to turn a flag off.
+    assert!(out(&["run", "loud"]).starts_with("all api"));
+    // Without any, a flag is off too.
+    assert_eq!(out(&["ls", "--no-defaults", "-t", "{_name_}"]), "api\nweb\n");
+    assert_eq!(out(&["--no-defaults", "ls", "-t", "{_name_}"]), "api\nweb\n");
+    assert_eq!(out(&["run", "pure"]), "api\nweb\n");
+
+    // The local file wins, also with another format.
+    fs::create_dir_all(root.join("ws/.gitter")).unwrap();
+    let local = |config: &str| fs::write(root.join("ws/.gitter/config.toml"), config).unwrap();
+    local("[defaults.list]\njson = true\n");
+    assert!(out(&["ls"]).starts_with('['));
+    // An option for the lines about each repository is stronger than a format without them.
+    assert_eq!(out(&["ls", "-t", "{_name_}"]), "web\napi\n");
+    local("[defaults.list]\ntree = false\n");
+    assert_eq!(out(&["ls"]), "list web\nlist api\n");
+    local("[local.config]\nignore-global = [\"defaults\"]\n");
+    assert_eq!(out(&["ls", "-t", "{_name_}"]), "api\nweb\n");
+
+    // `gitter meta` is `gitter meta status`, and the metafile counts for all below `meta`.
+    local("[defaults.meta]\nfile = \"other.toml\"\n[defaults.meta.status]\njson = true\n");
+    out(&["meta", "init"]);
+    assert!(root.join("ws/other.toml").exists());
+    for args in [&["meta"][..], &["meta", "status"]] {
+        assert!(gitter(&root, args).1.starts_with(['[', '{']), "{args:?}");
+    }
+    assert!(!gitter(&root, &["meta", "list"]).1.starts_with(['[', '{']));
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Each command takes each option that can have a default for it.
+#[test]
+fn all_possible_defaults_of_commands_work() {
+    let root = workspace("all-defaults", "");
+    let help = gitter(&root, &["help", "config"]).1;
+    let (_, list) = help.split_once("before the defaults for all commands. Possible:\n").unwrap();
+    let (list, _) = list.split_once("\n\n").unwrap();
+    let page = include_str!("../../docs/configuration.md");
+    assert_eq!(gitter(&root, &["meta", "init"]).0, 0);
+
+    let mut commands: Vec<&str> = Vec::new();
+    let mut checked = 0;
+    for line in list.lines() {
+        if !line.starts_with("    ") {
+            commands = line.trim().trim_end_matches(':').split(", ").collect();
+            continue;
+        }
+        for option in line.split([' ', ',']).filter(|option| !option.is_empty()) {
+            assert!(page.contains(&format!("`{option}`")), "{option}");
+            let value = match option {
+                "jobs" | "max-depth" => "2",
+                "timeout" => "'30s'",
+                "sort" => "'name'",
+                "info-template" => "'x'",
+                "align" | "show-info" | "show-command" => "'never'",
+                "file" => "'.gitter.meta.toml'",
+                _ => "true",
+            };
+            for command in &commands {
+                write(&root, &format!("[defaults.{command}]\n{option} = {value}\n"));
+                let mut args: Vec<&str> = command.split('.').collect();
+                match *command {
+                    "git" => args.push("--version"),
+                    "exec" | "bash" => args.push("true"),
+                    "script" => args.extend(["-n", "none.sh"]),
+                    _ => {}
+                }
+                let (status, _, err) = gitter(&root, &args);
+                let is_usage = status == 2 || err.contains("configuration");
+                assert!(!is_usage, "{command} {option}: {err}");
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 60, "{checked}");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -348,7 +474,9 @@ fn the_local_file_can_ignore_the_global_one() {
         ("[\"commands\"]", true, false),
         ("[\"commands\", \"defaults\"]", false, false),
     ] {
-        write_local(&format!("ignore-global = {value}\n[commands.x]\nrun = [\"ls\"]\n"));
+        write_local(&format!(
+            "[local.config]\nignore-global = {value}\n[commands.x]\nrun = [\"ls\"]\n"
+        ));
         assert_eq!(is_global(&list()), defaults, "{value}");
         let expected = if commands {
             "x  Global  (.gitter/config.toml)\ny  ls\n"
@@ -359,11 +487,11 @@ fn the_local_file_can_ignore_the_global_one() {
     }
     // Nothing is left of the global command, not even its filter.
     write_local(
-        "ignore-global = [\"commands\"]\n[commands.x]\nrun = [\"exec\", \"echo\", \"new\"]\nplain = true\n",
+        "[local.config]\nignore-global = [\"commands\"]\n[commands.x]\nrun = [\"exec\", \"echo\", \"new\"]\nplain = true\n",
     );
     assert_eq!(gitter(&root, &["run", "x"]), (0, "new\nnew\n".into(), String::new()));
     // Advice does not lead to a file that does not count.
-    write_local("ignore-global = true\n");
+    write_local("[local.config]\nignore-global = true\n");
     assert_eq!(gitter(&root, &["run"]).2, "No saved commands in .gitter/config.toml.\n");
     let err = gitter(&root, &["run", "x"]).2;
     assert!(err.contains("tip: save commands in .gitter/config.toml"), "{err}");
@@ -371,14 +499,25 @@ fn the_local_file_can_ignore_the_global_one() {
     // Mistakes in the global file only matter if some of it counts.
     write(&root, "wrong");
     assert_eq!(gitter(&root, &["ls"]).0, 0);
-    write_local("ignore-global = [\"defaults\"]\n");
+    write_local("[local.config]\nignore-global = [\"defaults\"]\n");
     assert_eq!(gitter(&root, &["ls"]).0, 2);
 
-    write(&root, "ignore-global = true\n");
-    let err = gitter(&root, &["ls"]).2;
-    assert!(err.contains("`ignore-global` only works in .gitter/config.toml"), "{err}");
+    // The section is not read from the global file, also with a mistake in it.
+    for value in ["true", "[\"commands\"]", "\"wrong\""] {
+        write(&root, &format!("[local.config]\nignore-global = {value}\n{global}"));
+        write_local("");
+        assert!(is_global(&list()), "{value}");
+        assert_eq!(gitter(&root, &["run"]).1, "x  Global\ny  ls\n", "{value}");
+    }
+    // Up to 0.6.1, it was at the top.
+    let expected = "`ignore-global` only works below [local.config] in .gitter/config.toml";
+    write_local("ignore-global = true\n");
+    assert!(gitter(&root, &["ls"]).2.contains(expected));
+    write_local("[local.config]\nignore-globl = true\n");
+    assert!(gitter(&root, &["ls"]).2.contains("unknown field `ignore-globl`"));
+
     for value in ["\"defaults\"", "[\"default\"]", "3", "[1]"] {
-        write_local(&format!("ignore-global = {value}\n"));
+        write_local(&format!("[local.config]\nignore-global = {value}\n"));
         let (status, _, err) = gitter(&root, &["ls"]);
         assert_eq!(status, 2, "{value}");
         assert!(
@@ -419,22 +558,14 @@ fn init_creates_the_configuration_files() {
         assert!(text.lines().any(|other| other == line), "{line}: {text}");
     }
     assert_eq!(gitter(&root, &["ls"]), before);
-    let err = gitter(&root, &["run"]).2;
-    assert!(err.starts_with("No saved commands") && !err.contains("tip"), "{err}");
+    // The examples work as they are.
+    let (status, list, err) = gitter(&root, &["run"]);
+    assert_eq!((status, err.as_str(), list.lines().count()), (0, "", 1), "{list}");
+    assert_eq!(gitter(&root, &["run", "update", "-n"]).0, 0);
 
     let created = "Created .gitter/config.toml\n".to_string();
     assert_eq!(gitter(&root, &["run", "--init", "--local"]), (0, created, String::new()));
     assert_eq!(gitter(&root, &["ls"]), before);
-
-    // The examples work once the `# ` is gone.
-    let examples = |text: &str| {
-        let is_example = |line: &&str| line.starts_with('[') || line.contains(" = ");
-        let lines = text.lines().map(|line| line.strip_prefix("# ").unwrap_or(line));
-        lines.filter(is_example).collect::<Vec<_>>().join("\n")
-    };
-    let text = fs::read_to_string(&local).unwrap();
-    // Only one of the two lines with `ignore-global` can be used.
-    fs::write(&local, examples(&text).replacen("ignore-global = true\n", "", 1)).unwrap();
     let (status, list, err) = gitter(&root, &["run"]);
     assert_eq!((status, err.as_str(), list.lines().count()), (0, "", 3), "{list}");
     for name in ["update", "todo"] {
@@ -445,8 +576,13 @@ fn init_creates_the_configuration_files() {
     fs::write(root.join("ws/.gitter.meta.toml"), "version = 1\n").unwrap();
     assert_eq!(gitter(&root, &["run", "test", "-n"]).0, 0);
     fs::remove_file(&local).unwrap();
-    fs::write(&global, examples(&fs::read_to_string(&global).unwrap())).unwrap();
-    assert_eq!(gitter(&root, &["run", "update", "-n"]).0, 0);
+
+    // A file without commands is no reason to create one.
+    let text = fs::read_to_string(&global).unwrap();
+    write(&root, "");
+    let err = gitter(&root, &["run"]).2;
+    assert!(err.starts_with("No saved commands") && !err.contains("tip"), "{err}");
+    write(&root, &text);
 
     // Nothing is overwritten.
     let text = fs::read_to_string(&global).unwrap();

@@ -21,6 +21,7 @@ A command stops with an error if you give it an option that it does not use, suc
 | `-i`, `--show-info <WHEN>` | Show or hide each repository's information line: `always` or `never`. Defaults to `always`. |
 | `-q`, `--quiet` | Hide the child command's standard output. |
 | `--color <WHEN>` | Color `gitter`'s own output, including help and errors: `auto`, `always` or `never`. Defaults to `auto`, which colors standard output and standard error separately, each only if it goes to a terminal, and follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors. |
+| `--no-defaults` | Ignore the [defaults](configuration.md#without-defaults) from the configuration files, for example in scripts. |
 | `-j`, `--jobs <N>` | For `git`, `exec`, `bash` and `script`: run in `N` repositories at once. Defaults to `1`. For `meta sync`: clone `N` at once. For `list`, `tidy` and `meta status` with `--fetch`: fetch `N` at once, by default 8. See [several at once](#several-at-once). |
 | `--fail-fast` | For `git`, `exec`, `bash` and `script`: skip the remaining repositories after a failure. See [exit status](#exit-status). |
 | `--timeout <TIME>` | For `git`, `exec`, `bash` and `script`, and with `--fetch`: stop a command that takes longer, such as `30s` or `5mi`. See [time limit](#time-limit). |
@@ -34,13 +35,15 @@ Before the command, write a value that is also the name of a command with `=`: `
 
 ## Defaults
 
-To use other defaults for `max-depth`, `sort`, `info-template` or `align`, change them in the [configuration file](configuration.md#defaults). `gitter run --init` creates it, with the usual values:
+To use other defaults for `max-depth`, `sort`, `info-template` or `align`, change them in the [configuration file](configuration.md#defaults). `gitter run --init` creates it with the usual values, as in [this sample](../assets/config/global.toml). For example:
 
 ```toml
 [defaults]
 max-depth = 4
 sort = "name"
 ```
+
+A command can also have [defaults of its own](configuration.md#defaults-for-one-command), such as `tree = true` below `[defaults.list]`. `--no-defaults` ignores all of them.
 
 An option on the command line [comes first](configuration.md#which-value-counts).
 

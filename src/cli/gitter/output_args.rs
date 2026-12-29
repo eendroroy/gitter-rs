@@ -23,6 +23,14 @@ pub struct OutputArgs {
     #[arg(long, value_name = "WHEN", default_value = "auto", global = true)]
     pub color: ColorChoice,
 
+    // `parse_args` applies it too.
+    /// Ignore the defaults from the configuration files
+    ///
+    /// For scripts, or to turn off a flag that is on by default. Saved commands still work.
+    #[arg(long, global = true)]
+    #[expect(dead_code)]
+    pub no_defaults: bool,
+
     /// Set from the `--dry-run` flag of the command being run
     #[arg(skip)]
     pub dry_run: bool,
