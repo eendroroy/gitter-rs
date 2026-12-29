@@ -8,7 +8,9 @@ pub struct GitArgs {
     #[command(flatten)]
     pub how: HowArgs,
 
-    /// Arguments passed to git (placeholders allowed). Use `--` to pass flags that clash with gitter's
+    /// Arguments passed to git (placeholders allowed)
+    ///
+    /// Use `--` to pass flags that clash with those of gitter.
     #[arg(
         value_name = "GIT_ARGS",
         required = true,
@@ -26,8 +28,9 @@ pub struct ExecArgs {
     pub how: HowArgs,
 
     // One list, because clap would still take flags between two positionals: `exec head -n 5`.
-    /// Program to run and its arguments (placeholders allowed in the arguments). Flags after the
-    /// program are passed to it
+    /// Program to run and its arguments (placeholders allowed in the arguments)
+    ///
+    /// Flags after the program are passed to it.
     #[arg(
         value_name = "PROGRAM",
         required = true,
@@ -44,7 +47,9 @@ pub struct BashArgs {
     pub how: HowArgs,
 
     // Without `allow_hyphen_values`, a mistyped option is an error and not code: `bash --dryrun`.
-    /// Bash code to evaluate (placeholders allowed). Flags after the code belong to it
+    /// Bash code to evaluate (placeholders allowed)
+    ///
+    /// Flags after the code belong to it.
     #[arg(
         value_name = "COMMAND",
         required = true,
