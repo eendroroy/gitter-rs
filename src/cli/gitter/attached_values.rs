@@ -58,11 +58,16 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
         command.try_get_matches_from(expand_attached_values(args.to_vec()))
     };
     let matches = parse(args).unwrap_or_else(|mut error| {
+        // clap repeats what is wrong, which can come from a configuration file.
+        let args: Vec<OsString> = args.iter().map(without_controls).collect();
+        if let Err(shown) = parse(&args) {
+            error = shown;
+        }
         if given.for_git {
             add_git_tip(&mut error);
         }
         if error.use_stderr()
-            && let Some((index, option)) = command_as_value(args)
+            && let Some((index, option)) = command_as_value(&args)
             // The value was taken for a command, whose own errors would hide that it is missing.
             && let Err(mut error) = parse(&args[..index])
         {
@@ -80,6 +85,11 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
         Some(args) => parse(&args).unwrap_or_else(|error| error.exit()),
         None => matches,
     }
+}
+
+/// The argument with control characters as text. One that is not Unicode stays, as clap does not show it.
+fn without_controls(arg: &OsString) -> OsString {
+    arg.to_str().map_or_else(|| arg.clone(), |text| show_controls(text).into())
 }
 
 /// What can be read without clap, also if the arguments are not valid.

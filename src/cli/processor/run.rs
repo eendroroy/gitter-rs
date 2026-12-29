@@ -32,12 +32,15 @@ pub fn run(args: &RunArgs, dry_run: bool) {
         eprintln!("No saved commands in {LOCAL_PATH}{}.{advice}", user.unwrap_or_default());
         return;
     }
-    let commands: Vec<_> =
-        commands.iter().map(|(name, saved)| (show_controls(name), saved)).collect();
+    // A name or text on more than one line could look like another command, or like what this one runs.
+    let one_line = |name: &str| show_controls(name).replace('\n', "\\n");
+    let commands: Vec<_> = commands.iter().map(|(name, saved)| (one_line(name), saved)).collect();
     let width = commands.iter().map(|(name, _)| display_width(name)).max().unwrap_or(0);
     for (name, saved) in &commands {
         let text = match (&saved.about, saved.run.split_first()) {
-            (Some(about), _) => show_controls(about),
+            (Some(about), _) => {
+                show_controls(&about.split_whitespace().collect::<Vec<_>>().join(" "))
+            }
             (None, Some((first, args))) => {
                 let args: Vec<_> = args.iter().map(|arg| show_controls(arg)).collect();
                 command_line(&show_controls(first), &args)

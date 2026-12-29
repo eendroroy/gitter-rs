@@ -2,13 +2,14 @@ use colored::Colorize;
 use std::borrow::Cow;
 use std::ffi::OsString;
 
-/// The command as it is shown: colored, and quoted so that a shell would read the same arguments.
+/// The command as it is shown: colored, and quoted so that a shell would read the same arguments. Only
+/// control characters are shown as text, as the arguments can come from a configuration file.
 pub fn command_line<S: AsRef<str>>(bin: &str, args: &[S]) -> String {
-    let mut line = quote(bin).green().to_string();
+    let mut line = escape_controls(&quote(bin)).green().to_string();
     if !args.is_empty() {
         let args: Vec<_> = args.iter().map(|arg| quote(arg.as_ref())).collect();
         line.push(' ');
-        line.push_str(&args.join(" ").yellow().to_string());
+        line.push_str(&escape_controls(&args.join(" ")).yellow().to_string());
     }
     line
 }
@@ -33,14 +34,16 @@ pub fn gitter_line(args: &[OsString]) -> String {
 /// Writes control characters as text, except line breaks and tabs. A terminal would follow them, and
 /// text from a configuration file can come from someone else.
 pub fn show_controls(text: &str) -> String {
-    let is_hidden = |c: char| c.is_control() && c != '\n' && c != '\t';
     // The end of a line on Windows is a line break too.
-    text.replace("\r\n", "\n")
-        .chars()
-        .fold(String::new(), |text, c| match is_hidden(c) {
-            true => text + &c.escape_default().to_string(),
-            false => text + &c.to_string(),
-        })
+    escape_controls(&text.replace("\r\n", "\n"))
+}
+
+fn escape_controls(text: &str) -> String {
+    let is_hidden = |c: char| c.is_control() && c != '\n' && c != '\t';
+    text.chars().fold(String::new(), |text, c| match is_hidden(c) {
+        true => text + &c.escape_default().to_string(),
+        false => text + &c.to_string(),
+    })
 }
 
 /// Quotes `text` for POSIX shells, but only if it needs that.

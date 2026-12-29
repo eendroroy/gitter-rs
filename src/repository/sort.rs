@@ -1,3 +1,4 @@
+use crate::cli::processor::show_controls;
 use crate::placeholder::processor::{render_placeholders, tags, unknown_placeholders};
 use crate::print_error;
 use crate::repository::repositories::Properties;
@@ -33,7 +34,7 @@ pub fn sort_template(sort: &str) -> &str {
     check_sort(sort).unwrap_or_else(|problem| {
         let names = sort_names().collect::<Vec<_>>().join(", ");
         let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
-        print_error!("invalid sort order: {problem}{tip}");
+        print_error!("invalid sort order: {}{tip}", show_controls(problem));
         std::process::exit(2);
     })
 }

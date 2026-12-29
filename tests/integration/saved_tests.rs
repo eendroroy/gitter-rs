@@ -452,10 +452,61 @@ fn messages_show_control_characters_as_text() {
     shows_text(wrong, &["run", "-v"], 0);
     // One of them that does not run, or a name like the typed one.
     shows_text(wrong, &["run", "x"], 2);
+    // A command that is only shown, and one that is not valid.
+    let shown = "[commands.x]\nrun = [\"exec\", \"echo\", \"\\u001b[2Jx\"]\n";
+    shows_text(shown, &["run", "x", "-n"], 0);
+    shows_text("[commands.x]\nrun = [\"ls\", \"--\\u001b[2Jx\"]\n", &["run", "x"], 2);
+    for option in ["filter", "sort"] {
+        let config = format!("[commands.x]\n{option} = \"\\u001b[2Jx:\"\nrun = [\"ls\"]\n");
+        shows_text(&config, &["run", "x"], 2);
+    }
+
+    // The line about each repository, from the local file. The file of the user can have colors.
+    let template = "info-template = \"\\u001b[2J{_name_}\"\n";
+    write(&root, &format!("[defaults]\n{template}"));
+    let ls = || gitter(&root, &["--color", "always", "ls"]);
+    assert!(ls().1.contains("\u{1b}[2J"));
+    write(&root, "");
+    fs::create_dir_all(root.join("ws/.gitter")).unwrap();
+    let local = |config: &str| fs::write(root.join("ws/.gitter/config.toml"), config).unwrap();
+    for section in ["defaults", "defaults.list"] {
+        local(&format!("[{section}]\n{template}"));
+        let (status, out, err) = ls();
+        assert_eq!((status, err.as_str()), (0, ""));
+        assert!(out.starts_with("\\u{1b}[2J") && !out.contains("\u{1b}[2J"), "{section}: {out:?}");
+    }
+    local(&format!("[commands.x]\n{template}run = [\"ls\"]\n"));
+    let out = gitter(&root, &["--color", "always", "run", "x"]).1;
+    assert!(out.starts_with("\\u{1b}[2J") && !out.contains("\u{1b}[2J"), "{out:?}");
+    fs::remove_file(root.join("ws/.gitter/config.toml")).unwrap();
+
     let similar = "[commands.\"update\\u001b[2J\"]\nrun = [\"ls\"]\n";
     write(&root, similar);
     let err = gitter(&root, &["--color", "always", "run", "update"]).2;
     assert!(!err.contains("\u{1b}[2J"), "{err:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A file from someone else must not make up commands, or hide what one of them runs.
+#[test]
+fn the_list_has_one_line_for_each_name_and_text() {
+    let config = "[commands.x]\nabout = \"Run tests\\n   $ gitter exec true\\r\\nother  Nothing\\n\"\n\
+        run = [\"bash\", \"echo hi\"]\n\
+        [commands.\"y\\nz  Fake\"]\nabout = \"Real\"\nrun = [\"ls\"]\n";
+    let root = workspace("one-line", config);
+    let lines = [
+        "x             Run tests $ gitter exec true other Nothing",
+        "              $ gitter bash 'echo hi'",
+        "y\\nz  Fake  Real",
+        "              $ gitter ls",
+    ];
+    let out = gitter(&root, &["run", "-v"]).1;
+    let shown: Vec<_> =
+        out.lines().map(|line| line.split_whitespace().collect::<Vec<_>>()).collect();
+    let expected: Vec<_> =
+        lines.iter().map(|line| line.split_whitespace().collect::<Vec<_>>()).collect();
+    assert_eq!(shown, expected, "{out}");
+    assert_eq!(gitter(&root, &["run"]).1.lines().count(), 2);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -500,6 +551,27 @@ fn a_local_file_cannot_make_other_commands_fetch() {
     local("");
     assert_eq!(gitter(&root, &["ls"]).0, 0);
     assert!(ran.exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn plain_wins_over_defaults_that_show_more() {
+    let show = "show-info = \"always\"\nshow-command = \"always\"\ninfo-template = \"info\"\n";
+    let saved = "[commands.todo]\nplain = true\nrun = [\"bash\", \"echo hi\"]\n";
+    let root = workspace("plain", &format!("[defaults.bash]\n{show}{saved}"));
+    let out = |args: &[&str]| gitter(&root, args).1;
+    for args in
+        [&["--plain", "bash", "echo hi"][..], &["bash", "--plain", "echo hi"], &["run", "todo"]]
+    {
+        assert_eq!(out(args), "hi\nhi\n", "{args:?}");
+    }
+    let all = out(&["bash", "echo hi"]);
+    assert!(all.starts_with("info\n$ bash"), "{all}");
+    // Given together, or both as defaults, the more specific option decides.
+    let info = out(&["--plain", "-i", "always", "bash", "echo hi"]);
+    assert_eq!(info, "info\nhi\n\ninfo\nhi\n");
+    write(&root, &format!("[defaults.bash]\nplain = true\n{show}"));
+    assert_eq!(out(&["bash", "echo hi"]), all);
     fs::remove_dir_all(root).unwrap();
 }
 

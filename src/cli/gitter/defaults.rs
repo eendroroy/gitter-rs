@@ -41,12 +41,15 @@ pub fn with_defaults(
     // A mistake in the file was reported before.
     let mut defaults = config().ok()?.command_defaults(&path);
     defaults.sort_by_key(|(name, _)| !FIRST.contains(name));
+    // As a default, `plain` gives way to these two, as on the command line. One that was given does not.
+    let is_plain = options.iter().any(|option| option == "plain");
     let (mut before, mut after) = (Vec::new(), Vec::new());
     for (name, mut argument) in defaults {
         let is_idle = ["jobs", "timeout"].contains(&name)
             && FETCHING.contains(&path.as_str())
             && !options.iter().any(|option| option == "fetch");
         if is_idle
+            || (is_plain && ["show-info", "show-command"].contains(&name))
             || off.iter().any(|option| option == name)
             || options.iter().any(|option| option == name || at_odds(&path, option, name))
         {

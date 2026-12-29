@@ -1,3 +1,4 @@
+use crate::cli::processor::show_controls;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Properties;
 use crate::repository::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
@@ -593,7 +594,7 @@ pub fn parse_filter(filter_str: &str) -> Filter {
         } else {
             "see `gitter help filters`"
         };
-        print_error!("invalid filter: {problem}{}", tip(advice));
+        print_error!("invalid filter: {}{}", show_controls(&problem), tip(advice));
         std::process::exit(2);
     })
 }

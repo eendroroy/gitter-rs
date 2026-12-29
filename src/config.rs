@@ -5,6 +5,7 @@
 //! never searched for in other directories.
 
 use crate::cli::gitter::{check_saved, check_template, command_without_config, first_line};
+use crate::cli::processor::show_controls;
 use crate::repository::sort::sort_names;
 use crate::style::reason;
 use serde::Deserialize;
@@ -234,7 +235,26 @@ fn read_all(path: &Path) -> Result<Option<(Config, Vec<String>)>, String> {
     for saved in config.commands.values_mut() {
         saved.file = path.to_path_buf();
     }
+    if path == Path::new(LOCAL_PATH) {
+        show_template_controls(&mut config);
+    }
     Ok(Some((config, problems)))
+}
+
+/// The template goes to the terminal for each repository. In the file of the user, it can have colors,
+/// but a file from someone else must not clear the screen or hide something.
+fn show_template_controls(config: &mut Config) {
+    let commands = config.commands.values_mut().map(|saved| &mut saved.options);
+    let tables = config
+        .command_defaults
+        .values_mut()
+        .chain(commands)
+        .chain([&mut config.defaults]);
+    for table in tables {
+        if let Some(Value::String(template)) = table.get_mut("info-template") {
+            *template = show_controls(template);
+        }
+    }
 }
 
 /// The local file can come from someone else, with repositories whose Git configuration names a program
