@@ -1,38 +1,22 @@
 //! Linked worktrees, which have a `.git` file.
 #![cfg(unix)]
 
-use assert_cmd::prelude::*;
+use crate::support::{self, Outcome, gitter_command, init, outcome, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 fn git(dir: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "protocol.file.allow=always"])
-        .args(args)
-        .current_dir(dir)
-        .envs(crate::GIT_TEST_ENV)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+    // For submodules.
+    support::git(dir, &[&["-c", "protocol.file.allow=always"], args].concat());
 }
 
-fn gitter(root: &Path, args: &[&str]) -> (i32, String, String) {
-    let output = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(root.join("ws"))
-        .envs(crate::GIT_TEST_ENV)
-        .args(args)
-        .output()
-        .unwrap();
-    let text = |bytes| String::from_utf8(bytes).unwrap();
-    (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+fn gitter(root: &Path, args: &[&str]) -> Outcome {
+    outcome(gitter_command(&root.join("ws")).args(args))
 }
 
 fn repository(root: &Path, path: &str) -> PathBuf {
     let dir = root.join(path);
-    fs::create_dir_all(&dir).unwrap();
-    git(&dir, &["init", "-q", "-b", "main"]);
+    init(&dir);
     git(&dir, &["commit", "-q", "--allow-empty", "-m", "one"]);
     dir
 }
@@ -40,10 +24,7 @@ fn repository(root: &Path, path: &str) -> PathBuf {
 /// In `ws`: `api` with the worktrees `api-fix` and one outside, `web-fix` of a repository outside,
 /// one whose repository is gone, and a submodule in `api`.
 fn workspace(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-worktree-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    let root = root.canonicalize().unwrap();
+    let root = temp_dir(&format!("worktree-{name}")).canonicalize().unwrap();
     let api = repository(&root, "ws/api");
     git(&api, &["worktree", "add", "-q", "-b", "fix", "../api-fix"]);
     git(&api, &["worktree", "add", "-q", "-b", "far", "../../api-far"]);

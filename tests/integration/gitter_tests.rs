@@ -1,3 +1,6 @@
+use crate::support::{GITTER, gitter_command, stdout};
+use std::path::Path;
+
 #[test]
 fn list_rejects_a_nonexistent_working_directory() {
     gitter_test!(
@@ -9,19 +12,7 @@ fn list_rejects_a_nonexistent_working_directory() {
 
 #[test]
 fn common_options_before_or_after_command() {
-    use assert_cmd::prelude::*;
-    use std::process::Command;
-
-    let run = |args: &[&str]| {
-        let out = Command::cargo_bin("gitter")
-            .unwrap()
-            .envs(crate::GIT_TEST_ENV)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{:?}: {}", args, String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).to_string()
-    };
+    let run = |args: &[&str]| stdout(gitter_command(Path::new(".")).args(args));
 
     let before = run(&["-C", ".local", "-d", "3", "-a", "never", "-f", "name:repo_00", "list"]);
     let after = run(&["list", "-C", ".local", "-d", "3", "-a", "never", "-f", "name:repo_00"]);
@@ -40,19 +31,7 @@ fn common_options_before_or_after_command() {
 
 #[test]
 fn values_may_be_attached_to_short_options() {
-    use assert_cmd::prelude::*;
-    use std::process::Command;
-
-    let run = |line: &str| {
-        let out = Command::cargo_bin("gitter")
-            .unwrap()
-            .envs(crate::GIT_TEST_ENV)
-            .args(line.split(' '))
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{line}: {}", String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).to_string()
-    };
+    let run = |line: &str| stdout(gitter_command(Path::new(".")).args(line.split(' ')));
 
     let list = "-C .local -d 1 -f name:repo_00 -r ls";
     assert!(run(list).starts_with("./repo_00 "), "{}", run(list));
@@ -97,19 +76,7 @@ fn bare_common_options_without_command_is_an_error() {
 
 #[test]
 fn cwd_alias_matches_pwd_option() {
-    use assert_cmd::prelude::*;
-    use std::process::Command;
-
-    let run = |args: &[&str]| {
-        let out = Command::cargo_bin("gitter")
-            .unwrap()
-            .envs(crate::GIT_TEST_ENV)
-            .args(args)
-            .output()
-            .unwrap();
-        assert!(out.status.success(), "{:?}: {}", args, String::from_utf8_lossy(&out.stderr));
-        String::from_utf8_lossy(&out.stdout).to_string()
-    };
+    let run = |args: &[&str]| stdout(gitter_command(Path::new(".")).args(args));
 
     let with_pwd = run(&["--pwd", ".local", "-f", "name:repo_00", "list"]);
     let with_cwd = run(&["--cwd", ".local", "-f", "name:repo_00", "list"]);
@@ -127,11 +94,7 @@ fn stops_quietly_when_the_reader_of_its_output_is_gone() {
         // As in `gitter list | head`, once `head` has exited.
         let (reader, writer) = std::io::pipe().unwrap();
         drop(reader);
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_gitter"))
-            .args(args)
-            .stdout(writer)
-            .output()
-            .unwrap();
+        let output = std::process::Command::new(GITTER).args(args).stdout(writer).output().unwrap();
 
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert_eq!(stderr, "", "{args:?}");

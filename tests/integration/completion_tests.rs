@@ -1,3 +1,11 @@
+use crate::support::{GITTER, gitter_command, stdout, temp_dir};
+use std::path::Path;
+
+/// The script that `gitter completion` prints for a shell.
+fn completion(shell: &str) -> String {
+    stdout(gitter_command(Path::new(".")).args(["completion", shell]))
+}
+
 #[test]
 fn completion_generates_output_for_the_default_shell() {
     gitter_test_present!(
@@ -81,16 +89,10 @@ fn completion_powershell() {
 
 #[test]
 fn completion_offers_sort_names() {
-    use assert_cmd::prelude::*;
     let names =
         "path name branch author language remote time size commits ahead behind unpushed stash";
     for shell in ["bash", "zsh", "fish"] {
-        let output = std::process::Command::cargo_bin("gitter")
-            .unwrap()
-            .args(["completion", shell])
-            .output()
-            .unwrap();
-        let script = String::from_utf8(output.stdout).unwrap();
+        let script = completion(shell);
         let offered = match shell {
             "fish" => names.split(' ').all(|name| script.contains(&format!("{name}\\t''"))),
             _ => script.contains(names),
@@ -105,16 +107,14 @@ fn completion_offers_sort_names() {
 
 #[test]
 fn completion_works_in_bash() {
-    use assert_cmd::prelude::*;
     if !crate::installed("bash") {
         return;
     }
-    let program = std::process::Command::cargo_bin("gitter").unwrap();
     let complete = |words: &str| {
         let code = format!(
             "eval \"$('{}' completion bash)\"; COMP_WORDS=({words} ''); COMP_CWORD=$((${{#COMP_WORDS[@]}} - 1)); \
              _gitter gitter '' \"${{COMP_WORDS[COMP_CWORD - 1]}}\" 2>/dev/null; echo \"${{COMPREPLY[*]}}\"",
-            program.get_program().to_str().unwrap().replace('\\', "/")
+            GITTER.replace('\\', "/")
         );
         let output = std::process::Command::new("bash").args(["-c", &code]).output().unwrap();
         String::from_utf8(output.stdout).unwrap().trim().to_string()
@@ -137,7 +137,6 @@ fn completion_works_in_bash() {
 #[test]
 #[cfg(unix)]
 fn completion_works_in_zsh() {
-    use assert_cmd::prelude::*;
     use std::fs;
     if !crate::installed("zsh") {
         return;
@@ -160,10 +159,9 @@ fn completion_works_in_zsh() {
         ("gitter help fil", "gitter help filters"),
         ("gitter --work", "gitter --worktrees"),
     ];
-    let root = std::env::temp_dir().join(format!("gitter-zsh-{}", std::process::id()));
+    let root = temp_dir("zsh");
     fs::create_dir_all(root.join(".gitter")).unwrap();
     fs::write(root.join(".gitter/config.toml"), SAVED).unwrap();
-    let program = std::process::Command::cargo_bin("gitter").unwrap();
     // The Tab key completes the line, notes the result, and clears the line for the next one. The
     // shell ends by itself if nothing happens for a while.
     let startup = r#"
@@ -199,7 +197,7 @@ fn completion_works_in_zsh() {
         .env("XDG_CONFIG_HOME", root.join("config"))
         .env("HOME", &root)
         .env("ZDOTDIR", &root)
-        .env("GITTER", program.get_program())
+        .env("GITTER", GITTER)
         .env("LINES_TO_TYPE", lines)
         .env("TERM", "xterm")
         .output()
@@ -228,20 +226,18 @@ run = ["git", "log"]
 /// `cases` (what is typed, and what is offered). `code` reads the lines from the file `lines`, and
 /// the completion script is the file `script`.
 fn offers_saved_commands(shell: &str, args: &[&str], code: &str, cases: &[(&str, &str)]) {
-    use assert_cmd::prelude::*;
     use std::process::Command;
     use std::{env, fs, iter};
     let bin = if shell == "powershell" { "pwsh" } else { shell };
     if !crate::installed(bin) {
         return;
     }
-    let root = env::temp_dir().join(format!("gitter-saved-{shell}-{}", std::process::id()));
+    let root = temp_dir(&format!("completion-{shell}"));
     fs::create_dir_all(root.join(".gitter")).unwrap();
     fs::write(root.join(".gitter/config.toml"), SAVED).unwrap();
     let lines: String = cases.iter().map(|(typed, _)| format!("{typed}\n")).collect();
     fs::write(root.join("lines"), lines).unwrap();
-    let script = Command::cargo_bin("gitter").unwrap().args(["completion", shell]).output();
-    let mut script = String::from_utf8(script.unwrap().stdout).unwrap();
+    let mut script = completion(shell);
     if shell == "elvish" {
         // The module `edit:` needs a terminal.
         script = script
@@ -253,8 +249,7 @@ fn offers_saved_commands(shell: &str, args: &[&str], code: &str, cases: &[(&str,
     } else {
         fs::write(root.join("script"), script).unwrap();
     }
-    let program = Command::cargo_bin("gitter").unwrap();
-    let folder = std::path::Path::new(program.get_program()).parent().unwrap().to_path_buf();
+    let folder = Path::new(GITTER).parent().unwrap().to_path_buf();
     let path = env::var_os("PATH").unwrap_or_default();
     let path = env::join_paths(iter::once(folder).chain(env::split_paths(&path))).unwrap();
     let mut command = Command::new(bin);

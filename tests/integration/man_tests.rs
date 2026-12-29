@@ -1,32 +1,16 @@
 //! `gitter man`, which generates man pages.
 
-use assert_cmd::prelude::*;
+use crate::support::{Outcome, gitter_command, outcome, temp_dir};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::path::Path;
 
-fn directory(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-man-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(&root).unwrap();
-    root
-}
-
-fn gitter(root: &Path, args: &[&str]) -> (i32, String, String) {
-    let output = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(root)
-        .env("XDG_CONFIG_HOME", root.join("config"))
-        .args(args)
-        .output()
-        .unwrap();
-    let text = |bytes| String::from_utf8(bytes).unwrap();
-    (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+fn gitter(root: &Path, args: &[&str]) -> Outcome {
+    outcome(gitter_command(root).env("XDG_CONFIG_HOME", root.join("config")).args(args))
 }
 
 #[test]
 fn man_writes_a_page_for_each_command() {
-    let root = directory("all");
+    let root = temp_dir("man-all");
     let result = gitter(&root, &["man", "share/man1"]);
     assert_eq!(result, (0, String::new(), String::new()));
 
@@ -66,7 +50,7 @@ fn man_writes_a_page_for_each_command() {
 
 #[test]
 fn man_does_not_show_the_defaults_of_the_user() {
-    let root = directory("defaults");
+    let root = temp_dir("man-defaults");
     let (_, before, _) = gitter(&root, &["man"]);
     fs::create_dir(root.join(".gitter")).unwrap();
     fs::write(root.join(".gitter/config.toml"), "[defaults]\nmax-depth = 7\n").unwrap();
@@ -77,7 +61,7 @@ fn man_does_not_show_the_defaults_of_the_user() {
 
 #[test]
 fn man_reports_a_directory_that_cannot_be_written() {
-    let root = directory("file");
+    let root = temp_dir("man-file");
     fs::write(root.join("file"), "").unwrap();
     let (status, out, err) = gitter(&root, &["man", "file"]);
     assert_eq!((status, out.as_str()), (1, ""));

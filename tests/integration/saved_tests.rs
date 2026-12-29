@@ -1,28 +1,16 @@
 //! Saved commands and defaults from the configuration file of the user.
 #![cfg(unix)]
 
-use assert_cmd::prelude::*;
+use crate::support::{GITTER, Outcome, git, gitter_command, init, outcome, stdout, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-fn git(dir: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .envs(crate::GIT_TEST_ENV)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
-}
-
 /// `ws` with the repositories `api` and `web`, and a configuration file with this content.
 fn workspace(name: &str, config: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-saved-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = temp_dir(&format!("saved-{name}"));
     for repo in ["api", "web"] {
-        fs::create_dir_all(root.join("ws").join(repo)).unwrap();
-        git(&root.join("ws").join(repo), &["init", "-q", "-b", "main"]);
+        init(&root.join("ws").join(repo));
     }
     write(&root, config);
     root
@@ -33,24 +21,13 @@ fn write(root: &Path, config: &str) {
     fs::write(root.join("config/gitter/config.toml"), config).unwrap();
 }
 
-fn gitter_with(root: &Path, args: &[&str], envs: &[(&str, &str)]) -> (i32, String, String) {
-    let output = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(root.join("ws"))
-        .env("XDG_CONFIG_HOME", root.join("config"))
-        .envs(crate::GIT_TEST_ENV)
-        .envs(envs.iter().copied())
-        .args(args)
-        .output()
-        .unwrap();
-    (
-        output.status.code().unwrap(),
-        String::from_utf8(output.stdout).unwrap(),
-        String::from_utf8(output.stderr).unwrap(),
-    )
+fn gitter_with(root: &Path, args: &[&str], envs: &[(&str, &str)]) -> Outcome {
+    let mut command = gitter_command(&root.join("ws"));
+    command.env("XDG_CONFIG_HOME", root.join("config")).envs(envs.iter().copied());
+    outcome(command.args(args))
 }
 
-fn gitter(root: &Path, args: &[&str]) -> (i32, String, String) {
+fn gitter(root: &Path, args: &[&str]) -> Outcome {
     gitter_with(root, args, &[])
 }
 
@@ -801,14 +778,9 @@ fn the_file_in_the_current_directory_comes_first() {
     assert_eq!(gitter(&root, &["help", "config"]).0, 0);
     // It belongs to the current directory, not to the one of --pwd.
     let elsewhere = ["-C", "ws", "ls"];
-    let output = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(&root)
-        .env("XDG_CONFIG_HOME", root.join("config"))
-        .args(elsewhere)
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8(output.stdout).unwrap(), "user api\nuser web\n");
+    let mut command = gitter_command(&root);
+    command.env("XDG_CONFIG_HOME", root.join("config")).args(elsewhere);
+    assert_eq!(stdout(&mut command), "user api\nuser web\n");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -996,8 +968,7 @@ fn verbose_shows_the_command_that_a_saved_one_stands_for() {
     // The line does the same if it is copied.
     let mut shell = Command::new("sh");
     shell.current_dir(root.join("ws")).envs(crate::GIT_TEST_ENV);
-    let program = std::path::PathBuf::from(Command::cargo_bin("gitter").unwrap().get_program());
-    shell.arg("-c").arg(line.replacen("gitter", program.to_str().unwrap(), 1));
+    shell.arg("-c").arg(line.replacen("gitter", GITTER, 1));
     assert_eq!(String::from_utf8(shell.output().unwrap().stdout).unwrap(), plain);
 
     // Options and arguments that are added are in it too.

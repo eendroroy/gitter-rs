@@ -1,35 +1,16 @@
-use assert_cmd::prelude::*;
+use crate::support::{git, gitter_command_for, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Output;
 
 fn workspace(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("gitter-sec-{}-{}", name, std::process::id()));
-    let _ = fs::remove_dir_all(&dir);
-    fs::create_dir_all(dir.join("ws")).unwrap();
-    dir
-}
-
-fn git(dir: &Path, args: &[&str]) {
-    let status = Command::new("git")
-        .envs(crate::GIT_TEST_ENV)
-        .args(["-c", "commit.gpgsign=false", "-C"])
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap()
-        .status;
-    assert!(status.success(), "git {:?}", args);
+    let root = temp_dir(&format!("sec-{name}"));
+    fs::create_dir(root.join("ws")).unwrap();
+    root
 }
 
 fn gitter(dir: &Path, args: &[&str]) -> Output {
-    Command::cargo_bin("gitter")
-        .unwrap()
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap()
+    gitter_command_for(dir).args(args).output().unwrap()
 }
 
 const SUMMARY: &str = "it's $(touch PWNED) `touch PWNED`; touch PWNED \"q\"  end";

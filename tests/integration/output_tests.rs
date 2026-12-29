@@ -1,4 +1,4 @@
-use assert_cmd::prelude::*;
+use crate::support::{self, git, git_command, gitter_command_for, init, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -7,39 +7,31 @@ const ESCAPE: char = '\x1b';
 
 /// Color settings of the machine that runs the tests must not matter.
 fn gitter(dir: &Path, args: &[&str]) -> Command {
-    let mut command = Command::cargo_bin("gitter").unwrap();
-    command.arg("-C").arg(dir).args(args).env("TERM", "xterm");
-    for name in ["NO_COLOR", "CLICOLOR", "CLICOLOR_FORCE"] {
+    let mut command = gitter_command_for(dir);
+    command.args(args).env("TERM", "xterm");
+    for name in ["NO_COLOR", "CLICOLOR"] {
         command.env_remove(name);
     }
     command
 }
 
 fn stdout(dir: &Path, args: &[&str]) -> String {
-    let output = gitter(dir, args).output().unwrap();
-    assert!(output.status.success(), "{args:?}");
-    String::from_utf8(output.stdout).unwrap()
-}
-
-fn git(dir: &Path, args: &[&str]) {
-    let output = Command::new("git").arg("-C").arg(dir).args(args).output().unwrap();
-    assert!(output.status.success(), "git {args:?}");
+    support::stdout(&mut gitter(dir, args))
 }
 
 /// A repository for each pair of a name and an author. An empty author leaves out the commit.
 fn workspace(name: &str, repos: &[(&str, &str)]) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-out-{}-{}", name, std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = temp_dir(&format!("out-{name}"));
     for (repo, author) in repos {
         let dir = root.join(repo);
-        fs::create_dir_all(&dir).unwrap();
-        git(&dir, &["init", "-q", "-b", "main"]);
+        init(&dir);
         git(&dir, &["config", "user.name", author]);
         git(&dir, &["config", "user.email", "a@example.com"]);
-        git(&dir, &["config", "commit.gpgsign", "false"]);
         git(&dir, &["remote", "add", "origin", "u"]);
         if !author.is_empty() {
-            git(&dir, &["commit", "-q", "--allow-empty", "-m", "one"]);
+            // The user of the repository does not count.
+            let author = format!("user.name={author}");
+            git(&dir, &["-c", &author, "commit", "-q", "--allow-empty", "-m", "one"]);
         }
     }
     root
@@ -218,11 +210,8 @@ fn units_of_ages_start_in_the_same_column() {
     let root = workspace("ages", &[("a", "Ada"), ("b", "Ada"), ("c", "Ada"), ("d", "")]);
     let now = std::time::UNIX_EPOCH.elapsed().unwrap().as_secs();
     for (repo, age) in [("a", 8 * 60 + 20), ("b", 30 * 3600 + 60), ("c", 40 * 86400 + 60)] {
-        let mut commit = Command::new("git");
-        commit
-            .arg("-C")
-            .arg(root.join(repo))
-            .args(["commit", "-q", "--allow-empty", "-m", "two"]);
+        let mut commit = git_command(&root.join(repo));
+        commit.args(["commit", "-q", "--allow-empty", "-m", "two"]);
         let date = format!("{} +0000", now - age);
         assert!(commit.env("GIT_COMMITTER_DATE", date).status().unwrap().success());
     }

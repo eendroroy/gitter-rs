@@ -1,37 +1,17 @@
-use assert_cmd::prelude::*;
+use crate::support::{Outcome, gitter_command, init, outcome, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 /// A directory with the repository `api`, which has no commits, and nothing in `none`.
 fn workspace(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-msg-{}-{}", name, std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(root.join("none")).unwrap();
-    let api = root.join("api");
-    let init = Command::new("git")
-        .args(["init", "-q", "-b", "main"])
-        .arg(&api)
-        .output()
-        .unwrap();
-    assert!(init.status.success());
+    let root = temp_dir(&format!("msg-{name}"));
+    fs::create_dir(root.join("none")).unwrap();
+    init(&root.join("api"));
     root
 }
 
-/// Exit code, stdout and stderr of a run in `dir`.
-fn run(dir: &Path, args: &[&str]) -> (i32, String, String) {
-    let mut command = Command::cargo_bin("gitter").unwrap();
-    let output = command
-        .current_dir(dir)
-        .args(args)
-        .env_remove("CLICOLOR_FORCE")
-        .output()
-        .unwrap();
-    (
-        output.status.code().unwrap(),
-        String::from_utf8(output.stdout).unwrap(),
-        String::from_utf8(output.stderr).unwrap(),
-    )
+fn run(dir: &Path, args: &[&str]) -> Outcome {
+    outcome(gitter_command(dir).args(args))
 }
 
 #[test]
@@ -339,9 +319,7 @@ fn git_commands_are_not_taken_for_mistakes() {
     assert_eq!(shown(&["--", "-x"]), "$ git -x\n");
 
     // An alias of git.
-    let output = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(&root)
+    let output = gitter_command(&root)
         .args(["-i", "never", "-n", "lst"])
         .envs([("GIT_CONFIG_COUNT", "1"), ("GIT_CONFIG_KEY_0", "alias.lst")])
         .env("GIT_CONFIG_VALUE_0", "status")
@@ -353,10 +331,9 @@ fn git_commands_are_not_taken_for_mistakes() {
 
 #[test]
 fn the_configuration_file_sets_defaults() {
-    let root = std::env::temp_dir().join(format!("gitter-defaults-{}", std::process::id()));
+    let root = temp_dir("defaults");
     for repo in ["b", "a", "libs/c"] {
-        let init = Command::new("git").args(["init", "-q"]).arg(root.join(repo)).output();
-        assert!(init.unwrap().status.success());
+        init(&root.join(repo));
     }
     fs::create_dir(root.join(".gitter")).unwrap();
     let run = |defaults: &str, args: &[&str]| {

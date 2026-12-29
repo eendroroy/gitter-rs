@@ -1,16 +1,13 @@
 //! Operations of Git that were started and wait for someone to finish them.
 #![cfg(unix)]
 
-use assert_cmd::prelude::*;
+use crate::support::{git_command, gitter_command, init, stdout, temp_dir};
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 
 /// Returns whether it succeeded, as most of these operations stop at a conflict.
 fn git(dir: &Path, args: &[&str]) -> bool {
-    let mut command = Command::new("git");
-    command.args(args).current_dir(dir).envs(crate::GIT_TEST_ENV);
-    command.output().unwrap().status.success()
+    git_command(dir).args(args).output().unwrap().status.success()
 }
 
 fn commit(dir: &Path, text: &str) {
@@ -20,11 +17,9 @@ fn commit(dir: &Path, text: &str) {
 
 #[test]
 fn every_operation_in_progress_has_a_name() {
-    let root = std::env::temp_dir().join(format!("gitter-state-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = temp_dir("state");
     let repo = root.join("repo");
-    fs::create_dir_all(&repo).unwrap();
-    assert!(git(&repo, &["init", "-q", "-b", "main"]));
+    init(&repo);
     commit(&repo, "one");
     assert!(git(&repo, &["switch", "-q", "-c", "side"]));
     commit(&repo, "side");
@@ -34,14 +29,8 @@ fn every_operation_in_progress_has_a_name() {
     commit(&repo, "three");
 
     let state = |filter: &str| {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .current_dir(&root)
-            .envs(crate::GIT_TEST_ENV)
-            .args(["ls", "-t", "{_state_}", "-f", filter])
-            .output()
-            .unwrap();
-        String::from_utf8(output.stdout).unwrap().trim().to_string()
+        let args = ["ls", "-t", "{_state_}", "-f", filter];
+        stdout(gitter_command(&root).args(args)).trim().to_string()
     };
     assert_eq!(state("state:"), "");
     for (start, stops, end, expected) in [

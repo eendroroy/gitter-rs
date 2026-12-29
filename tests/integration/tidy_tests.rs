@@ -1,22 +1,10 @@
 //! `gitter tidy`, which deletes branches.
 #![cfg(unix)]
 
-use assert_cmd::prelude::*;
+use crate::support::{Outcome, git, git_command, gitter_command, outcome, stdout, temp_dir};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
-
-fn git(dir: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(dir)
-        .envs(crate::GIT_TEST_ENV)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
-    String::from_utf8(output.stdout).unwrap().trim().to_string()
-}
 
 fn commit(dir: &Path, message: &str) {
     git(dir, &["commit", "-q", "--allow-empty", "-m", message]);
@@ -24,9 +12,8 @@ fn commit(dir: &Path, message: &str) {
 
 /// `ws/work`, a clone of `remote.git` on the branch `main`.
 fn workspace(name: &str) -> (PathBuf, PathBuf) {
-    let root = std::env::temp_dir().join(format!("gitter-tidy-{name}-{}", std::process::id()));
-    let _ = fs::remove_dir_all(&root);
-    fs::create_dir_all(root.join("ws")).unwrap();
+    let root = temp_dir(&format!("tidy-{name}"));
+    fs::create_dir(root.join("ws")).unwrap();
     git(&root, &["init", "-q", "-b", "main", "seed"]);
     commit(&root.join("seed"), "one");
     git(&root, &["clone", "-q", "--bare", "seed", "remote.git"]);
@@ -35,16 +22,8 @@ fn workspace(name: &str) -> (PathBuf, PathBuf) {
     (root, work)
 }
 
-fn gitter(root: &Path, args: &[&str]) -> (i32, String, String) {
-    let output = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(root.join("ws"))
-        .envs(crate::GIT_TEST_ENV)
-        .args(args)
-        .output()
-        .unwrap();
-    let text = |bytes| String::from_utf8(bytes).unwrap();
-    (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+fn gitter(root: &Path, args: &[&str]) -> Outcome {
+    outcome(gitter_command(&root.join("ws")).args(args))
 }
 
 fn branches(dir: &Path) -> String {
@@ -123,12 +102,9 @@ fn tidy_keeps_branches_that_are_in_use() {
     fs::remove_dir_all(root.join("stale")).unwrap();
     // The head is detached during a rebase. It stops at once here.
     commit(&root.join("rebasing"), "more");
-    let mut rebase = Command::new("git");
-    rebase
-        .args(["rebase", "-q", "-i", "--root"])
-        .env("GIT_SEQUENCE_EDITOR", "echo break >");
-    let done = rebase.current_dir(root.join("rebasing")).envs(crate::GIT_TEST_ENV).output();
-    assert!(done.unwrap().status.success());
+    let mut rebase = git_command(&root.join("rebasing"));
+    rebase.env("GIT_SEQUENCE_EDITOR", "echo break >");
+    stdout(rebase.args(["rebase", "-q", "-i", "--root"]));
     git(&work, &["update-ref", "refs/heads/rebasing", "main"]);
     git(&work, &["switch", "-q", "current"]);
 

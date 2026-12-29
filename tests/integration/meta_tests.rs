@@ -1,7 +1,7 @@
-use assert_cmd::prelude::*;
+use crate::support::{git, git_command, gitter_command, init, temp_dir};
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::path::PathBuf;
+use std::process::Output;
 
 /// Isolated workspace with one local "remote" repository to clone from.
 struct Sandbox {
@@ -12,24 +12,11 @@ struct Sandbox {
 
 impl Sandbox {
     fn new(name: &str) -> Self {
-        let root =
-            std::env::temp_dir().join(format!("gitter-meta-{}-{}", name, std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = temp_dir(&format!("meta-{name}"));
         let ws = root.join("ws");
         let remote = root.join("remote");
-        fs::create_dir_all(&ws).unwrap();
-        fs::create_dir_all(&remote).unwrap();
-        let git = |dir: &Path, args: &[&str]| {
-            let status = Command::new("git")
-                .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"])
-                .args(args)
-                .current_dir(dir)
-                .envs(crate::GIT_TEST_ENV)
-                .output()
-                .unwrap();
-            assert!(status.status.success(), "{:?}", status);
-        };
-        git(&remote, &["init", "-q", "-b", "main"]);
+        fs::create_dir(&ws).unwrap();
+        init(&remote);
         git(&remote, &["commit", "-q", "--allow-empty", "-m", "init"]);
         git(&remote, &["branch", "dev"]);
         Sandbox {
@@ -40,23 +27,11 @@ impl Sandbox {
     }
 
     fn gitter(&self, args: &[&str]) -> Output {
-        Command::cargo_bin("gitter")
-            .unwrap()
-            .envs(crate::GIT_TEST_ENV)
-            .args(["meta"])
-            .args(args)
-            .current_dir(&self.ws)
-            .output()
-            .unwrap()
+        gitter_command(&self.ws).arg("meta").args(args).output().unwrap()
     }
 
     fn git(&self, args: &[&str]) -> Output {
-        Command::new("git")
-            .args(args)
-            .current_dir(&self.ws)
-            .envs(crate::GIT_TEST_ENV)
-            .output()
-            .unwrap()
+        git_command(&self.ws).args(args).output().unwrap()
     }
 
     fn metafile(&self) -> String {
@@ -415,11 +390,7 @@ fn meta_dump_merges_repositories_prunes_missing_entries_and_reports_untracked() 
     sb.gitter(&["add", &sb.remote, "-N", "lib", "--clone"]);
     sb.gitter(&["add", &sb.remote, "-N", "gone"]);
     // an on-disk repo that is not recorded yet
-    Command::new("git")
-        .args(["clone", "-q", &sb.remote, "extra"])
-        .current_dir(&sb.ws)
-        .output()
-        .unwrap();
+    git(&sb.ws, &["clone", "-q", &sb.remote, "extra"]);
 
     let o = sb.gitter(&["status"]);
     assert!(out(&o).contains("untracked"));
@@ -658,15 +629,7 @@ fn meta_sync_clones_only_what_matches_the_filter() {
 #[test]
 fn meta_takes_dry_run_before_or_after_the_command() {
     let sb = Sandbox::new("dry-run-place");
-    let run = |args: &[&str]| {
-        Command::cargo_bin("gitter")
-            .unwrap()
-            .envs(crate::GIT_TEST_ENV)
-            .args(args)
-            .current_dir(&sb.ws)
-            .output()
-            .unwrap()
-    };
+    let run = |args: &[&str]| gitter_in(&sb, args);
     // The same result wherever the flag is, and no changes to the workspace.
     let same = |command: &[&str]| {
         let files = || {
@@ -775,13 +738,7 @@ fn labeled(name: &str) -> Sandbox {
 }
 
 fn gitter_in(sb: &Sandbox, args: &[&str]) -> Output {
-    let mut command = Command::cargo_bin("gitter").unwrap();
-    command
-        .envs(crate::GIT_TEST_ENV)
-        .args(args)
-        .current_dir(&sb.ws)
-        .output()
-        .unwrap()
+    gitter_command(&sb.ws).args(args).output().unwrap()
 }
 
 #[test]
@@ -898,9 +855,7 @@ fn recorded_repositories_can_be_named_by_absolute_path() {
         assert!(o.status.success() && err(&o) == "1 updated\n", "{path}: {}", err(&o));
     }
     // Also from somewhere else.
-    let elsewhere = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(&sb.root)
+    let elsewhere = gitter_command(&sb.root)
         .args(["-C", ws, "meta", "unlabel", "a", &format!("{ws}/libs/api")])
         .output()
         .unwrap();

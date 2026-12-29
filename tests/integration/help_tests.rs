@@ -132,23 +132,12 @@ fn help_documents_shell_completion_setup() {
 }
 
 mod commands {
-    use assert_cmd::prelude::*;
-    use std::process::Command;
+    use crate::support::{Outcome, gitter_command, outcome};
 
-    fn gitter(args: &[&str]) -> (Option<i32>, String, String) {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .args(args)
-            // Nothing to find, in case a command runs instead of being explained.
-            .current_dir(std::env::temp_dir().canonicalize().unwrap())
-            .env_remove("CLICOLOR_FORCE")
-            .output()
-            .unwrap();
-        (
-            output.status.code(),
-            String::from_utf8(output.stdout).unwrap(),
-            String::from_utf8(output.stderr).unwrap(),
-        )
+    fn gitter(args: &[&str]) -> Outcome {
+        // Nothing to find, in case a command runs instead of being explained.
+        let dir = std::env::temp_dir().canonicalize().unwrap();
+        outcome(gitter_command(&dir).args(args))
     }
 
     /// The common options in the help of a command.
@@ -211,13 +200,13 @@ mod commands {
         ] {
             // Each way to ask gives the help, and does not run the command.
             let (status, help, err) = gitter(&[command, &["-h"]].concat());
-            assert_eq!((status, err.as_str()), (Some(0), ""), "{command:?}");
+            assert_eq!((status, err.as_str()), (0, ""), "{command:?}");
             let usage = format!("\nUsage: gitter {} ", command.join(" "));
             assert!(help.contains(&usage), "{help}");
             assert_eq!(common_options(&help), expected, "{command:?}");
             // The full help is the same with `gitter help`.
             let full = gitter(&[command, &["--help"]].concat());
-            assert_eq!(full.0, Some(0), "{command:?}");
+            assert_eq!(full.0, 0, "{command:?}");
             assert!(full.1.contains(&usage), "{}", full.1);
             assert_eq!(gitter(&[&["help"], command].concat()), full, "{command:?}");
         }
@@ -244,7 +233,7 @@ mod commands {
     fn nothing_follows_a_topic() {
         for topic in ["placeholders", "gitterignore", "filters", "completions", "config"] {
             let (status, out, err) = gitter(&["help", topic, "sync"]);
-            assert_eq!((status, out.as_str()), (Some(2), ""), "{topic}");
+            assert_eq!((status, out.as_str()), (2, ""), "{topic}");
             let expected = format!("error: `{topic}` is a topic, and `sync` cannot follow it\n");
             assert!(err.starts_with(&expected), "{err}");
         }
@@ -291,14 +280,14 @@ mod commands {
                     "error: `gitter {name}` does not use --{}\n  tip: see `gitter help {name}`\n",
                     long(option)
                 );
-                let expected = (Some(2), String::new(), expected);
+                let expected = (2, String::new(), expected);
                 assert_eq!(gitter(&[command, option].concat()), expected, "{command:?}");
                 assert_eq!(gitter(&[option, command].concat()), expected, "{command:?}");
             }
             // These change nothing by mistake.
             for harmless in [&["--color", "never"][..], &["-C", "."]] {
                 let (status, _, err) = gitter(&[harmless, command].concat());
-                assert_ne!(status, Some(2), "{command:?} {harmless:?}: {err}");
+                assert_ne!(status, 2, "{command:?} {harmless:?}: {err}");
             }
         }
     }
@@ -316,7 +305,7 @@ mod commands {
             (&["help", "list", "x"], "error: `gitter list` has no command `x`"),
         ] {
             let (status, out, err) = gitter(args);
-            assert_eq!((status, out.as_str()), (Some(2), ""), "{args:?}");
+            assert_eq!((status, out.as_str()), (2, ""), "{args:?}");
             assert!(err.starts_with(error), "{err}");
         }
         assert!(gitter(&["help", "lst"]).2.contains("tip: a similar value exists: 'list'"));

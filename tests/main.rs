@@ -28,14 +28,11 @@ macro_rules! gitter_test {
         stderr: {$($err_pat:expr),* $(,)?}
     ) => {
         {
-            use std::process::Command;
-            use assert_cmd::prelude::*;
             use regex::Regex;
 
-            let mut command = Command::cargo_bin("gitter").unwrap();
-            command.envs($crate::GIT_TEST_ENV).env("SHELL", "/bin/bash");
+            let mut command = $crate::support::gitter_command(std::path::Path::new("."));
+            command.env("SHELL", "/bin/bash");
             command.args(&[$($arg),*]);
-
 
             let output = command.output().unwrap();
 
@@ -114,12 +111,11 @@ macro_rules! gitter_test_present {
     };
 
     (@final args: {$($arg:expr),*} out: $out_val:expr, err: $err_val:expr) => {
-        use std::process::Command;
         use assert_cmd::prelude::*;
         use predicates::prelude::*;
 
-        let mut cmd = Command::cargo_bin("gitter").unwrap();
-        cmd.envs($crate::GIT_TEST_ENV).env("SHELL", "/bin/bash");
+        let mut cmd = $crate::support::gitter_command(std::path::Path::new("."));
+        cmd.env("SHELL", "/bin/bash");
         let mut assert = cmd.args(&[$($arg),*]).assert();
 
         if $out_val {
@@ -145,12 +141,11 @@ macro_rules! gitter_test_partial {
         stdout: {$($out_sub:expr),* $(,)?} $(,)?
         stderr: {$($err_sub:expr),* $(,)?} $(,)?
     ) => {
-        use std::process::Command;
         use assert_cmd::prelude::*;
         use predicates::prelude::predicate::str::contains;
 
-        let mut cmd = Command::cargo_bin("gitter").unwrap();
-        cmd.envs($crate::GIT_TEST_ENV).env("SHELL", "/bin/bash");
+        let mut cmd = $crate::support::gitter_command(std::path::Path::new("."));
+        cmd.env("SHELL", "/bin/bash");
         let assert = cmd.args(&[$($arg),*]).assert();
 
         $( let assert = assert.stdout(contains($out_sub)); )*
@@ -348,6 +343,8 @@ fn run_provision() {
     let ignore_contents = "repo_01\nign_8_9/*\nign_10/repo_10\n";
     fs::write(&ignore_path, ignore_contents).expect("Failed to write '.gitterignore'");
 }
+
+mod support;
 
 mod integration {
     pub mod bash_tests;

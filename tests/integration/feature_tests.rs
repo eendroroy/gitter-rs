@@ -1,37 +1,25 @@
-use assert_cmd::prelude::*;
+use crate::support::{self, GITTER, git_command, gitter_command_for, init, temp_dir};
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
 fn git(dir: &Path, args: &[&str]) {
-    let output = Command::new("git")
-        .args(["-c", "commit.gpgsign=false", "-C"])
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "git {:?}", args);
+    // The author, as the user of the repository does not count.
+    let author = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
+    support::git(dir, &[&author, args].concat());
 }
 
 fn gitter(dir: &Path, args: &[&str]) -> Output {
-    Command::cargo_bin("gitter")
-        .unwrap()
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .unwrap()
+    gitter_command_for(dir).args(args).output().unwrap()
 }
 
 /// `work` is one commit ahead of its upstream with one stash; `plain` has neither.
 fn workspace(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-feat-{}-{}", name, std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = temp_dir(&format!("feat-{name}"));
     for repo in ["work", "plain"] {
         let dir = root.join(repo);
-        fs::create_dir_all(&dir).unwrap();
-        git(&dir, &["init", "-q", "-b", "main"]);
+        init(&dir);
         git(&dir, &["config", "user.name", "Ada"]);
         git(&dir, &["config", "user.email", "ada@example.com"]);
         git(&dir, &["commit", "-q", "--allow-empty", "-m", "one"]);
@@ -123,8 +111,7 @@ fn list_and_meta_status_print_json() {
 fn json_has_exact_time_and_size() {
     let root = workspace("exact");
     git(&root, &["init", "-q", "unborn"]);
-    let mut commit = Command::new("git");
-    commit.arg("-C").arg(root.join("work")).args(["-c", "commit.gpgsign=false"]);
+    let mut commit = git_command(&root.join("work"));
     commit.args(["commit", "-q", "--allow-empty", "-m", "dated"]);
     commit.env("GIT_COMMITTER_DATE", "1700000000 +0530");
     assert!(commit.status().unwrap().success());
@@ -336,7 +323,7 @@ fn script_can_be_read_from_a_pipe() {
         let o = Command::new("bash")
             .arg("-c")
             .arg("\"$0\" -C \"$1\" -i never -c never -f name:work script -S bash $2 <(echo 'echo ran')")
-            .arg(Command::cargo_bin("gitter").unwrap().get_program())
+            .arg(GITTER)
             .arg(&root)
             .arg(flags)
             .output()
@@ -380,12 +367,9 @@ fn script_runs_in_the_default_shell_unless_one_is_given() {
     fs::write(&script, "").unwrap();
     // A dry run does not need the shell to be installed.
     let shell = |default: Option<&str>, args: &[&str]| {
-        let mut command = Command::cargo_bin("gitter").unwrap();
+        let mut command = gitter_command_for(&root);
         command.env_remove("SHELL").envs(default.map(|shell| ("SHELL", shell)));
-        command
-            .arg("-C")
-            .arg(&root)
-            .args(["-i", "never", "-f", "name:work", "script", "-n"]);
+        command.args(["-i", "never", "-f", "name:work", "script", "-n"]);
         let o = command.args(args).arg(&script).output().unwrap();
         stdout(&o).split(' ').nth(1).unwrap_or_default().to_string()
     };

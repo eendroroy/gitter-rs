@@ -1,7 +1,6 @@
-use assert_cmd::prelude::*;
+use crate::support::{git, git_command, gitter_command, init, stdout, temp_dir};
 use std::fs;
 use std::path::PathBuf;
-use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
@@ -11,51 +10,18 @@ struct Workspace(PathBuf);
 impl Workspace {
     fn new() -> Self {
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("gitter-ignore-{}-{id}", std::process::id()));
-        fs::create_dir_all(&path).unwrap();
-        Self(path)
+        Self(temp_dir(&format!("ignore-{id}")))
     }
 
     fn add_repo(&self, relative: &str) {
         let path = self.0.join(relative);
-        fs::create_dir_all(&path).unwrap();
-        let output = Command::new("git")
-            .envs(crate::GIT_TEST_ENV)
-            .args(["init", "-q", "-b", "main"])
-            .current_dir(&path)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-
-        let output = Command::new("git")
-            .envs(crate::GIT_TEST_ENV)
-            .args([
-                "-c",
-                "user.name=test",
-                "-c",
-                "user.email=test@example.test",
-                "commit",
-                "-q",
-                "--allow-empty",
-                "-m",
-                "init",
-            ])
-            .current_dir(&path)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        init(&path);
+        git(&path, &["commit", "-q", "--allow-empty", "-m", "init"]);
     }
 
     fn add_old_large_repo(&self, relative: &str) {
         let path = self.0.join(relative);
-        fs::create_dir_all(&path).unwrap();
-        let init = Command::new("git")
-            .envs(crate::GIT_TEST_ENV)
-            .args(["init", "-q", "-b", "main"])
-            .current_dir(&path)
-            .output()
-            .unwrap();
-        assert!(init.status.success(), "{}", String::from_utf8_lossy(&init.stderr));
+        init(&path);
 
         let mut seed = 0x1234_5678_u32;
         let contents: Vec<u8> = (0..2 * 1024 * 1024)
@@ -68,42 +34,20 @@ impl Workspace {
             .collect();
         fs::write(path.join("large.bin"), contents).unwrap();
 
-        for args in [&["add", "large.bin"][..], &["commit", "-q", "-m", "old large fixture"][..]] {
-            let mut command = Command::new("git");
-            command.envs(crate::GIT_TEST_ENV);
-            if args[0] == "commit" {
-                command
-                    .args(["-c", "user.name=test", "-c", "user.email=test@example.test"])
-                    .env("GIT_AUTHOR_DATE", "2000-01-01T00:00:00Z")
-                    .env("GIT_COMMITTER_DATE", "2000-01-01T00:00:00Z");
-            }
-            let output = command.args(args).current_dir(&path).output().unwrap();
-            assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        }
+        git(&path, &["add", "large.bin"]);
+        let date = "2000-01-01T00:00:00Z";
+        let mut commit = git_command(&path);
+        commit.envs([("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)]);
+        stdout(commit.args(["commit", "-q", "-m", "old large fixture"]));
     }
 
     fn list(&self) -> String {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .envs(crate::GIT_TEST_ENV)
-            .args(["list", "-d", "5", "-a", "never"])
-            .current_dir(&self.0)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        String::from_utf8_lossy(&output.stdout).into_owned()
+        stdout(gitter_command(&self.0).args(["list", "-d", "5", "-a", "never"]))
     }
 
     fn list_template(&self, template: &str) -> String {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .envs(crate::GIT_TEST_ENV)
-            .args(["list", "-d", "5", "-a", "never", "--info-template", template])
-            .current_dir(&self.0)
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-        String::from_utf8_lossy(&output.stdout).into_owned()
+        let args = ["list", "-d", "5", "-a", "never", "--info-template", template];
+        stdout(gitter_command(&self.0).args(args))
     }
 }
 
@@ -226,8 +170,7 @@ fn patterns_mean_the_same_as_in_git() {
             fs::write(root.join(name), rules).unwrap();
             fs::write(root.join("libs").join(name), nested).unwrap();
         }
-        let mut git = Command::new("git");
-        git.envs(crate::GIT_TEST_ENV).current_dir(&plain.0);
+        let mut git = git_command(&plain.0);
         git.args(["-c", "core.excludesFile=", "check-ignore", "--"]);
         let output = git.args(paths.map(|path| format!("./{path}"))).output().unwrap();
         // 1 if nothing is ignored.
@@ -261,9 +204,7 @@ fn nothing_runs_if_the_ignore_file_cannot_be_used() {
     let workspace = Workspace::new();
     workspace.add_repo("api");
     let run = || {
-        let mut gitter = Command::cargo_bin("gitter").unwrap();
-        gitter.envs(crate::GIT_TEST_ENV).current_dir(&workspace.0);
-        let output = gitter.args(["exec", "echo", "ran"]).output().unwrap();
+        let output = gitter_command(&workspace.0).args(["exec", "echo", "ran"]).output().unwrap();
         assert_eq!((output.status.code(), output.stdout.as_slice()), (Some(1), &b""[..]));
         String::from_utf8(output.stderr).unwrap()
     };
@@ -302,16 +243,13 @@ fn the_depth_is_the_same_for_bare_repositories() {
     let workspace = Workspace::new();
     for level in ["", "a/", "a/b/"] {
         workspace.add_repo(&format!("{level}normal"));
-        let bare = workspace.0.join(format!("{level}bare.git"));
-        let mut git = Command::new("git");
-        let output =
-            git.envs(crate::GIT_TEST_ENV).args(["init", "-q", "--bare"]).arg(bare).output();
-        assert!(output.unwrap().status.success());
+        git(&workspace.0, &["init", "-q", "--bare", &format!("{level}bare.git")]);
     }
     let list = |depth: &str| {
-        let mut gitter = Command::cargo_bin("gitter").unwrap();
-        gitter.envs(crate::GIT_TEST_ENV).current_dir(&workspace.0);
-        let output = gitter.args(["ls", "-t", "{_repo_}", "-d", depth]).output().unwrap();
+        let output = gitter_command(&workspace.0)
+            .args(["ls", "-t", "{_repo_}", "-d", depth])
+            .output()
+            .unwrap();
         String::from_utf8(output.stdout).unwrap().lines().collect::<Vec<_>>().join(" ")
     };
     let levels = ["./bare.git ./normal", "./a/bare.git ./a/normal", "./a/b/bare.git ./a/b/normal"];

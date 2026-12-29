@@ -502,46 +502,25 @@ fn script_execution_without_placeholders_quiet() {
 
 #[cfg(unix)]
 mod arguments {
-    use assert_cmd::prelude::*;
+    use crate::support::{Outcome, git, gitter_command, outcome, temp_dir};
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
 
     /// Would create a file if any shell ran it.
     const HOSTILE: &str = "'; touch ran; $(touch ran) `touch ran` \u{2019}; touch ran #";
 
     /// A workspace with the repository `repo`, whose commit has the message `HOSTILE`.
     fn workspace(name: &str) -> PathBuf {
-        let root =
-            std::env::temp_dir().join(format!("gitter-script-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = temp_dir(&format!("script-{name}"));
         fs::create_dir_all(root.join("repo")).unwrap();
         for args in [&["init", "-q"][..], &["commit", "-q", "--allow-empty", "-m", HOSTILE]] {
-            let status = Command::new("git")
-                .args(args)
-                .current_dir(root.join("repo"))
-                .envs(crate::GIT_TEST_ENV)
-                .status()
-                .unwrap();
-            assert!(status.success());
+            git(&root.join("repo"), args);
         }
         root
     }
 
-    fn gitter(root: &Path, args: &[&str]) -> (Option<i32>, String, String) {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .current_dir(root)
-            .envs(crate::GIT_TEST_ENV)
-            .args(["-i", "never"])
-            .args(args)
-            .output()
-            .unwrap();
-        (
-            output.status.code(),
-            String::from_utf8(output.stdout).unwrap(),
-            String::from_utf8(output.stderr).unwrap(),
-        )
+    fn gitter(root: &Path, args: &[&str]) -> Outcome {
+        outcome(gitter_command(root).args(["-i", "never"]).args(args))
     }
 
     #[test]
@@ -564,13 +543,13 @@ mod arguments {
                 let args = ["--", "-q", "two words", "{_name_}", "{_commit:s_}", "*", "--", "-c"];
                 let (status, out, err) = gitter(&root, &[&before[..], &args].concat());
                 let expected = format!("[-q]\n[two words]\n[repo]\n[{HOSTILE}]\n[*]\n[--]\n[-c]\n");
-                assert_eq!((status, out), (Some(0), expected), "{shell} {placeholders:?}: {err}");
+                assert_eq!((status, out), (0, expected), "{shell} {placeholders:?}: {err}");
                 assert!(!root.join("repo/ran").exists(), "{shell} {placeholders:?}");
 
                 // No arguments, or nothing after `--`.
                 assert_eq!(gitter(&root, &before).1, "", "{shell} {placeholders:?}");
                 let (status, out, _) = gitter(&root, &[&before[..], &["--"]].concat());
-                assert_eq!((status, out.as_str()), (Some(0), ""), "{shell} {placeholders:?}");
+                assert_eq!((status, out.as_str()), (0, ""), "{shell} {placeholders:?}");
             }
         }
         fs::remove_dir_all(root).unwrap();
@@ -594,7 +573,7 @@ mod arguments {
                 let args = ["-c", "never", "script", file, "-S", shell];
                 let args = [&args[..], placeholders, &["--", "a", "b"]].concat();
                 let (status, out, err) = gitter(&root, &args);
-                assert_eq!((status, out.as_str()), (Some(1), expected), "{args:?}: {err}");
+                assert_eq!((status, out.as_str()), (1, expected), "{args:?}: {err}");
                 assert!(err.contains("exit status 3"), "{args:?}: {err}");
             }
         }
@@ -615,7 +594,7 @@ mod arguments {
 
         // Without `--`, an option would be ambiguous: it could be for `gitter` or for the script.
         let (status, _, err) = gitter(&root, &["script", "s.sh", "a"]);
-        assert_eq!(status, Some(2));
+        assert_eq!(status, 2);
         assert!(err.starts_with("error: unexpected argument 'a' found"), "{err}");
         assert!(err.contains("gitter script [OPTIONS] <PATH> [-- <ARGS>...]"), "{err}");
         fs::remove_dir_all(root).unwrap();

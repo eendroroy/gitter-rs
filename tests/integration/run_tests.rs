@@ -1,41 +1,28 @@
 //! What is printed around the commands that run in each repository.
 #![cfg(unix)]
 
-use assert_cmd::prelude::*;
+use crate::support::{Outcome, gitter_command, init, outcome, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// A workspace with the repositories `apps/web`, `libs/api` and `tool`, all without commits.
 fn workspace(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-run-{}-{}", name, std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = temp_dir(&format!("run-{name}"));
     for repo in ["apps/web", "libs/api", "tool"] {
-        let dir = root.join(repo);
-        fs::create_dir_all(&dir).unwrap();
-        let init = Command::new("git")
-            .args(["init", "-q", "-b", "main"])
-            .arg(&dir)
-            .output()
-            .unwrap();
-        assert!(init.status.success());
+        init(&root.join(repo));
     }
     root
 }
 
 /// Exit code, stdout and stderr, with only the name of a repository in its info line.
-fn run(root: &Path, args: &[&str]) -> (i32, String, String) {
-    let mut command = Command::cargo_bin("gitter").unwrap();
-    command.current_dir(root).args(["-t", "{_repo_}"]);
+fn run(root: &Path, args: &[&str]) -> Outcome {
+    let mut command = gitter_command(root);
+    command.args(["-t", "{_repo_}"]);
     if !args.contains(&"-a") {
         command.args(["-a", "never"]);
     }
-    let output = command.args(args).env_remove("CLICOLOR_FORCE").output().unwrap();
-    (
-        output.status.code().unwrap(),
-        String::from_utf8(output.stdout).unwrap(),
-        String::from_utf8(output.stderr).unwrap(),
-    )
+    outcome(command.args(args))
 }
 
 #[test]
@@ -164,7 +151,7 @@ fn shown_commands_can_be_pasted_into_a_shell() {
 }
 
 /// What `run` returns for `args` without and with `--jobs`.
-fn one_and_many(root: &Path, jobs: &str, args: &[&str]) -> [(i32, String, String); 2] {
+fn one_and_many(root: &Path, jobs: &str, args: &[&str]) -> [Outcome; 2] {
     [run(root, args), run(root, &[&["-j", jobs], args].concat())]
 }
 
@@ -229,9 +216,7 @@ fn jobs_keep_errors_next_to_the_output_they_belong_to() {
     let root = workspace("jobs-streams");
     let code = "echo 1 {_name_}; sleep 0.3; echo 2 {_name_} >&2; sleep 0.3; echo 3 {_name_}";
     let log = fs::File::create(root.join("log")).unwrap();
-    let status = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(&root)
+    let status = gitter_command(&root)
         .args(["-i", "never", "-c", "never", "-j3", "bash", code])
         .stdout(log.try_clone().unwrap())
         .stderr(log)
@@ -248,9 +233,7 @@ fn jobs_get_no_input() {
     let root = workspace("jobs-input");
     fs::write(root.join("input"), "typed\n").unwrap();
     for (jobs, expected) in [("1", "typed\n"), ("2", "")] {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .current_dir(&root)
+        let output = gitter_command(&root)
             .args(["-i", "never", "-c", "never", "-j", jobs, "exec", "cat"])
             .stdin(fs::File::open(root.join("input")).unwrap())
             .output()
@@ -397,8 +380,7 @@ fn plain_prints_only_what_the_commands_print() {
 
 /// The parsed standard output, and the exit code. Standard error must be empty.
 fn json(root: &Path, args: &[&str]) -> (serde_json::Value, i32) {
-    let mut command = Command::cargo_bin("gitter").unwrap();
-    let output = command.current_dir(root).args(args).output().unwrap();
+    let output = gitter_command(root).args(args).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&output.stderr), "", "{args:?}");
     (serde_json::from_slice(&output.stdout).unwrap(), output.status.code().unwrap())
 }
@@ -486,12 +468,7 @@ fn json_goes_before_any_command_that_has_it() {
         (&["--json", "meta", "init"], "`gitter meta init` does not use --json"),
         (&["--json", "help"], "`gitter help` does not use --json"),
     ] {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .current_dir(&root)
-            .args(args)
-            .output()
-            .unwrap();
+        let output = gitter_command(&root).args(args).output().unwrap();
         let shown = String::from_utf8_lossy(&output.stderr).into_owned();
         assert!(shown.starts_with(&format!("error: {error}\n")), "{args:?} {shown}");
         assert_eq!((output.status.code(), output.stdout.len()), (Some(2), 0), "{args:?}");
@@ -524,9 +501,7 @@ fn timeout_stops_only_what_takes_too_long() {
     for args in [&["exec", "echo", "hi"][..], &["exec", "false"], &["exec", "no-such-program"]] {
         assert_eq!(run(&root, &[&["--timeout", "1mi"], args].concat()), run(&root, args));
     }
-    let output = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(&root)
+    let output = gitter_command(&root)
         .args(["--json", "--timeout=1s", "-f", "name:web", "bash", code])
         .output()
         .unwrap();
@@ -562,9 +537,7 @@ fn timeout_stops_commands_that_resist() {
 fn interrupting_gitter_also_ends_commands_with_a_timeout() {
     let root = workspace("timeout-interrupt");
     let start = std::time::Instant::now();
-    let mut gitter = Command::cargo_bin("gitter")
-        .unwrap()
-        .current_dir(&root)
+    let mut gitter = gitter_command(&root)
         .args([
             "--plain",
             "--timeout",
@@ -610,14 +583,12 @@ fn failed_runs_again_only_where_it_failed() {
         fs::rename(root.join(repo), root.join("ws").join(repo)).unwrap();
     }
     let run_in = |ws: &str, args: &[&str]| {
-        let mut command = Command::cargo_bin("gitter").unwrap();
-        command.current_dir(root.join(ws)).env("XDG_STATE_HOME", &state);
+        let mut command = gitter_command(&root.join(ws));
+        command.env("XDG_STATE_HOME", &state);
         if !args.contains(&"ls") && !args.contains(&"meta") {
             command.arg("--plain");
         }
-        let output = command.args(args).output().unwrap();
-        let text = |bytes| String::from_utf8(bytes).unwrap();
-        (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+        outcome(command.args(args))
     };
     let run = |args: &[&str]| run_in("ws", args);
     let echo = ["--failed", "-n", "exec", "true", "{_name_}"];
@@ -687,11 +658,7 @@ fn failed_runs_nothing_if_it_cannot_read_where_it_failed() {
     fs::create_dir_all(root.join("ws")).unwrap();
     fs::rename(root.join("apps"), root.join("ws/apps")).unwrap();
     let run = |args: &[&str]| {
-        let mut command = Command::cargo_bin("gitter").unwrap();
-        command.current_dir(root.join("ws")).env("XDG_STATE_HOME", &state);
-        let output = command.args(args).output().unwrap();
-        let text = |bytes| String::from_utf8(bytes).unwrap();
-        (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+        outcome(gitter_command(&root.join("ws")).env("XDG_STATE_HOME", &state).args(args))
     };
     assert_eq!(run(&["exec", "false"]).0, 1);
     let mut files = fs::read_dir(state.join("gitter/failed")).unwrap();

@@ -72,21 +72,14 @@ fn list_sorts_repositories_by_template() {
 }
 
 mod sorting {
-    use assert_cmd::prelude::*;
+    use crate::support::{Outcome, git_command, gitter_command, init, outcome, stdout, temp_dir};
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
 
     fn git(dir: &Path, date: i64, args: &[&str]) {
         let date = format!("{date} +0000");
-        let output = Command::new("git")
-            .args(args)
-            .current_dir(dir)
-            .envs(crate::GIT_TEST_ENV)
-            .envs([("GIT_AUTHOR_DATE", &date), ("GIT_COMMITTER_DATE", &date)])
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        let dates = [("GIT_AUTHOR_DATE", &date), ("GIT_COMMITTER_DATE", &date)];
+        stdout(git_command(dir).envs(dates).args(args));
     }
 
     /// Bytes that git cannot compress.
@@ -104,8 +97,7 @@ mod sorting {
     /// Repositories whose values are in another order as text: `(path, days since the latest
     /// commit, commits, bytes)`, and `none` without commits.
     fn workspace(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("gitter-sort-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
+        let root = temp_dir(&format!("sort-{name}"));
         let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap();
         let days_ago = |days: i64| now.as_secs() as i64 - days * 24 * 60 * 60;
         for (path, days, commits, bytes) in [
@@ -115,8 +107,7 @@ mod sorting {
             ("none", 0, 0, 0),
         ] {
             let dir = root.join(path);
-            fs::create_dir_all(&dir).unwrap();
-            git(&dir, 0, &["init", "-q", "-b", "main"]);
+            init(&dir);
             if commits == 0 {
                 continue;
             }
@@ -130,20 +121,8 @@ mod sorting {
         root
     }
 
-    fn gitter(root: &Path, args: &[&str]) -> (Option<i32>, String, String) {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .current_dir(root)
-            .envs(crate::GIT_TEST_ENV)
-            .args(["ls", "-a", "never"])
-            .args(args)
-            .output()
-            .unwrap();
-        (
-            output.status.code(),
-            String::from_utf8(output.stdout).unwrap(),
-            String::from_utf8(output.stderr).unwrap(),
-        )
+    fn gitter(root: &Path, args: &[&str]) -> Outcome {
+        outcome(gitter_command(root).args(["ls", "-a", "never"]).args(args))
     }
 
     #[test]
@@ -151,7 +130,7 @@ mod sorting {
         let root = workspace("value");
         let names = |args: &[&str]| {
             let (status, out, err) = gitter(&root, &[&["-t", "{_name_}"], args].concat());
-            assert_eq!((status, err.as_str()), (Some(0), ""), "{args:?}");
+            assert_eq!((status, err.as_str()), (0, ""), "{args:?}");
             out.lines().collect::<Vec<_>>().join(" ")
         };
         for (sort, expected) in [
@@ -185,11 +164,10 @@ mod sorting {
 
     #[test]
     fn unknown_sort_orders_are_errors() {
-        let root = std::env::temp_dir().join(format!("gitter-sort-none-{}", std::process::id()));
-        fs::create_dir_all(&root).unwrap();
+        let root = temp_dir("sort-none");
         for (sort, problem) in [("tiem", "tiem"), ("", "it is empty")] {
             let (status, out, err) = gitter(&root, &["-s", sort]);
-            assert_eq!((status, out.as_str()), (Some(2), ""));
+            assert_eq!((status, out.as_str()), (2, ""));
             let expected = format!("\
 error: invalid sort order: {problem}
   tip: use a template such as `{{_name_}}`, or one of path, name, branch, author, language, remote, \
@@ -202,36 +180,25 @@ time, size, commits, ahead, behind, unpushed, stash
 }
 
 mod long {
-    use assert_cmd::prelude::*;
+    use crate::support::{Outcome, git_command, gitter_command, init, outcome, stdout, temp_dir};
     use std::fs;
     use std::path::{Path, PathBuf};
-    use std::process::Command;
 
     fn git(dir: &Path, args: &[&str]) {
         let date = "2020-02-03T04:05:06 +0000";
-        let output = Command::new("git")
-            .args(["-c", "user.name=Ada", "-c", "user.email=ada@example.com"])
-            .args(args)
-            .current_dir(dir)
-            .envs(crate::GIT_TEST_ENV)
-            .envs([("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)])
-            .output()
-            .unwrap();
-        assert!(output.status.success(), "{args:?}: {}", String::from_utf8_lossy(&output.stderr));
+        let author = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
+        let dates = [("GIT_AUTHOR_DATE", date), ("GIT_COMMITTER_DATE", date)];
+        stdout(git_command(dir).envs(dates).args(author).args(args));
     }
 
     fn workspace(name: &str) -> PathBuf {
-        let root = std::env::temp_dir().join(format!("gitter-long-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        root.canonicalize().unwrap()
+        temp_dir(&format!("long-{name}")).canonicalize().unwrap()
     }
 
     /// A repository with a commit and its own user.
     fn repository(root: &Path, path: &str) -> PathBuf {
         let dir = root.join(path);
-        fs::create_dir_all(&dir).unwrap();
-        git(&dir, &["init", "-q", "-b", "main"]);
+        init(&dir);
         git(&dir, &["config", "user.name", "Grace"]);
         git(&dir, &["config", "user.email", "grace@example.com"]);
         fs::write(dir.join("file"), "one\n").unwrap();
@@ -240,29 +207,17 @@ mod long {
         dir
     }
 
-    fn gitter(root: &Path, args: &[&str]) -> (Option<i32>, String, String) {
-        let output = Command::cargo_bin("gitter")
-            .unwrap()
-            .current_dir(root)
-            .envs(crate::GIT_TEST_ENV)
-            .env("TZ", "UTC")
-            // Not the git configuration of whoever runs the tests.
-            .envs([("HOME", root), ("XDG_CONFIG_HOME", root)])
-            .env_remove("CLICOLOR_FORCE")
-            .args(args)
-            .output()
-            .unwrap();
-        (
-            output.status.code(),
-            String::from_utf8(output.stdout).unwrap(),
-            String::from_utf8(output.stderr).unwrap(),
-        )
+    fn gitter(root: &Path, args: &[&str]) -> Outcome {
+        let mut command = gitter_command(root);
+        // Not the git configuration of whoever runs the tests.
+        command.env("TZ", "UTC").envs([("HOME", root), ("XDG_CONFIG_HOME", root)]);
+        outcome(command.args(args))
     }
 
     /// The output, with fixed text for the hash, the age and the size, which vary.
     fn long(root: &Path, args: &[&str]) -> String {
         let (status, out, err) = gitter(root, args);
-        assert_eq!((status, err.as_str()), (Some(0), ""), "{args:?}");
+        assert_eq!((status, err.as_str()), (0, ""), "{args:?}");
         let replace = |text: &str, pattern: &str, with: &str| {
             regex::Regex::new(pattern).unwrap().replace_all(text, with).into_owned()
         };
@@ -405,14 +360,14 @@ mod long {
         assert_eq!(names(&["ls", "-l", "-f", "name:two"]), "./two");
 
         let (status, out, err) = gitter(&root, &["ls", "-l", "-f", "name:none"]);
-        assert_eq!((status, out.as_str()), (Some(0), ""));
+        assert_eq!((status, out.as_str()), (0, ""));
         assert_eq!(err.lines().count(), 1, "{err}");
 
         let (_, out, _) = gitter(&root, &["ls", "-l", "--color", "always"]);
         assert!(out.starts_with("\u{1b}["), "{out:?}");
 
         let (status, out, err) = gitter(&root, &["ls", "--long", "--json"]);
-        assert_eq!((status, out.as_str()), (Some(2), ""));
+        assert_eq!((status, out.as_str()), (2, ""));
         assert!(
             err.starts_with("error: the argument '--long' cannot be used with '--json'"),
             "{err}"
@@ -515,12 +470,12 @@ mod long {
         assert_eq!(out, "");
         // Fetched before the filter looks.
         let (status, out, err) = gitter(&root, &[&list[..], &["--fetch"]].concat());
-        assert_eq!((status, out.trim(), err.as_str()), (Some(0), "./work 1", ""));
+        assert_eq!((status, out.trim(), err.as_str()), (0, "./work 1", ""));
 
         let (status, _, err) = gitter(&root, &["-j2", "--timeout", "1mi", "ls", "--fetch"]);
-        assert_eq!((status, err.as_str()), (Some(0), ""));
+        assert_eq!((status, err.as_str()), (0, ""));
         let (status, _, err) = gitter(&root, &["-j2", "ls"]);
-        assert!(status == Some(2) && err.contains("meta sync and --fetch"), "{err}");
+        assert!(status == 2 && err.contains("meta sync and --fetch"), "{err}");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -532,20 +487,17 @@ mod long {
             "warning: ./other not fetched: '../gone.git' does not appear to be a git repository\n";
         let (status, out, err) = gitter(&root, &["ls", "--fetch", "--json"]);
         let list: serde_json::Value = serde_json::from_str(&out).unwrap();
-        assert_eq!((status, list.as_array().unwrap().len(), err.as_str()), (Some(0), 4, warning));
+        assert_eq!((status, list.as_array().unwrap().len(), err.as_str()), (0, 4, warning));
 
         // With a remote that does not answer, it takes no longer than the limit.
         git(&root.join("other"), &["config", "remote.origin.uploadpack", "sleep 60;"]);
         git(&root.join("other"), &["remote", "set-url", "origin", "../remote.git"]);
         let (status, _, err) = gitter(&root, &["--timeout", "1s", "ls", "--fetch"]);
-        assert_eq!(
-            (status, err.as_str()),
-            (Some(0), "warning: ./other not fetched: stopped after 1s\n")
-        );
+        assert_eq!((status, err.as_str()), (0, "warning: ./other not fetched: stopped after 1s\n"));
 
         // An invalid filter stops before anything is fetched.
         let (status, _, err) = gitter(&root, &["ls", "--fetch", "-f", "nothing:x"]);
-        assert!(status == Some(2) && !err.contains("fetched"), "{err}");
+        assert!(status == 2 && !err.contains("fetched"), "{err}");
         fs::remove_dir_all(root).unwrap();
     }
 
@@ -557,14 +509,14 @@ mod long {
             &["meta", "--fetch", "status"],
         ] {
             let root = behind("fetch-meta");
-            assert_eq!(gitter(&root, &["meta", "dump"]).0, Some(0));
+            assert_eq!(gitter(&root, &["meta", "dump"]).0, 0);
             let filter = ["-f", "behind:"];
             assert!(!gitter(&root, &[&filter[..], &["meta"]].concat()).1.contains("./work"));
             let (_, out, err) = gitter(&root, &[&filter[..], args].concat());
             assert!(out.contains("./work") && !err.contains("warning"), "{args:?} {out} {err}");
             // It has nothing to compare with a remote.
             let (status, _, err) = gitter(&root, &["meta", "--fetch", "list"]);
-            assert!(status == Some(2) && err.contains("does not use --fetch"), "{err}");
+            assert!(status == 2 && err.contains("does not use --fetch"), "{err}");
             fs::remove_dir_all(root).unwrap();
         }
     }

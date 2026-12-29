@@ -1,6 +1,6 @@
 //! Placeholders in shell code: the value must arrive intact wherever the placeholder is written.
 
-use assert_cmd::prelude::*;
+use crate::support::{git, gitter_command_for, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -11,8 +11,7 @@ const SUMMARY: &str = "it's $(touch PWNED) `touch PWNED`; touch PWNED \"q\"  end
 
 /// A repository called `NAME` with two commits, the last one with the message `SUMMARY`.
 fn workspace(name: &str) -> PathBuf {
-    let root = std::env::temp_dir().join(format!("gitter-shell-{}-{}", name, std::process::id()));
-    let _ = fs::remove_dir_all(&root);
+    let root = temp_dir(&format!("shell-{name}"));
     let repo = root.join("ws").join(NAME);
     fs::create_dir_all(&repo).unwrap();
     for args in [
@@ -20,27 +19,14 @@ fn workspace(name: &str) -> PathBuf {
         &["commit", "-q", "--allow-empty", "-m", "one"],
         &["commit", "-q", "--allow-empty", "-m", SUMMARY],
     ] {
-        let status = Command::new("git")
-            .args(["-c", "commit.gpgsign=false", "-c", "user.name=Ada", "-c", "user.email=a@x"])
-            .arg("-C")
-            .arg(&repo)
-            .args(args)
-            .status()
-            .unwrap();
-        assert!(status.success(), "git {args:?}");
+        git(&repo, args);
     }
     root
 }
 
 fn gitter(root: &Path, args: &[&str]) -> Output {
-    Command::cargo_bin("gitter")
-        .unwrap()
-        .arg("-C")
-        .arg(root.join("ws"))
-        .args(["-i", "never", "-c", "never"])
-        .args(args)
-        .output()
-        .unwrap()
+    let mut command = gitter_command_for(&root.join("ws"));
+    command.args(["-i", "never", "-c", "never"]).args(args).output().unwrap()
 }
 
 /// Runs each script on its own and compares its output, with `NAME` and `SUMMARY` filled in.
