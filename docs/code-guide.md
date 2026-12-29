@@ -413,7 +413,7 @@ Prefer the first. The others are in the help of every command, and each command 
 - **Only one place prints.** Work returns its result, and the caller prints it in the order of the repositories, the same with `--jobs 1` and `--jobs 8`. Only `meta sync` shows rows as clones finish.
 - **Locks** are held for a moment, never while a program runs or something is printed.
 - **No input:** several programs cannot share it. Prefer to turn off questions in those that `gitter` starts by itself, as `fetch` does with `GIT_TERMINAL_PROMPT`.
-- **Stopping:** start programs whose output is captured with `run_parallel` or `stop::start`, so that `gitter` can stop them.
+- **Stopping:** start every program that can take a while with `run_parallel` or `stop::start`, so that it ends if `gitter` is stopped. Give it a process group of its own only with a time limit: it could not ask for a password then.
 
 ## Safety
 

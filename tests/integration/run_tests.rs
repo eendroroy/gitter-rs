@@ -1,10 +1,11 @@
 //! What is printed around the commands that run in each repository.
 #![cfg(unix)]
 
-use crate::support::{Outcome, gitter_command, init, outcome, temp_dir};
+use crate::support::{Outcome, git, gitter_command, init, outcome, temp_dir};
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 
 /// A workspace with the repositories `apps/web`, `libs/api` and `tool`, all without commits.
 fn workspace(name: &str) -> PathBuf {
@@ -533,31 +534,54 @@ fn timeout_stops_commands_that_resist() {
     fs::remove_dir_all(root).unwrap();
 }
 
-#[test]
-fn interrupting_gitter_also_ends_commands_with_a_timeout() {
-    let root = workspace("timeout-interrupt");
+/// Ends `gitter` with `kill` once the command has written its process ID to `pid`, and checks that
+/// the command ends too.
+fn kill_ends_both(gitter: &mut Command, pid: &Path) {
     let start = std::time::Instant::now();
-    let mut gitter = gitter_command(&root)
-        .args([
-            "--plain",
-            "--timeout",
-            "1mi",
-            "-f",
-            "name:tool",
-            "bash",
-            "echo $$ > pid; exec sleep 60",
-        ])
-        .spawn()
-        .unwrap();
-    let pid = (0..100).find_map(|_| {
+    let mut gitter = gitter.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    let command = (0..100).find_map(|_| {
         std::thread::sleep(std::time::Duration::from_millis(100));
-        fs::read_to_string(root.join("tool/pid")).ok().filter(|pid| pid.ends_with('\n'))
+        fs::read_to_string(pid).ok().filter(|pid| pid.ends_with('\n'))
     });
     // Not INT: it is ignored in jobs that a script runs in the background, and so in this test.
     Command::new("kill").args(["-TERM", &gitter.id().to_string()]).status().unwrap();
     assert!(!gitter.wait().unwrap().success());
-    assert!(ends(&pid.unwrap()));
+    assert!(ends(&command.expect("the command did not start")));
     assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+    fs::remove_file(pid).unwrap();
+}
+
+#[test]
+fn killing_gitter_also_ends_its_commands() {
+    let root = workspace("kill");
+    let pid = root.join("tool/pid");
+    for options in [&[][..], &["-j2"], &["--json"], &["--timeout", "1mi"]] {
+        let mut gitter = gitter_command(&root);
+        gitter
+            .args(options)
+            .args(["-f", "name:tool", "bash", "echo $$ > pid; exec sleep 60"]);
+        kill_ends_both(&mut gitter, &pid);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn killing_gitter_also_ends_git() {
+    let root = workspace("kill-git");
+    git(&root.join("tool"), &["remote", "add", "origin", "https://example.com/tool.git"]);
+    let metafile = "version = 1\n[[repos]]\npath = 'new'\nurl = 'https://example.com/new.git'\n";
+    fs::write(root.join(".gitter.meta.toml"), metafile).unwrap();
+    // In place of the real one, which would need a slow server.
+    let (bin, pid) = (root.join("bin"), root.join("pid"));
+    fs::create_dir(&bin).unwrap();
+    fs::write(bin.join("git"), "#!/bin/sh\necho $$ > \"$PID_FILE\"\nexec sleep 60\n").unwrap();
+    fs::set_permissions(bin.join("git"), fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
+    for args in [&["ls", "--fetch"][..], &["meta", "sync"]] {
+        let mut gitter = gitter_command(&root);
+        gitter.args(args).env("PATH", &path).env("PID_FILE", &pid);
+        kill_ends_both(&mut gitter, &pid);
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

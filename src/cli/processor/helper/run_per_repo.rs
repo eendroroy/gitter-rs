@@ -7,6 +7,7 @@ use crate::failed;
 use crate::print_warn;
 use crate::repository::properties::Properties;
 use crate::repository::repositories::Repositories;
+use crate::stop::start;
 use crate::style::reason;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
@@ -116,7 +117,8 @@ fn run_all(output: &OutputArgs, mut commands: Vec<Command>, runs: &mut [Run], sh
         // Directly on the terminal, where commands can also ask for input.
         for (index, mut command) in commands.into_iter().enumerate() {
             show.header(index, &runs[index].shown);
-            runs[index].state = state(&command.status());
+            let status = start(&mut command, false).and_then(|(mut child, _running)| child.wait());
+            runs[index].state = state(&status);
             if output.fail_fast && !runs[index].succeeded() {
                 break;
             }

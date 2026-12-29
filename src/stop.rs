@@ -27,11 +27,12 @@ mod system {
         }
     }
 
-    /// With `own_group`, the command gets a process group, which its programs share. `stop` needs that,
-    /// but then it cannot ask for something on the terminal.
+    /// Starts a command that ends if a signal ends gitter. With `own_group`, it gets a process group,
+    /// which the programs that it starts share, so they end too. `stop` needs that, but then none of
+    /// them can ask for something on the terminal.
     pub fn start(command: &mut Command, own_group: bool) -> io::Result<(Child, Running)> {
+        HANDLERS.get_or_init(pass_signals_on);
         if own_group {
-            HANDLERS.get_or_init(pass_signals_on);
             command.process_group(0);
         }
         // Locked until the command has its place, so that `end_all` does not miss it.
@@ -48,17 +49,24 @@ mod system {
     /// Asks all commands to end, and lets no more start. Only for right before `gitter` exits.
     pub fn end_all() {
         std::mem::forget(PLACES.lock());
-        ask_all_to_end();
+        ask_all_to_end(libc::SIGTERM);
     }
 
-    /// Also called in a signal handler.
-    fn ask_all_to_end() {
+    /// Because of `signal`. Also called in a signal handler.
+    fn ask_all_to_end(signal: libc::c_int) {
         for place in &RUNNING {
             let id = place.load(Ordering::SeqCst);
-            if id != 0 {
-                // SAFETY: only sends a signal, which is allowed in a signal handler.
-                unsafe { libc::kill(id, libc::SIGTERM) };
-            }
+            let signal = match signal {
+                _ if id == 0 => continue,
+                // Commands in the group of gitter already have it from the terminal, and a second
+                // one could keep them from cleaning up.
+                libc::SIGINT if id > 0 => continue,
+                // Which `nohup` can ignore.
+                libc::SIGHUP if id > 0 => libc::SIGHUP,
+                _ => libc::SIGTERM,
+            };
+            // SAFETY: only sends a signal, which is allowed in a signal handler.
+            unsafe { libc::kill(id, signal) };
         }
     }
 
@@ -73,7 +81,7 @@ mod system {
         }
     }
 
-    /// Ctrl-C goes to the group of gitter only, so the commands would go on without it.
+    /// `kill` ends only gitter, and Ctrl-C only its group, so commands would go on without it.
     fn pass_signals_on() {
         for signal in [libc::SIGINT, libc::SIGTERM, libc::SIGHUP, libc::SIGPIPE] {
             let handler = pass_on as extern "C" fn(libc::c_int);
@@ -88,7 +96,7 @@ mod system {
     }
 
     extern "C" fn pass_on(signal: libc::c_int) {
-        ask_all_to_end();
+        ask_all_to_end(signal);
         // SAFETY: ends gitter the way the signal does by default, once this returns.
         unsafe {
             libc::signal(signal, libc::SIG_DFL);

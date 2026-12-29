@@ -91,6 +91,14 @@ With `--jobs`, commands run in several repositories at the same time. The result
 - Commands get no input. Without `--jobs`, run those that may ask for something, such as a password.
 - Programs that use the whole computer by themselves, such as builds, may not get faster.
 
+## Stop `gitter`
+
+Ctrl-C stops `gitter` and the commands that run. So does `kill` on Linux and macOS, also from a service manager or a CI job: `gitter` passes it on to its commands. They then clean up by themselves, as Git does with its lock files. The next repositories are not started.
+
+- Programs that a command has started itself may go on after `kill`, if the command does not stop them. With [`--timeout`](#time-limit), they get the signal too.
+- `kill -INT` reaches only `gitter`, unless there is a `--timeout`. Use `kill` without an option.
+- `kill -9` cannot be passed on. On Windows, nothing is passed on if `gitter` is ended from outside.
+
 ## Exit status
 
 | Status | Meaning |

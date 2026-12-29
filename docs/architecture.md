@@ -43,7 +43,7 @@ exit status               1 if a command failed or a repository cannot be read
 | `help` | The topics of `gitter help`. |
 | `style`, `macros` | Colors, column widths, how a command line is shown, and the macros that print: `println!`, `eprintln!`, `print_error!` and `print_warn!`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
-| `stop.rs` | Knows which commands run now, to stop them after a time limit, or if `gitter` has to end. |
+| `stop.rs` | Starts commands and knows which of them run now, to stop them after a time limit, or if `gitter` has to end. On Unix, it passes signals such as the one of `kill` on to them. |
 
 The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The exceptions are `help`, which shows the options, and `placeholder` and `repository`, which need each other: placeholders show details of a repository, and a sort order can be a template.
 
