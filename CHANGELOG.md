@@ -24,6 +24,7 @@ What changed in each version of `gitter`, newest first.
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
 - `gitter list` and `gitter tidy` with `--failed` and `--fetch` fetch only in the projects in which the last command failed, no longer in all. With `--fetch`, a wrong `--sort` is now an error before anything is fetched.
 - `--fetch` with a `--filter` such as `name:api` or `dirty:` fetches only in the projects that match, so it is faster and does not warn about others. With `behind:` and others that fetching can change, it still fetches in all.
+- `--fetch` says `Fetching in 12 repositories ...` before it starts, instead of showing nothing for a while. This goes to standard error, and `--json` leaves it out.
 - `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
 
 ### Fixed

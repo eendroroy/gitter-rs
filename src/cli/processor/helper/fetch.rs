@@ -2,6 +2,7 @@ use super::command;
 use super::run_parallel::run_parallel;
 use super::run_per_repo::problem;
 use crate::cli::gitter::FetchArgs;
+use crate::eprintln;
 use crate::print_warn;
 use crate::repository::properties::shown_path;
 use crate::style::show_controls;
@@ -15,13 +16,15 @@ const JOBS: usize = 8;
 #[derive(Default)]
 pub struct Fetch {
     pub args: FetchArgs,
+    /// Without the note that it fetches, for `--json`.
+    pub quiet: bool,
     /// Repositories that the search may not find. Those that do not exist are left out.
     pub more: Vec<PathBuf>,
 }
 
 /// With `--fetch`, runs `git fetch` in the repositories that were `found` below `base`, and in
 /// `more`. One that fails is only a warning, as its details can still be shown.
-pub fn fetch(Fetch { args, more }: &Fetch, found: &[PathBuf], base: &Path) {
+pub fn fetch(Fetch { args, quiet, more }: &Fetch, found: &[PathBuf], base: &Path) {
     if !args.fetch {
         return;
     }
@@ -32,6 +35,11 @@ pub fn fetch(Fetch { args, more }: &Fetch, found: &[PathBuf], base: &Path) {
     let mut seen = HashSet::new();
     dirs.retain(|dir| common_with_remote(dir).is_some_and(|common| seen.insert(common)));
 
+    if !dirs.is_empty() && !quiet {
+        let count = dirs.len();
+        let word = if count == 1 { "repository" } else { "repositories" };
+        eprintln!("Fetching in {count} {word} ...");
+    }
     let commands: Vec<_> = dirs
         .iter()
         .map(|dir| {

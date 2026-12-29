@@ -68,8 +68,10 @@ fn tidy_deletes_only_what_is_merged_and_only_if_asked_to() {
     for args in [&["tidy"][..], &["-n", "tidy", "--delete"], &["tidy", "--fetch"]] {
         let (status, out, err) = gitter(&root, args);
         assert_eq!((status, out), (0, rows("delete", "keep  ")), "{args:?} {err}");
+        let fetching = args.contains(&"--fetch");
+        let note = if fetching { "Fetching in 1 repository ...\n" } else { "" };
         assert_eq!(
-            err,
+            err.strip_prefix(note).expect("the note"),
             "1 to delete, 1 to keep (dry run, nothing changed)\n  tip: `gitter tidy --delete` deletes them\n"
         );
         assert_eq!(branches(&work), all, "{args:?}");

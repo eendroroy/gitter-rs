@@ -67,6 +67,13 @@ The first line is the workspace, with its details if it is a repository itself. 
 gitter list --fetch --filter 'behind:'
 ```
 
+```text
+Fetching in 12 repositories ...
+./libs/api  dev   f2e91f8e  4 d  Ada Lovelace
+```
+
+The first line says that this can take a moment. It goes to standard error, and `--json` leaves it out.
+
 `--fetch` runs `git fetch` first, in the repositories that have a remote, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network, unless `fetch = true` is [a default](configuration.md#defaults-for-one-command) in your global configuration file. It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. With [`--failed`](options.md#run-again-where-it-failed), it fetches only where the last command failed. `gitter meta status` and [`gitter tidy`](#delete-finished-branches) have the same option.
 
 With `--filter`, it fetches only in the repositories that match, if the filter uses nothing but `name:`, `path:`, `branch:`, `remote:`, `label:`, `dirty:`, `language:`, `worktree:` or `bare:`. Fetching can change what the others compare, such as `behind:` or `active:`, so with one of these it fetches everywhere and then checks the filter.

@@ -19,7 +19,7 @@ find_repos                one search for each command, in this order:
    │  --failed            keep only those in which the last command failed
    │  read and filter     first what the filter needs, then the rest for those that match
    │  --fetch             for list, tidy and meta status: after the filter, or before it if
-   │                      fetching can change what the filter reads
+   │                      fetching can change what the filter reads; says so first
    │  sort, measure       the widths of the columns
    ▼
 placeholder               fill in {_name_} and the others

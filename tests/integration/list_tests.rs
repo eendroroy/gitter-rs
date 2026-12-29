@@ -470,10 +470,17 @@ mod long {
         assert_eq!(out, "");
         // Fetched before the filter looks.
         let (status, out, err) = gitter(&root, &[&list[..], &["--fetch"]].concat());
-        assert_eq!((status, out.trim(), err.as_str()), (0, "./work 1", ""));
+        assert_eq!(
+            (status, out.trim(), err.as_str()),
+            (0, "./work 1", "Fetching in 3 repositories ...\n")
+        );
 
         let (status, _, err) = gitter(&root, &["-j2", "--timeout", "1mi", "ls", "--fetch"]);
-        assert_eq!((status, err.as_str()), (0, ""));
+        assert_eq!((status, err.as_str()), (0, "Fetching in 3 repositories ...\n"));
+        let one = ["ls", "--fetch", "-f", "name:work"];
+        assert_eq!(gitter(&root, &one).2, "Fetching in 1 repository ...\n");
+        // It has no remote.
+        assert_eq!(gitter(&root, &["ls", "--fetch", "-f", "name:first"]).2, "");
         let (status, _, err) = gitter(&root, &["-j2", "ls"]);
         assert!(status == 2 && err.contains("meta sync and --fetch"), "{err}");
         fs::remove_dir_all(root).unwrap();
@@ -488,12 +495,18 @@ mod long {
         let (status, out, err) = gitter(&root, &["ls", "--fetch", "--json"]);
         let list: serde_json::Value = serde_json::from_str(&out).unwrap();
         assert_eq!((status, list.as_array().unwrap().len(), err.as_str()), (0, 4, warning));
+        assert_eq!(gitter(&root, &["meta", "dump"]).0, 0);
+        assert_eq!(gitter(&root, &["meta", "--fetch", "--json"]).2, warning);
+        let note = "Fetching in 3 repositories ...\n";
+        assert!(gitter(&root, &["tidy", "--fetch"]).2.starts_with(note));
+        assert!(gitter(&root, &["meta", "--fetch"]).2.starts_with(note));
 
         // With a remote that does not answer, it takes no longer than the limit.
         git(&root.join("other"), &["config", "remote.origin.uploadpack", "sleep 60;"]);
         git(&root.join("other"), &["remote", "set-url", "origin", "../remote.git"]);
         let (status, _, err) = gitter(&root, &["--timeout", "1s", "ls", "--fetch"]);
-        assert_eq!((status, err.as_str()), (0, "warning: ./other not fetched: stopped after 1s\n"));
+        let warning = "warning: ./other not fetched: stopped after 1s\n";
+        assert_eq!((status, err), (0, format!("{note}{warning}")));
 
         // An invalid filter stops before anything is fetched.
         let (status, _, err) = gitter(&root, &["ls", "--fetch", "-f", "nothing:x"]);

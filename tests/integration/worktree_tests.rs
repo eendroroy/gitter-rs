@@ -95,7 +95,7 @@ fn commands_run_in_worktrees_only_if_asked_to() {
     let pack = format!("echo x >> '{}'; git-upload-pack", log.display());
     git(&root.join("ws/api"), &["config", "remote.origin.uploadpack", &pack]);
     let (status, _, err) = gitter(&root, &["ls", "--worktrees", "--fetch"]);
-    assert_eq!((status, err.as_str()), (0, ""));
+    assert_eq!((status, err.as_str()), (0, "Fetching in 1 repository ...\n"));
     assert_eq!(fs::read_to_string(log).unwrap(), "x\n");
     fs::remove_dir_all(root).unwrap();
 }

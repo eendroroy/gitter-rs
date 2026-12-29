@@ -26,6 +26,7 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     let to_fetch = chosen.as_ref().unwrap_or(&recorded);
     let fetch = Fetch {
         args: args.fetch,
+        quiet: args.json,
         more: to_fetch.iter().map(|meta| base.join(&meta.path)).collect(),
     };
     let found = find_repos_with(repo, file, fetch, false, Needed::NONE).await;

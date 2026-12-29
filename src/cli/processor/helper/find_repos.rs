@@ -2,7 +2,7 @@ use super::fetch::{Fetch, fetch};
 use super::or_exit::{
     directory_or_exit, filter_or_exit, last_failed_or_exit, repo_dirs_or_exit, sort_or_exit,
 };
-use crate::cli::gitter::{FetchArgs, RepoArgs};
+use crate::cli::gitter::RepoArgs;
 use crate::directory::find_repo_dirs::Unopened;
 use crate::eprintln;
 use crate::meta::store;
@@ -17,18 +17,17 @@ use std::path::{Path, PathBuf};
 /// `extra` lists the properties the caller needs beyond the sort template, and beyond the info
 /// template if `info` says that its line is shown. Some of them take time, such as `{_dirty_}`.
 pub async fn find_repos(repo: &RepoArgs, info: bool, extra: Needed) -> Repositories {
-    fetch_and_find_repos(repo, FetchArgs::default(), info, extra).await
+    fetch_and_find_repos(repo, Fetch::default(), info, extra).await
 }
 
 /// `find_repos` for a command that has `--fetch`.
 pub async fn fetch_and_find_repos(
     repo: &RepoArgs,
-    args: FetchArgs,
+    fetch: Fetch,
     info: bool,
     extra: Needed,
 ) -> Repositories {
     let metafile = store::resolve(&repo.directory, &None);
-    let fetch = Fetch { args, ..Default::default() };
     let repos = find_repos_with(repo, &metafile, fetch, info, extra).await;
     for Unreadable { props, reason } in &repos.undecided {
         warn_undecided(&props.shown_repo(), reason);

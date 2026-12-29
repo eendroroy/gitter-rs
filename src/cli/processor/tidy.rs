@@ -1,4 +1,4 @@
-use super::helper::{command, fetch_and_find_repos, note_if_none};
+use super::helper::{Fetch, command, fetch_and_find_repos, note_if_none};
 use super::report::{Columns, Mark, Report};
 use crate::cli::gitter::{RepoArgs, TidyArgs};
 use crate::eprintln;
@@ -9,7 +9,11 @@ use git2::Repository;
 use std::path::Path;
 
 pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
-    let repos = fetch_and_find_repos(repo, args.fetch, false, Needed::NONE).await;
+    let fetch = Fetch {
+        args: args.fetch,
+        ..Default::default()
+    };
+    let repos = fetch_and_find_repos(repo, fetch, false, Needed::NONE).await;
     note_if_none(repo, &repos);
     if repos.props.is_empty() && repos.unreadable.is_empty() {
         return;
