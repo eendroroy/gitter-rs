@@ -219,13 +219,12 @@ The line that is shown is built without passwords, but the command needs the rea
 A command that works on repositories does this, in this order:
 
 1. Refuse wrong combinations of options, if clap cannot.
-2. `fetch`, if it has `--fetch`.
-3. `find_repos`: search, filter, sort and measure. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
-4. With `--json`, print and return, without notes or totals.
-5. `note_if_none`, which says why there is nothing.
-6. Do the work, and collect failures.
-7. Print the rows, then the totals with `summary`.
-8. Exit with status 1 if there are problems.
+2. `find_repos`: search, filter, sort and measure. With `--fetch`, it is `fetch_and_find_repos`, which also fetches at the right moment. Search only once. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
+3. With `--json`, print and return, without notes or totals.
+4. `note_if_none`, which says why there is nothing.
+5. Do the work, and collect failures.
+6. Print the rows, then the totals with `summary`.
+7. Exit with status 1 if there are problems.
 
 ## Add a command
 

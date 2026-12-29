@@ -173,7 +173,7 @@ gitter ls --failed
 gitter --failed pull
 ```
 
-It is about the last run of `git`, `exec`, `bash` or `script` in the same workspace directory, whatever the command was. `gitter` says when that was. A run without failures leaves nothing to repeat, and `gitter --failed` is then an error, instead of running everywhere. A dry run, `list` and `meta` do not count as a run, so use `gitter ls --failed` to look at the repositories first.
+It is about the last run of `git`, `exec`, `bash` or `script` in the same workspace directory, whatever the command was. `gitter` says when that was. A run without failures leaves nothing to repeat, and `gitter --failed` is then an error, instead of running everywhere. A dry run, `list` and `meta` do not count as a run, so use `gitter ls --failed` to look at the repositories first. With `--fetch`, `list` and `tidy` then fetch only in these.
 
 `--failed` works together with `--filter`. Repositories that the filter leaves out then are still remembered. The paths are saved in `$XDG_STATE_HOME/gitter`, or else in `~/.local/state/gitter` on Linux and macOS and `%LOCALAPPDATA%\gitter` on Windows, never in the workspace.
 

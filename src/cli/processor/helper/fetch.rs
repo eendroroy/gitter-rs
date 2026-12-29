@@ -1,8 +1,7 @@
 use super::command;
-use super::or_exit::{directory_or_exit, filter_or_exit, repo_dirs_or_exit};
 use super::run_parallel::run_parallel;
 use super::run_per_repo::problem;
-use crate::cli::gitter::{FetchArgs, RepoArgs};
+use crate::cli::gitter::FetchArgs;
 use crate::print_warn;
 use crate::repository::properties::shown_path;
 use crate::style::show_controls;
@@ -12,20 +11,21 @@ use std::process::Stdio;
 
 const JOBS: usize = 8;
 
-/// With `--fetch`, runs `git fetch` in the repositories of the workspace and in those at `more`
-/// that exist. In all of them, as a filter such as `behind:` needs what this gets. One that fails
-/// is only a warning, as its details can still be shown.
-pub fn fetch(repo: &RepoArgs, args: &FetchArgs, more: impl IntoIterator<Item = PathBuf>) {
+/// What to fetch before anything is read. By default, nothing.
+#[derive(Default)]
+pub struct Fetch {
+    pub args: FetchArgs,
+    /// Repositories that the search may not find. Those that do not exist are left out.
+    pub more: Vec<PathBuf>,
+}
+
+/// With `--fetch`, runs `git fetch` in the repositories that were `found` below `base`, and in
+/// `more`. One that fails is only a warning, as its details can still be shown.
+pub fn fetch(Fetch { args, more }: Fetch, found: &[PathBuf], base: &Path) {
     if !args.fetch {
         return;
     }
-    // Stops here if the filter is invalid, and not only after all the work.
-    let _ = filter_or_exit(repo);
-
-    let base = directory_or_exit(repo);
-    // `find_repos` searches again, and tells about directories that cannot be opened.
-    let mut dirs = repo_dirs_or_exit(repo, &base).repositories;
-    dirs.extend(more);
+    let mut dirs = [found, &more].concat();
     dirs.sort();
     dirs.dedup();
     // Linked worktrees share what is fetched, so once is enough, and more would wait for a lock.
@@ -51,7 +51,7 @@ pub fn fetch(repo: &RepoArgs, args: &FetchArgs, more: impl IntoIterator<Item = P
                 .find_map(|line| line.strip_prefix("fatal: ").or(line.strip_prefix("error: ")))
                 .filter(|_| finished.status.is_ok())
                 .unwrap_or(&problem);
-            print_warn!("{} not fetched: {}", shown(&dirs[index], &base), show_controls(reason));
+            print_warn!("{} not fetched: {}", shown(&dirs[index], base), show_controls(reason));
         }
     });
 }

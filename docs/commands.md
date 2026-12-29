@@ -67,7 +67,7 @@ The first line is the workspace, with its details if it is a repository itself. 
 gitter list --fetch --filter 'behind:'
 ```
 
-`--fetch` runs `git fetch` in all repositories that have a remote before it reads anything, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network, unless `fetch = true` is [a default](configuration.md#defaults-for-one-command) in your global configuration file. It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. `gitter meta status` and [`gitter tidy`](#delete-finished-branches) have the same option.
+`--fetch` runs `git fetch` in all repositories that have a remote before it reads anything, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network, unless `fetch = true` is [a default](configuration.md#defaults-for-one-command) in your global configuration file. It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. With [`--failed`](options.md#run-again-where-it-failed), it fetches only where the last command failed. `gitter meta status` and [`gitter tidy`](#delete-finished-branches) have the same option.
 
 ```sh
 gitter list --json

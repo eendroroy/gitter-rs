@@ -11,9 +11,10 @@ mod show_json;
 mod show_text;
 
 pub use command::command;
-pub use fetch::fetch;
+pub use fetch::Fetch;
 pub use find_repos::{
-    find_repos, find_repos_with, note_if_none, warn_undecided, warn_unknown_placeholders,
+    fetch_and_find_repos, find_repos, find_repos_with, note_if_none, warn_undecided,
+    warn_unknown_placeholders,
 };
 pub use or_exit::{directory_or_exit, filter_or_exit};
 pub use render_args::render_template_args;

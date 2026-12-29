@@ -502,6 +502,56 @@ mod long {
     }
 
     #[test]
+    fn only_what_failed_is_fetched_with_failed() {
+        let root = behind("fetch-failed");
+        git(&root.join("other"), &["remote", "set-url", "origin", "../gone.git"]);
+        let failing = ["exec", "-q", "sh", "-c", "test {_name_} != work"];
+        assert_eq!(gitter(&root, &failing).0, 1);
+
+        for command in [&["ls", "-t", "{_repo_} {_behind_}"][..], &["tidy"]] {
+            let (status, _, err) = gitter(&root, &[&["--failed"], command, &["--fetch"]].concat());
+            assert!(status == 0 && err.contains("Only where a command failed"), "{err}");
+            assert!(!err.contains("not fetched"), "{command:?}: {err}");
+        }
+        let (_, out, _) = gitter(&root, &["--failed", "ls", "-t", "{_repo_} {_behind_}"]);
+        assert_eq!(out, "./work 1\n");
+        // Without it, there would be a warning.
+        assert!(gitter(&root, &["ls", "--fetch"]).2.contains("./other not fetched"));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_fetched_if_the_command_cannot_go_on() {
+        let root = behind("fetch-stops");
+        git(&root.join("other"), &["remote", "set-url", "origin", "../gone.git"]);
+        fs::write(root.join(".gitter.meta.toml"), "not a metafile").unwrap();
+        for (args, code) in [
+            (&["ls", "--sort", "nothing"][..], 2),
+            (&["ls", "-f", "label:x"], 1), // which needs the metafile
+            (&["ls", "--failed"], 1),      // no command has failed yet
+            (&["meta"], 1),
+        ] {
+            let (status, out, err) = gitter(&root, &[args, &["--fetch"]].concat());
+            assert_eq!((status, out.as_str()), (code, ""), "{args:?}: {err}");
+            assert!(err.starts_with("error: ") && !err.contains("fetched"), "{args:?}: {err}");
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn meta_status_also_fetches_what_the_search_does_not_find() {
+        let root = behind("fetch-deep");
+        fs::create_dir_all(root.join("a/b/c")).unwrap();
+        fs::rename(root.join("work"), root.join("a/b/c/work")).unwrap();
+        let url = root.join("remote.git");
+        git(&root.join("a/b/c/work"), &["remote", "set-url", "origin", url.to_str().unwrap()]);
+        assert_eq!(gitter(&root, &["-d4", "meta", "dump"]).0, 0);
+        let (_, out, err) = gitter(&root, &["meta", "--fetch", "-f", "behind:"]);
+        assert!(out.contains("./a/b/c/work") && !err.contains("warning"), "{out}{err}");
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn meta_status_can_fetch_first() {
         for args in [
             &["meta", "--fetch"][..],

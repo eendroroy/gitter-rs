@@ -1,6 +1,8 @@
 use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, ListArgs, RepoArgs};
-use crate::cli::processor::helper::{fetch, find_repos, note_if_none, warn_unknown_placeholders};
+use crate::cli::processor::helper::{
+    fetch_and_find_repos, note_if_none, warn_unknown_placeholders,
+};
 use crate::cli::processor::print::{print_details, print_info_line, print_tree, to_json};
 use crate::print_warn;
 use crate::println;
@@ -9,9 +11,9 @@ use crate::repository::repositories::Unreadable;
 use crate::style::Palette;
 
 pub async fn list(repo: &RepoArgs, args: &ListArgs) {
-    fetch(repo, &args.fetch, []);
     let needed = if args.json || args.long { Needed::ALL } else { Needed::NONE };
-    let repos = find_repos(repo, needed == Needed::NONE, needed).await;
+    let info = needed == Needed::NONE;
+    let repos = fetch_and_find_repos(repo, args.fetch, info, needed).await;
     // Only a warning, as the others can still be shown.
     for Unreadable { props, reason } in &repos.unreadable {
         print_warn!("{} {reason}", props.shown_repo());

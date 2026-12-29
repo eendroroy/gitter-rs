@@ -1,7 +1,8 @@
+use super::fetch::{Fetch, fetch};
 use super::or_exit::{
     directory_or_exit, filter_or_exit, last_failed_or_exit, repo_dirs_or_exit, sort_or_exit,
 };
-use crate::cli::gitter::RepoArgs;
+use crate::cli::gitter::{FetchArgs, RepoArgs};
 use crate::directory::find_repo_dirs::Unopened;
 use crate::eprintln;
 use crate::meta::store;
@@ -16,8 +17,19 @@ use std::path::{Path, PathBuf};
 /// `extra` lists the properties the caller needs beyond the sort template, and beyond the info
 /// template if `info` says that its line is shown. Some of them take time, such as `{_dirty_}`.
 pub async fn find_repos(repo: &RepoArgs, info: bool, extra: Needed) -> Repositories {
+    fetch_and_find_repos(repo, FetchArgs::default(), info, extra).await
+}
+
+/// `find_repos` for a command that has `--fetch`.
+pub async fn fetch_and_find_repos(
+    repo: &RepoArgs,
+    args: FetchArgs,
+    info: bool,
+    extra: Needed,
+) -> Repositories {
     let metafile = store::resolve(&repo.directory, &None);
-    let repos = find_repos_with(repo, &metafile, info, extra).await;
+    let fetch = Fetch { args, ..Default::default() };
+    let repos = find_repos_with(repo, &metafile, fetch, info, extra).await;
     for Unreadable { props, reason } in &repos.undecided {
         warn_undecided(&props.shown_repo(), reason);
     }
@@ -29,11 +41,12 @@ pub fn warn_undecided(path: &str, reason: &str) {
     print_warn!("{path} {reason}, so the filter cannot be checked");
 }
 
-/// `find_repos` with the labels from another metafile than the one of the workspace. Leaves it to
-/// the caller to tell which repositories are `undecided`.
+/// `fetch_and_find_repos` with the labels from another metafile than the one of the workspace.
+/// Leaves it to the caller to tell which repositories are `undecided`.
 pub async fn find_repos_with(
     repo: &RepoArgs,
     metafile: &Path,
+    to_fetch: Fetch,
     info: bool,
     extra: Needed,
 ) -> Repositories {
@@ -56,6 +69,10 @@ pub async fn find_repos_with(
     } else {
         Labels::new()
     };
+
+    // After all that can stop the command, and before anything is read. Not only where the filter
+    // matches, as `behind:` needs what this gets.
+    fetch(to_fetch, &repositories, &base_path);
 
     let mut repos =
         Repositories::new(repositories, &base_path, filter.as_ref(), display, labels).await;

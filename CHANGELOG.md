@@ -22,6 +22,7 @@ What changed in each version of `gitter`, newest first.
 - **Breaking:** addresses in `gitter list --json`, `gitter meta --json` and `gitter meta list --json`, and the `command` in the results of `--json`, no longer have passwords. For `https`, they do not have the name before the `@` either.
 - `gitter meta list --json` also has `clone`, which is `null` unless the metafile sets it.
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
+- `gitter list` and `gitter tidy` with `--failed` and `--fetch` fetch only in the projects in which the last command failed, no longer in all. With `--fetch`, a wrong `--sort` is now an error before anything is fetched.
 - `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
 
 ### Fixed

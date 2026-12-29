@@ -13,10 +13,15 @@ command line
 main.rs                   merge options given before and after the command, choose a processor
    ▼
 cli/processor             one function per command
-   │
-   ├─ directory           find repositories, follow .gitterignore, note what cannot be opened
-   ├─ repository          read details, filter, sort, measure the columns
-   ├─ placeholder         fill in {_name_} and the others
+   ▼
+find_repos                one search for each command, in this order:
+   │  search              follow .gitterignore, warn about what cannot be opened
+   │  --failed            keep only those in which the last command failed
+   │  --fetch             fetch in what is left, for list, tidy and meta status
+   │  read and filter     first what the filter needs, then the rest for those that match
+   │  sort, measure       the widths of the columns
+   ▼
+placeholder               fill in {_name_} and the others
    ▼
 run_per_repo              run the command in each repository, directly or captured
    │
@@ -27,6 +32,8 @@ exit status               1 if a command failed or a repository cannot be read
 ```
 
 `git`, `exec`, `bash` and `script` differ only in the command they build. Each passes a closure to `run_per_repo`, which returns the command as it is shown and the one to run. `list` prints the details directly, and `meta` works with the metafile.
+
+Everything that can stop the command, such as an invalid filter or sort order, is checked before `find_repos` fetches. `meta status` also fetches in recorded repositories that the search does not find, for example because they are too deep.
 
 ## Modules
 

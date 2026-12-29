@@ -1,7 +1,7 @@
 use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::address::without_password;
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
-use crate::cli::processor::helper::{directory_or_exit, fetch, find_repos_with, warn_undecided};
+use crate::cli::processor::helper::{Fetch, directory_or_exit, find_repos_with, warn_undecided};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{Metadata, same_url};
 use crate::println;
@@ -9,7 +9,7 @@ use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
 use crate::repository::needed::Needed;
 use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
-use crate::repository::repositories::Unreadable;
+use crate::repository::repositories::{Repositories, Unreadable};
 use crate::style::one_line;
 use serde_json::json;
 use std::collections::HashSet;
@@ -18,10 +18,14 @@ use std::path::Path;
 pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
     let recorded = load_or_fail(file).repos;
     let base = directory_or_exit(repo);
-    let recorded_dirs = recorded.iter().map(|meta| base.join(&meta.path));
-    fetch(repo, &args.fetch, recorded_dirs);
+    let fetch = Fetch {
+        args: args.fetch,
+        more: recorded.iter().map(|meta| base.join(&meta.path)).collect(),
+    };
+    // Before `matching`, as the filter needs what this fetches.
+    let found = find_repos_with(repo, file, fetch, false, Needed::NONE).await;
     let repos = matching(repo, &recorded);
-    let untracked = find_untracked(repo, file, &recorded, &base).await;
+    let untracked = untracked(&found, &recorded, &base);
 
     if args.json {
         print_json(&repos, &untracked, &base);
@@ -76,15 +80,9 @@ fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
     }
 }
 
-/// Paths of the repositories in the workspace that are not recorded.
-async fn find_untracked(
-    repo: &RepoArgs,
-    file: &Path,
-    recorded: &[Metadata],
-    base: &Path,
-) -> Vec<String> {
+/// Paths of the repositories that were `found` in the workspace, but are not recorded.
+fn untracked(found: &Repositories, recorded: &[Metadata], base: &Path) -> Vec<String> {
     let known: HashSet<&str> = recorded.iter().map(|m| m.path.as_str()).collect();
-    let found = find_repos_with(repo, file, false, Needed::NONE).await;
     let untracked = |props: &Properties| {
         let path = props.repo_path.strip_prefix(base).ok()?.to_string_lossy().into_owned();
         (!path.is_empty() && !known.contains(path.as_str())).then_some(path)

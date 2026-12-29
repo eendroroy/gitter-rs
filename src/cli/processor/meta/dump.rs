@@ -1,7 +1,7 @@
 use super::{fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
-use crate::cli::processor::helper::{directory_or_exit, find_repos_with};
+use crate::cli::processor::helper::{Fetch, directory_or_exit, find_repos_with};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
@@ -26,7 +26,8 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     }
 
     let mut skipped = Vec::new();
-    let found = find_repos_with(repo, file, false, Needed::REMOTE | Needed::BRANCH).await;
+    let found =
+        find_repos_with(repo, file, Fetch::default(), false, Needed::REMOTE | Needed::BRANCH).await;
     for status in found.props.iter() {
         let Ok(relative) = status.repo_path.strip_prefix(&base) else {
             continue;
