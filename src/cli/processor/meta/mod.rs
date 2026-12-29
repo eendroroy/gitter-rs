@@ -8,6 +8,7 @@ mod remove;
 mod status;
 mod sync;
 
+use crate::address::without_password;
 use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::{directory_or_exit, filter_or_exit, warn_undecided};
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
@@ -60,7 +61,24 @@ fn warn(message: impl std::fmt::Display) {
 }
 
 fn load_or_fail(path: &Path) -> MetaFile {
-    store::load(path).unwrap_or_else(|e| fail(e))
+    let data = store::load(path).unwrap_or_else(|e| fail(e));
+    warn_passwords(&data);
+    data
+}
+
+/// `sync` still uses such an address, so this does not remove it.
+fn warn_passwords(data: &MetaFile) {
+    let with = data.repos.iter().filter(|meta| meta.shown_url() != meta.url);
+    let paths: Vec<_> = with.map(|meta| shown_path(&meta.path)).collect();
+    if !paths.is_empty() {
+        let tip = tip(
+            "`gitter meta dump` removes it. If other people can read the file, change the password",
+        );
+        warn(format!(
+            "the metafile has a name or password in the address of {}{tip}",
+            paths.join(", ")
+        ));
+    }
 }
 
 fn write_or_fail(path: &Path, data: &MetaFile) {
@@ -166,6 +184,7 @@ fn no_rows(recorded: usize) -> String {
 }
 
 fn wrong_remote(actual: &str, expected: &str) -> String {
+    let (actual, expected) = (&without_password(actual), &without_password(expected));
     if actual.is_empty() {
         format!("no remote, expected {expected}")
     } else {

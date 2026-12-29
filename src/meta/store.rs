@@ -22,7 +22,7 @@ pub fn load(path: &Path) -> Result<MetaFile, String> {
         _ => format!("cannot read metafile {}: {}", path.display(), reason(&e)),
     })?;
     let data: MetaFile = toml::from_str(&content).map_err(|e| {
-        format!("invalid metafile {}: {}", path.display(), show_controls(e.to_string().trim_end()))
+        format!("invalid metafile {}: {}", path.display(), show_controls(&mistake(&content, &e)))
     })?;
     if data.version > META_VERSION {
         return Err(format!(
@@ -37,6 +37,17 @@ pub fn load(path: &Path) -> Result<MetaFile, String> {
             .map_err(|e| format!("invalid metafile {}: {}", path.display(), e))?;
     }
     Ok(data)
+}
+
+/// The message of an error, which quotes the line: not if that could have a password.
+fn mistake(content: &str, error: &toml::de::Error) -> String {
+    let text = error.to_string();
+    if !(text.contains("://") && text.contains('@')) {
+        return text.trim_end().to_string();
+    }
+    let start = error.span().map_or(0, |span| span.start);
+    let line = content.bytes().take(start).filter(|byte| *byte == b'\n').count() + 1;
+    format!("line {line}: {}", error.message())
 }
 
 /// Loads the metafile, or starts an empty one when it does not exist yet.

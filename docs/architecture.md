@@ -63,6 +63,8 @@ Its defaults count at once, so `refuse_unsafe_defaults` in `config/defaults.rs` 
 
 Names, commit messages and addresses of a repository can have control characters too. `Properties` keeps them, as commands, filters and JSON need the real values. `Properties::shown` is a copy without them for output that people read, and is also what the columns are measured with.
 
+An address can have a password. `without_password` in `src/address.rs` removes it. `Properties::shown` and the JSON of `list` use it, and so does `Metadata::new`, for the metafile. Commands get their arguments from the real properties, while the line after `$` is built from `Properties::without_passwords`. For a metafile that has a password already, `Metadata::shown_url` is the address for output.
+
 A metafile can come from someone else too. `Metadata::validate` refuses paths outside the workspace, control characters, and values that Git would read as options, `CloneKind` allows only fixed words for how to clone, and `check_target` refuses to clone through a symbolic link or into a Git directory.
 
 `tests/integration/security_tests.rs` tests these. Add to it if you change how placeholders are filled in, what is cloned, or what people see.

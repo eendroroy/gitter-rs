@@ -44,7 +44,7 @@ gitter list --long
   user      Ada Lovelace <ada@example.com>
 ```
 
-`commit`, `author` and `date` describe the latest commit, and `user` is the name and email that Git would use for a new one. Every remote has a line, with its push URL if that is another one. Contributors are the authors of the commits in the current branch, told apart by email; a `.mailmap` file joins the addresses of one person. `code` counts the lines of code per language in the working tree, without empty lines, comments and ignored files. `status` also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone. A value that the repository does not have is shown as `-`. `--sort` and `--filter` work as usual, while `--info-template` and `--align` make no difference.
+`commit`, `author` and `date` describe the latest commit, and `user` is the name and email that Git would use for a new one. Every remote has a line, with its push URL if that is another one. Addresses are shown without [passwords](metafile.md#passwords). Contributors are the authors of the commits in the current branch, told apart by email; a `.mailmap` file joins the addresses of one person. `code` counts the lines of code per language in the working tree, without empty lines, comments and ignored files. `status` also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone. A value that the repository does not have is shown as `-`. `--sort` and `--filter` work as usual, while `--info-template` and `--align` make no difference.
 
 ```sh
 gitter list --tree
@@ -73,7 +73,7 @@ gitter list --fetch --filter 'behind:'
 gitter list --json
 ```
 
-`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, without the `./` of the other output, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. `commit.time` is in the local time zone, and `commit.timestamp` has the same time in seconds since 1970. `size` is a text for people, and `size_bytes` the same as a number. `languages` lists every language with its lines of code, and `language` is the first of them. `--json` and `--long` also read all files and the whole history to count lines, commits and contributors, so they can be slower than a plain list.
+`--json` prints an array with every repository property; absent values are `null`. `branch` is `null` when HEAD is detached (`detached` is `true`) or the repository has no commits (`detached` is `false`). `path` is relative to the working directory, without the `./` of the other output, and `.` for a repository that is the working directory itself. `remotes` lists every remote, `remote` only the first by name. Their addresses have no [passwords](metafile.md#passwords). `commit.time` is in the local time zone, and `commit.timestamp` has the same time in seconds since 1970. `size` is a text for people, and `size_bytes` the same as a number. `languages` lists every language with its lines of code, and `language` is the first of them. `--json` and `--long` also read all files and the whole history to count lines, commits and contributors, so they can be slower than a plain list.
 
 ## Run Git commands
 
@@ -233,7 +233,7 @@ gitter exec --json cargo test
 ]
 ```
 
-There is an entry for each repository, in the usual order. `path` is the one of `list --json`. `status` is the exit status. It is `null` if there is none, and `error` then says why: `not started: …`, `signal 9 (SIGKILL)`, or `skipped` after a failure with `--fail-fast`. With `--dry-run`, both are `null`. With `--quiet`, `stdout` is `null`. Bytes that are not UTF-8 are replaced by `\ufffd`.
+There is an entry for each repository, in the usual order. `path` is the one of `list --json`. `command` has no [passwords](metafile.md#passwords) from addresses that placeholders filled in. `status` is the exit status. It is `null` if there is none, and `error` then says why: `not started: …`, `signal 9 (SIGKILL)`, or `skipped` after a failure with `--fail-fast`. With `--dry-run`, both are `null`. With `--quiet`, `stdout` is `null`. Bytes that are not UTF-8 are replaced by `\ufffd`.
 
 A repository that `gitter` [cannot open](options.md#exit-status) has its entry at the end. `error` has the reason, also with `--dry-run`, and everything else but `path` is `null`.
 

@@ -13,7 +13,7 @@ pub async fn bash(repo: &RepoArgs, cmd: &OutputArgs, opts: &BashArgs) {
     let bin = "bash";
 
     run_per_repo(repo, cmd, &repos, |status| {
-        let rendered = render_placeholders(&args, status);
+        let rendered = render_placeholders(&args, &status.without_passwords());
         let shown = command_line(bin, &["-c", &rendered]);
         let (code, env) = render_shell(&args, Shell::Bash, status);
         let mut command = command(bin, ["-c", code.as_str()], &status.repo_path);

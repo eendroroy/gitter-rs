@@ -1,7 +1,8 @@
-use crate::support::{git, gitter_command_for, temp_dir};
+use crate::support::{git, gitter_command, gitter_command_for, init, outcome, temp_dir};
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::Output;
+use std::process::{Output, Stdio};
 
 fn workspace(name: &str) -> PathBuf {
     let root = temp_dir(&format!("sec-{name}"));
@@ -463,4 +464,177 @@ fn meta_dump_never_writes_what_cannot_be_read_again() {
     let output = gitter(&ws, &["meta", "list"]);
     assert_eq!(String::from_utf8(output.stdout).unwrap(), "./good  -  x\n");
     fs::remove_dir_all(root).unwrap();
+}
+
+const WITH_PASSWORD: &str = "https://user:hunter2@example.com/one.git";
+const WITHOUT_PASSWORD: &str = "https://example.com/one.git";
+
+/// A workspace with the repository `one`, whose remote has a password in its address.
+fn password_workspace(name: &str) -> PathBuf {
+    let root = workspace(name).join("ws");
+    init(&root.join("one"));
+    git(&root.join("one"), &["commit", "-q", "--allow-empty", "-m", "one"]);
+    git(&root.join("one"), &["remote", "add", "origin", WITH_PASSWORD]);
+    git(&root.join("one"), &["config", "remote.origin.pushurl", "https://hunter2@example.com/p"]);
+    root
+}
+
+fn metafile(root: &Path) -> PathBuf {
+    root.join(".gitter.meta.toml")
+}
+
+/// `gitter` in `root`, which must not print the password.
+fn without_password(root: &Path, args: &[&str]) -> (i32, String, String) {
+    let (status, out, err) = outcome(gitter_command(root).args(args));
+    assert!(!out.contains("hunter2") && !err.contains("hunter2"), "{args:?}: {out}{err}");
+    (status, out, err)
+}
+
+#[test]
+fn passwords_in_addresses_are_not_shown() {
+    let root = password_workspace("password-shown");
+    let script = root.parent().unwrap().join("s.sh");
+    fs::write(&script, "true\n").unwrap();
+    let script = script.to_str().unwrap();
+    for args in [
+        &["ls", "-t", "{_remote:f_}"][..],
+        &["ls", "--long"],
+        &["ls", "--json"],
+        &["ls", "--tree", "-t", "{_remote:f_}"],
+        &["-n", "git", "ls-remote", "{_remote:f_}"],
+        &["-n", "exec", "echo", "{_remote:f_}"],
+        &["-n", "bash", "echo {_remote:f_}"],
+        &["-n", "script", script, "--", "{_remote:f_}"],
+        &["-n", "script", "-P", script, "--", "{_remote:f_}"],
+        &["--json", "-n", "exec", "echo", "{_remote:f_}"],
+    ] {
+        let (status, out, _) = without_password(&root, args);
+        assert!(status == 0 && out.contains(WITHOUT_PASSWORD), "{args:?}: {out}");
+    }
+    let (_, out, _) = without_password(&root, &["ls", "-t", "{_remote:p_}"]);
+    assert_eq!(out, "https://example.com/p\n");
+    fs::remove_dir_all(root.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn commands_and_filters_get_the_real_address() {
+    let root = password_workspace("password-real");
+    let echo = ["--plain", "-f", "remote:+hunter2+", "exec", "echo", "{_remote:f_}"];
+    let (status, out, _) = outcome(gitter_command(&root).args(echo));
+    assert_eq!((status, out.trim()), (0, WITH_PASSWORD));
+    let (status, out, _) =
+        outcome(gitter_command(&root).args(["--plain", "bash", "echo {_remote:f_}"]));
+    assert_eq!((status, out.trim()), (0, WITH_PASSWORD));
+    fs::remove_dir_all(root.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn meta_never_saves_a_password() {
+    let root = password_workspace("password-saved");
+    let saved = || fs::read_to_string(metafile(&root)).unwrap();
+    let (status, out, _) = without_password(&root, &["meta", "dump"]);
+    assert_eq!(status, 0);
+    assert!(out.contains(WITHOUT_PASSWORD) && saved().contains(WITHOUT_PASSWORD), "{out}");
+
+    // The repository still has the password, which makes no difference.
+    let (status, out, err) = without_password(&root, &["meta"]);
+    assert_eq!((status, err.as_str()), (0, "1 ok\n"), "{out}");
+
+    // Without a path in the address, the name must not come from the password either.
+    for url in ["https://user:hunter2@example.com/two.git", "https://hunter2@three.example.com"] {
+        let (status, _, err) = without_password(&root, &["meta", "add", url]);
+        assert!(status == 0 && err.contains("without the name or password"), "{err}");
+    }
+    let mut list = gitter_command(&root);
+    list.args(["meta", "add", "-"]).stdin(Stdio::piped()).stderr(Stdio::piped());
+    let mut list = list.stdout(Stdio::piped()).spawn().unwrap();
+    let line = b"https://user:hunter2@example.com/four.git\n";
+    list.stdin.take().unwrap().write_all(line).unwrap();
+    let list = list.wait_with_output().unwrap();
+    let text = [list.stdout, list.stderr].concat();
+    let text = String::from_utf8_lossy(&text);
+    assert!(list.status.success() && !text.contains("hunter2"), "{text}");
+    assert!(text.contains("four is recorded without the name or password"), "{text}");
+    assert!(!saved().contains("hunter2"), "{}", saved());
+    fs::remove_dir_all(root.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn a_password_in_the_metafile_is_hidden_and_dump_removes_it() {
+    let root = password_workspace("password-metafile");
+    write_metafile(&root, &[("one", WITH_PASSWORD)]);
+    let warning = "warning: the metafile has a name or password in the address of ./one\n";
+    for args in [
+        &["meta"][..],
+        &["meta", "status", "--json"],
+        &["meta", "list"],
+        &["meta", "list", "--json"],
+        &["meta", "sync"],
+        &["meta", "remove", "one", "-n"],
+        &["meta", "add", "https://example.com/new.git", "-n"],
+    ] {
+        let (status, out, err) = without_password(&root, args);
+        assert!(status == 0 && err.starts_with(warning), "{args:?}: {out}{err}");
+    }
+
+    // Also where the addresses differ.
+    write_metafile(&root, &[("one", "https://user:hunter2@example.com/other.git")]);
+    for args in [&["meta"][..], &["meta", "status", "--json"], &["meta", "sync"]] {
+        let (status, out, _) = without_password(&root, args);
+        assert!(status == 1 && out.contains(WITHOUT_PASSWORD), "{args:?}: {out}");
+    }
+    let (_, out, _) = without_password(&root, &["meta", "dump", "-n"]);
+    assert!(out.contains("url was https://example.com/other.git"), "{out}");
+
+    // A mistake in the file is explained without the line that has the password.
+    let broken = format!("version = 1\n[[repos]]\npath = 'one'\nurl = '{WITH_PASSWORD}' x\n");
+    fs::write(metafile(&root), broken).unwrap();
+    let (status, _, err) = without_password(&root, &["meta"]);
+    assert!(status == 1 && err.contains("line 4"), "{err}");
+
+    // Control characters are refused there too.
+    let hidden = "version = 1\n[[repos]]\npath = 'one'\nurl = \"https://u:hunter2\\u001b@h/x\"\n";
+    fs::write(metafile(&root), hidden).unwrap();
+    let (status, _, err) = without_password(&root, &["meta"]);
+    assert!(status == 1 && err.contains("must not have control characters"), "{err}");
+
+    // Even if the repository is not there any more.
+    write_metafile(&root, &[("one", WITH_PASSWORD)]);
+    fs::remove_dir_all(root.join("one")).unwrap();
+    let (_, out, _) = without_password(&root, &["meta", "dump", "--prune", "-n"]);
+    assert!(out.starts_with("remove") && out.contains(WITHOUT_PASSWORD), "{out}");
+    let (status, out, err) = without_password(&root, &["meta", "dump"]);
+    assert_eq!((status, err.as_str()), (0, "1 updated\n"));
+    assert!(
+        out.ends_with("https://example.com/one.git  (without the name or password)\n"),
+        "{out}"
+    );
+    assert!(!fs::read_to_string(metafile(&root)).unwrap().contains("hunter2"));
+    fs::remove_dir_all(root.parent().unwrap()).unwrap();
+}
+
+#[test]
+fn clones_still_use_the_password() {
+    let root = workspace("password-clone").join("ws");
+    let source = root.parent().unwrap().join("source");
+    init(&source);
+    git(&source, &["commit", "-q", "--allow-empty", "-m", "one"]);
+    // Git finds the source only if it gets the address with the password.
+    let config = root.parent().unwrap().join("gitconfig");
+    let source = source.to_str().unwrap().replace('\\', "/");
+    fs::write(&config, format!("[url \"{source}\"]\n\tinsteadOf = {WITH_PASSWORD}\n")).unwrap();
+    let run = |args: &[&str]| {
+        let mut gitter = gitter_command(&root);
+        gitter.env("GIT_CONFIG_GLOBAL", &config).env("GIT_ALLOW_PROTOCOL", "file");
+        let (status, out, err) = outcome(gitter.args(args));
+        assert!(!out.contains("hunter2") && !err.contains("hunter2"), "{args:?}: {out}{err}");
+        assert_eq!(status, 0, "{args:?}: {out}{err}");
+        assert!(root.join("one/.git").is_dir());
+        fs::remove_dir_all(root.join("one")).unwrap();
+    };
+    run(&["meta", "add", "--clone", WITH_PASSWORD]);
+    assert!(!fs::read_to_string(metafile(&root)).unwrap().contains("hunter2"));
+    write_metafile(&root, &[("one", WITH_PASSWORD)]);
+    run(&["meta", "sync"]);
+    fs::remove_dir_all(root.parent().unwrap()).unwrap();
 }

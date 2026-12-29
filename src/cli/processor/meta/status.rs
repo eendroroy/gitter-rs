@@ -1,4 +1,5 @@
 use super::{load_or_fail, matching, no_rows, wrong_remote};
+use crate::address::without_password;
 use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::processor::helper::{directory_or_exit, fetch, find_repos_with, warn_undecided};
 use crate::cli::processor::report::{Columns, Mark, Report};
@@ -51,7 +52,7 @@ fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
         problems |= state.mark.is_problem();
         all.push(json!({
             "path": meta.path,
-            "url": meta.url,
+            "url": meta.shown_url(),
             "branch": meta.branch,
             "status": state.mark.text(false),
             "actual": state.actual,
@@ -147,7 +148,7 @@ fn inspect(meta: &Metadata, base: &Path) -> State {
     };
     let (_, remote, _) = get_remote(&repository);
     if !same_url(&remote, &meta.url) {
-        let actual = (!remote.is_empty()).then_some(remote);
+        let actual = (!remote.is_empty()).then(|| without_password(&remote));
         let reason = actual.is_none().then(|| NO_REMOTE.to_string());
         return State {
             mark: Mark::WrongRemote,

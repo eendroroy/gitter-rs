@@ -8,8 +8,9 @@ pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
     let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await;
 
     run_per_repo(repo, cmd, &repos, |status| {
+        let shown = render_template_args(&args.args, &status.without_passwords());
+        let shown = command_line("git", &shown);
         let args = render_template_args(&args.args, status);
-        let shown = command_line("git", &args);
         let command = command("git", &args, &status.repo_path);
 
         (shown, command)

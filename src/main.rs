@@ -1,5 +1,6 @@
 #[macro_use]
 mod placeholder;
+mod address;
 mod cli;
 mod config;
 mod directory;

@@ -1,6 +1,7 @@
 use super::clone::{check_target, clone};
-use super::{fail, refuse, warn, write_or_fail};
+use super::{fail, refuse, warn, warn_passwords, write_or_fail};
 use crate::STYLE;
+use crate::address::without_password;
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
@@ -16,8 +17,10 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
         return add_list(repo, file, args);
     }
     let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
+    warn_passwords(&data);
 
-    let name = args.name.as_deref().unwrap_or_else(|| name_in(&args.url));
+    let url = without_password(&args.url);
+    let name = args.name.as_deref().unwrap_or_else(|| name_in(&url));
     if name.is_empty() {
         fail(format!("{NO_NAME}{}", tip("give one with --name")));
     }
@@ -26,6 +29,7 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
         fail(already_exists(&meta));
     }
     same_elsewhere(&data, &meta).into_iter().for_each(warn);
+    not_recorded(&args.url, &meta).into_iter().for_each(warn);
 
     // Checked up front, so that a refused clone leaves the metafile alone.
     if args.clone {
@@ -39,9 +43,14 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
     let marks = if args.clone { &[Mark::Add, Mark::Clone][..] } else { &[Mark::Add] };
     let columns = Columns::of(repo, std::slice::from_ref(&meta));
     let mut report = Report::new(repo, columns, marks, args.dry_run);
-    report.repo(Mark::Add, &meta, &STYLE.remote_fetch.apply(&meta.url));
+    report.repo(Mark::Add, &meta, &STYLE.remote_fetch.apply(&meta.shown_url()));
     if args.clone {
-        clone(&meta, &repo.directory, Default::default(), true, args.dry_run)
+        // With the password, if there is one: only the metafile must not have it.
+        let given = Metadata {
+            url: args.url.clone(),
+            ..meta.clone()
+        };
+        clone(&given, &repo.directory, Default::default(), true, args.dry_run)
             .unwrap_or_else(|e| fail(e));
         report.repo(Mark::Clone, &meta, "");
     }
@@ -62,6 +71,7 @@ fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
         ));
     }
     let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
+    warn_passwords(&data);
     let mut input = Vec::new();
     if let Err(e) = std::io::stdin().read_to_end(&mut input) {
         fail(format!("cannot read standard input: {}", reason(&e)));
@@ -77,8 +87,9 @@ fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
             continue;
         }
         match read_line(args, line, &data) {
-            Ok(Some(meta)) => {
+            Ok(Some((meta, warning))) => {
                 warnings.extend(same_elsewhere(&data, &meta));
+                warnings.extend(warning);
                 data.repos.push(meta.clone());
                 added.push(meta);
             }
@@ -100,14 +111,19 @@ fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
 
     let mut report = Report::new(repo, Columns::of(repo, &added), &[Mark::Add], args.dry_run);
     for meta in &added {
-        report.repo(Mark::Add, meta, &STYLE.remote_fetch.apply(&meta.url));
+        report.repo(Mark::Add, meta, &STYLE.remote_fetch.apply(&meta.shown_url()));
     }
     report.count(Mark::Ok, known);
     report.summary("");
 }
 
-/// The repository of a line, or `None` if it is recorded already, so that a list can be read again.
-fn read_line(args: &MetaAddArgs, line: &[u8], data: &MetaFile) -> Result<Option<Metadata>, String> {
+/// The repository of a line and a warning about its address, or `None` if it is recorded already, so
+/// that a list can be read again.
+fn read_line(
+    args: &MetaAddArgs,
+    line: &[u8],
+    data: &MetaFile,
+) -> Result<Option<(Metadata, Option<String>)>, String> {
     let line = std::str::from_utf8(line).map_err(|_| "it is not valid UTF-8")?;
     // The path can have spaces. A tab may separate them, but other control characters could hide
     // something in a terminal.
@@ -116,7 +132,8 @@ fn read_line(args: &MetaAddArgs, line: &[u8], data: &MetaFile) -> Result<Option<
     if line.chars().any(|c| c.is_control() && c != '\t') || path.contains('\t') {
         return Err("it has control characters".to_string());
     }
-    let path = if path.is_empty() { name_in(url) } else { path };
+    let without = without_password(url);
+    let path = if path.is_empty() { name_in(&without) } else { path };
     if path.is_empty() {
         return Err(NO_NAME.to_string());
     }
@@ -124,9 +141,12 @@ fn read_line(args: &MetaAddArgs, line: &[u8], data: &MetaFile) -> Result<Option<
     match data.repos.iter().find(|recorded| recorded.path == meta.path) {
         Some(recorded) if same_url(&recorded.url, &meta.url) => Ok(None),
         Some(recorded) => {
-            Err(format!("{}, with {}", already_exists(&meta), show_controls(&recorded.url)))
+            Err(format!("{}, with {}", already_exists(&meta), show_controls(&recorded.shown_url())))
         }
-        None => Ok(Some(meta)),
+        None => {
+            let warning = not_recorded(url, &meta);
+            Ok(Some((meta, warning)))
+        }
     }
 }
 
@@ -147,6 +167,14 @@ fn entry(args: &MetaAddArgs, url: &str, path: &str) -> Result<Metadata, String> 
     meta.labels.dedup();
     meta.validate()?;
     Ok(meta)
+}
+
+/// A warning if the address that was given has something that the metafile must not have.
+fn not_recorded(given: &str, meta: &Metadata) -> Option<String> {
+    (given != meta.url).then(|| {
+        let tip = tip("Git can remember them for you: see `git help credentials`");
+        format!("{} is recorded without the name or password in its address{tip}", meta.path)
+    })
 }
 
 fn already_exists(meta: &Metadata) -> String {

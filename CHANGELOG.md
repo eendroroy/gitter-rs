@@ -19,12 +19,14 @@ What changed in each version of `gitter`, newest first.
 - **Breaking:** a metafile with control characters in a `path`, `url` or `branch` is refused. They could clear your screen or hide text, and no real address needs them.
 - **Breaking:** `gitter meta label` and `unlabel` without projects, or with both projects and `--filter`, exit with status 2 instead of 1, like other wrong options. So does `gitter meta add -` with `--name` or `--clone`.
 - **Breaking:** `gitter man` writes pages only with `--write`: use `gitter man --write ~/.local/share/man/man1` instead of `gitter man ~/.local/share/man/man1`. It lists what it writes, and `--dry-run` shows it before. It replaces pages that differ, such as those of an older version, only with `--force`. See [how](docs/commands.md#generate-man-pages).
+- **Breaking:** addresses in `gitter list --json`, `gitter meta --json` and `gitter meta list --json`, and the `command` in the results of `--json`, no longer have passwords. For `https`, they do not have the name before the `@` either.
 - `gitter meta list --json` also has `clone`, which is `null` unless the metafile sets it.
 - **Breaking:** `ignore-global` in `.gitter/config.toml` now belongs below `[local.config]`, no longer at the top of the file. In your own file, `gitter` does not read this section.
 - `gitter run --init` and `gitter run --init --local` create files in which nothing is commented out. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
 
 ### Fixed
 
+- Passwords and tokens in addresses, such as `https://user:token@example.com/api.git`, are no longer saved in the metafile or shown. `gitter meta dump` and `gitter meta add` recorded them, and a metafile is often shared. **If yours has one, run `gitter meta dump` to remove it, and change the password if other people can read the file or its Git history.** Commands in your projects still get the whole address. To clone private projects with `gitter meta sync`, use a credential helper or SSH. See [how](docs/metafile.md#passwords).
 - A configuration file from someone else can no longer clear your screen or hide text with control characters: errors and the list of `gitter run` show them as text, such as `\u{1b}`.
 - A project from someone else can no longer clear your screen or hide text either: control characters in names, commit messages and addresses are shown as text. Commands and `--json` still get the real ones.
 - `gitter meta dump` skips a project whose path, address or branch the metafile cannot have, and says why. It recorded them, and then could not read the file any more.

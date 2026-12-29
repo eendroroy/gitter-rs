@@ -1,5 +1,6 @@
 //! The details of one repository.
 
+use crate::address::without_password;
 use crate::repository::helper::{
     Remote, Tracking, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
     get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
@@ -100,10 +101,26 @@ impl Properties {
         }
     }
 
+    /// A copy for output and JSON. Only filters and the commands that run get the passwords in
+    /// addresses.
+    pub fn without_passwords(&self) -> Self {
+        let mut copy = self.clone();
+        for remote in &mut copy.remotes {
+            for url in [&mut remote.fetch_url, &mut remote.push_url] {
+                *url = without_password(url);
+            }
+        }
+        for url in [&mut copy.remote_fetch, &mut copy.remote_push] {
+            *url = without_password(url);
+        }
+        copy
+    }
+
     /// A copy for output that people read. Names, messages and addresses come from others, and must
-    /// not control the terminal. Commands, filters and JSON need the real ones.
+    /// not control the terminal. Commands, filters and JSON need the real ones. It has no passwords
+    /// either.
     pub fn shown(&self) -> Self {
-        let mut shown = self.clone();
+        let mut shown = self.without_passwords();
         shown.repo_path = one_line(&self.repo_path.to_string_lossy()).into();
         for remote in &mut shown.remotes {
             for text in [&mut remote.name, &mut remote.fetch_url, &mut remote.push_url] {

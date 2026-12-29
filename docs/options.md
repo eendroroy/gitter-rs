@@ -60,7 +60,7 @@ gitter ls -s '{_language_}{_commit:c_}'
 | Name | Order | Same as the template |
 | --- | --- | --- |
 | `path` | The workspace first if it is a repository itself, then the least nested, then by path and name | `{_nesting_}{_path:r_}{_name_}` |
-| `name`, `branch`, `author`, `language`, `remote` | By text; `remote` is the fetch URL | `{_name_}`, `{_branch:n_}`, `{_author:n_}`, `{_language_}`, `{_remote:f_}` |
+| `name`, `branch`, `author`, `language`, `remote` | By text; `remote` is the fetch URL, with a password if it has one | `{_name_}`, `{_branch:n_}`, `{_author:n_}`, `{_language_}`, `{_remote:f_}` |
 | `time` | Oldest latest commit first | `{_time:a_}` |
 | `size` | Smallest first | `{_size_}` |
 | `commits`, `ahead`, `behind`, `unpushed`, `stash` | Lowest number first | `{_commit:c_}`, `{_ahead_}`, `{_behind_}`, `{_unpushed_}`, `{_stash:c_}` |

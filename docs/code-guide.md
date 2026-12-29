@@ -254,6 +254,7 @@ pub struct RemotesArgs {
 ```rust
 use super::helper::{find_repos, note_if_none};
 use super::report::{Columns, Mark, Report};
+use crate::address::without_password;
 use crate::cli::gitter::{RemotesArgs, RepoArgs};
 use crate::repository::needed::Needed;
 
@@ -275,7 +276,7 @@ pub async fn remotes(repo: &RepoArgs, args: &RemotesArgs) {
     let mut report = Report::new(repo, columns, &[Mark::Ok, Mark::Missing], false);
     for (path, remote) in &rows {
         match remote {
-            Some(remote) => report.path(Mark::Ok, path, &remote.fetch_url),
+            Some(remote) => report.path(Mark::Ok, path, &without_password(&remote.fetch_url)),
             None => report.path(Mark::Missing, path, "no remote"),
         }
     }
@@ -370,6 +371,7 @@ Prefer the first. The others are in the help of every command, and each command 
 - **Colors** come from `STYLE`. Add a new one to `Palette`.
 - **Rows** about repositories go through `Report`. For a new state, add a `Mark` with its word, its color, and whether it is a problem.
 - **Columns:** align with `display_width` and `padding`, never with `len` or `{:<10}`. Follow `--align never`.
+- **Addresses** have no passwords when they are saved or printed, also in JSON: use `without_password`, `Properties::shown` or `Metadata::shown_url`. Only commands and filters get the real one.
 - **Paths:** people see `./libs/api`, from `shown_repo` or `shown_path`. Commands and JSON get `libs/api`, from `repo` or `json_path`.
 - **Text of others**, from files or repositories, must not control the terminal. Print it with `show_controls`, or `one_line` if it must stay on one line. `Properties::shown` does that for the details of a repository.
 - **JSON** is built with `serde_json`. An unknown value is `null`, not an empty text or a missing field. Nothing found is `[]`.

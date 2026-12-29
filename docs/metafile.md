@@ -47,13 +47,26 @@ url = "https://example.com/team/cli.git"
 - `add` records a remote URL. `--path` sets its parent directory within the workspace; `--name` sets the repository directory name (otherwise inferred from the URL). `--branch` records a branch, and `--clone` clones immediately and checks out that branch when provided. `add -` reads [a list](#add-many-repositories) from standard input.
 - `remove` forgets one or more recorded repositories by path or unambiguous name; it does not delete directories from disk. A path is relative to the workspace, or absolute. Alias: `rm`.
 - `label` gives recorded repositories one or more [labels](#labels), separated by commas, and `unlabel` takes them away. Name the repositories as for `remove`, or select them with `--filter`.
-- `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read. Repositories without a remote are skipped, as there is nothing to clone them from. Those that `gitter` [cannot open](options.md#exit-status) are skipped too, and keep their entry, also with `--replace`. So are those with a path, URL or branch that the metafile cannot have, and the row says why.
+- `dump` records the repositories found in the workspace, and reports every entry it adds, updates or removes. It never records [passwords](#passwords). Entries it does not find are kept: `--prune` removes those whose directories no longer exist, and `--replace` removes all of them, including repositories left out by `--filter` or `--max-depth`. `--replace` also overwrites a metafile that cannot be read. Repositories without a remote are skipped, as there is nothing to clone them from. Those that `gitter` [cannot open](options.md#exit-status) are skipped too, and keep their entry, also with `--replace`. So are those with a path, URL or branch that the metafile cannot have, and the row says why.
 - `sync` clones the recorded repositories that are missing. It does not update the others; use `gitter pull` for that. `--jobs` sets parallel clone concurrency (default `4`, minimum `1`, or [your own default](configuration.md#defaults-for-one-command)), and can also go before `meta`: `gitter -j8 meta sync`; `--no-checkout` skips checking out recorded branches. `--filter-blobs` and `--depth` make [smaller clones](#smaller-clones). It never clones through a symbolic link or into a git directory.
 - `status` compares recorded repositories with the workspace and reports missing, dirty, wrong-remote, wrong-branch, and untracked repositories. A `wrong-branch` row says what is checked out instead: `on <branch>`, `HEAD is detached`, or `no commits yet`. `--json` prints the same results as an array, with the remote or branch it found in `actual` if that is a wrong one. If there is none, `actual` is `null` and `reason` says why: `no-remote`, `detached` or `no-commits`. For a `failed` repository, `reason` is the message. Every entry has the keys `path`, `url`, `branch`, `status`, `actual` and `reason`; `url` and `branch` are `null` for an untracked repository. Totals always come in the same order. `--fetch` runs `git fetch` in all repositories first, for filters such as `behind:`; see [`gitter list --fetch`](commands.md#list-repositories).
 - `list` prints recorded repositories, with their labels in the last column if there are any. `--json` prints them as an array, with the keys `path`, `url`, `branch`, `labels` and `clone`. Alias: `ls`.
 - `--dry-run` previews changes without writing or cloning, where supported.
 
 `status`, `sync` and `list` follow `--filter`, so `gitter meta sync -f 'path:libs/'` clones only what belongs in `libs`. The filter checks the repository on disk. If it is not cloned yet, the filter checks its recorded path, name, URL and branch, and everything else counts as empty: `dirty:` does not match it, and `! dirty:` does. `dump` records only the repositories that match. `label` and `unlabel` change those that match. `init`, `add` and `remove` do not accept a filter.
+
+## Passwords
+
+An address can have a password or token in it, such as `https://user:token@example.com/team/api.git`. The metafile is there to be shared, so `dump` and `add` leave it out, and record `https://example.com/team/api.git`. For `http` and `https`, they leave out the name too, as it can be the token. `ssh://git@example.com` keeps the name. `add` then prints a warning, and `add --clone` still clones with the address that you gave. The repositories themselves do not change.
+
+`status` and `sync` do not compare names and passwords either, so a repository that has them is `ok`.
+
+To clone private repositories with `sync`, let Git sign in without a question, as several clones run at once. Use one of these:
+
+- A [credential helper](https://git-scm.com/docs/gitcredentials), which remembers your password or token
+- Addresses for SSH, such as `git@example.com:team/api.git`, and an SSH agent
+
+If a metafile already has a password, `sync` still uses it, but `gitter` prints a warning. `gitter meta dump` removes it, also from entries that are not on this computer. If other people can read the file, change the password: older versions of the file still have it, for example in the Git history.
 
 ## Labels
 

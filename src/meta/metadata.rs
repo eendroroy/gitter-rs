@@ -1,3 +1,4 @@
+use crate::address::without_password;
 use serde::{Deserialize, Serialize};
 use std::path::{Component, Path};
 
@@ -62,10 +63,11 @@ impl From<RawMetadata> for Metadata {
 }
 
 impl Metadata {
+    /// Without a password, as the metafile is there to be shared.
     pub fn new(path: &str, url: &str, branch: Option<String>) -> Self {
         Metadata {
             path: normalize_path(path),
-            url: url.to_string(),
+            url: without_password(url),
             branch,
             labels: Vec::new(),
             clone_kind: None,
@@ -75,14 +77,17 @@ impl Metadata {
     /// Rejects entries that would leave the workspace, be read by git as options, or control the
     /// terminal. The messages show control characters as text.
     pub fn validate(&self) -> Result<(), String> {
+        let url = self.shown_url();
+        let branch = self.branch.as_deref().unwrap_or_default();
+        // What is checked, and how the message shows it.
         let texts = [
-            ("path", Some(&self.path)),
-            ("url", Some(&self.url)),
-            ("branch", self.branch.as_ref()),
+            ("path", self.path.as_str(), self.path.as_str()),
+            ("url", &self.url, &url),
+            ("branch", branch, branch),
         ];
-        for (name, text) in texts {
-            if let Some(text) = text.filter(|text| text.contains(char::is_control)) {
-                return Err(format!("{name} {text:?} must not have control characters"));
+        for (name, text, shown) in texts {
+            if text.contains(char::is_control) {
+                return Err(format!("{name} {shown:?} must not have control characters"));
             }
         }
         let inside = Path::new(&self.path).components().all(|c| matches!(c, Component::Normal(_)));
@@ -93,7 +98,7 @@ impl Metadata {
             return Err(format!("path {:?} must not contain a .git directory", self.path));
         }
         if self.url.starts_with('-') {
-            return Err(format!("url {:?} must not start with '-'", self.url));
+            return Err(format!("url {url:?} must not start with '-'"));
         }
         if self.branch.as_deref().is_some_and(|b| b.starts_with('-')) {
             return Err(format!("branch of {:?} must not start with '-'", self.path));
@@ -106,6 +111,11 @@ impl Metadata {
             ));
         }
         Ok(())
+    }
+
+    /// The address for all output. One that somebody wrote into the metafile can have a password.
+    pub fn shown_url(&self) -> String {
+        without_password(&self.url)
     }
 
     /// The labels as people and commands get them.
@@ -179,8 +189,9 @@ pub fn normalize_path(path: &str) -> String {
         .join("/")
 }
 
-/// Compares remote urls ignoring a trailing `/` and `.git`.
+/// Compares remote urls ignoring a trailing `/` and `.git`, and passwords, which are not recorded.
 pub fn same_url(a: &str, b: &str) -> bool {
-    let clean = |s: &str| s.trim_end_matches('/').trim_end_matches(".git").to_string();
+    let clean =
+        |s: &str| without_password(s).trim_end_matches('/').trim_end_matches(".git").to_string();
     clean(a) == clean(b)
 }

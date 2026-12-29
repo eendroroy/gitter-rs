@@ -29,8 +29,8 @@ pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
     let shell_code = shell_code(bin, program_args);
 
     run_per_repo(repo, cmd, &repos, |status| {
-        let args = render_template_args(program_args, status);
-        let shown = command_line(bin, &args);
+        let shown = render_template_args(program_args, &status.without_passwords());
+        let shown = command_line(bin, &shown);
         let command = match &shell_code {
             Some((shell, code)) => {
                 let (args, env) = render_shell_args(program_args, code, *shell, status);
@@ -38,7 +38,7 @@ pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
                 env.export(&mut command);
                 command
             }
-            None => command(bin, &args, &status.repo_path),
+            None => command(bin, render_template_args(program_args, status), &status.repo_path),
         };
 
         (shown, command)

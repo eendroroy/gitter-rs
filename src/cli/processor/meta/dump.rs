@@ -71,6 +71,8 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         }
         skipped.push((path, reason.clone()));
     }
+    // Also of those that were not found, or that the filter leaves out.
+    data.repos.iter_mut().for_each(|meta| meta.url = meta.shown_url());
     data.repos.sort_by(|a, b| a.path.cmp(&b.path));
 
     if !args.dry_run {
@@ -85,7 +87,11 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     let marks = [Mark::Add, Mark::Update, Mark::Remove, Mark::Skip];
     let mut report = Report::new(repo, Columns::new(repo, rows), &marks, args.dry_run);
     for (mark, meta, was) in &changes {
-        report.repo(*mark, meta, &format!("{}{}", STYLE.remote_fetch.apply(&meta.url), was));
+        report.repo(
+            *mark,
+            meta,
+            &format!("{}{}", STYLE.remote_fetch.apply(&meta.shown_url()), was),
+        );
     }
     skipped
         .iter()
@@ -104,8 +110,10 @@ fn diff<'a>(old: &'a [Metadata], new: &'a [Metadata]) -> Vec<(Mark, &'a Metadata
                 if was.branch != meta.branch {
                     note.push(format!("branch was {}", was.branch.as_deref().unwrap_or("not set")));
                 }
-                if was.url != meta.url {
-                    note.push(format!("url was {}", was.url));
+                if was.shown_url() != meta.url {
+                    note.push(format!("url was {}", was.shown_url()));
+                } else if was.url != meta.url {
+                    note.push("without the name or password".to_string());
                 }
                 changes.push((Mark::Update, meta, format!("  ({})", note.join(", "))));
             }

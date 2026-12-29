@@ -84,7 +84,7 @@ fn sync_one(
         return (Mark::Failed, reason.to_string());
     }
     match clone(meta, base, smaller.or_recorded(meta), checkout, dry_run) {
-        Ok(()) => (Mark::Clone, STYLE.remote_fetch.apply(&meta.url)),
+        Ok(()) => (Mark::Clone, STYLE.remote_fetch.apply(&meta.shown_url())),
         Err(e) => (Mark::Failed, e),
     }
 }

@@ -15,7 +15,7 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
         let all = repos.iter().map(|meta| {
             json!({
                 "path": meta.path,
-                "url": meta.url,
+                "url": meta.shown_url(),
                 "branch": meta.branch,
                 "labels": meta.labels,
                 "clone": meta.clone_kind,
@@ -31,17 +31,18 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
     let columns = Columns::of(repo, &repos);
     // As in info lines, a column that is empty in every row is left out.
     let has_labels = repos.iter().any(|meta| !meta.labels.is_empty());
-    let urls = repos.iter().map(|meta| display_width(&meta.url));
+    let urls = repos.iter().map(|meta| display_width(&meta.shown_url()));
     let width = if repo.align == BoolChoice::Always { urls.max().unwrap_or(0) } else { 0 };
     for meta in &repos {
-        let mut note = STYLE.remote_fetch.apply(&meta.url);
+        let url = meta.shown_url();
+        let mut note = STYLE.remote_fetch.apply(&url);
         if has_labels {
             let labels = if meta.labels.is_empty() {
                 STYLE.missing.apply(or_missing(""))
             } else {
                 STYLE.labels.apply(&meta.labels.join(" "))
             };
-            note += &format!("{}  {labels}", padding(&meta.url, width));
+            note += &format!("{}  {labels}", padding(&url, width));
         }
         println!("{}", columns.line(meta, &note));
     }

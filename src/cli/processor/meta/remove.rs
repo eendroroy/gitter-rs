@@ -15,7 +15,7 @@ pub fn remove(repo: &RepoArgs, file: &Path, args: &MetaRemoveArgs) {
 
     let mut report = Report::new(repo, Columns::of(repo, &removed), &[Mark::Remove], args.dry_run);
     for meta in removed.iter().rev() {
-        report.repo(Mark::Remove, meta, &STYLE.remote_fetch.apply(&meta.url));
+        report.repo(Mark::Remove, meta, &STYLE.remote_fetch.apply(&meta.shown_url()));
     }
     report.summary("");
 }

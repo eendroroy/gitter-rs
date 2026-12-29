@@ -1,8 +1,9 @@
 use crate::repository::properties::Properties;
 use serde_json::{Value, json};
 
-/// Stable JSON shape of a repository; absent values are `null`.
+/// Stable JSON shape of a repository; absent values are `null`, and addresses have no passwords.
 pub fn to_json(p: &Properties) -> Value {
+    let p = &p.without_passwords();
     let text = |s: &str| (!s.is_empty()).then(|| s.to_string());
     let count = |s: &str| s.parse::<usize>().ok();
 

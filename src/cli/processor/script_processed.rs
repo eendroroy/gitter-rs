@@ -56,9 +56,10 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
         let args = render_template_args(&scpt.args, status);
         let bin_args = shell_eval_args(bin, &code, &path, &args);
 
+        let shown_args = render_template_args(&scpt.args, &status.without_passwords());
         let shown = format!(
             "{} {}",
-            command_line(bin, &[&[path], &args[..]].concat()),
+            command_line(bin, &[&[path], &shown_args[..]].concat()),
             STYLE.note.apply("# with placeholders filled in")
         );
         let mut command = command(bin, &bin_args, &status.repo_path);

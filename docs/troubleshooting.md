@@ -107,6 +107,10 @@ It looks for `.gitter.meta.toml`, or the `file` below `[defaults.meta]` in your 
 
 `gitter meta sync` only clones what is missing. Update the others with `gitter pull`.
 
+## `sync` cannot sign in
+
+The metafile has no [passwords](metafile.md#passwords), and several clones run at once, so Git should not have to ask for one. Use a credential helper or SSH. To see whether it works, try `git ls-remote <URL>` in a terminal: it must not ask for anything.
+
 ## Something else
 
 Please [open an issue](https://github.com/eendroroy/gitter-rs/issues/new/choose) with the command, what it printed, and the output of `gitter --version`. Report security problems as the [security policy](../SECURITY.md) describes, not in an issue.
