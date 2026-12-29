@@ -697,10 +697,10 @@ fn directory_names_need_not_be_valid_text() {
     init(&root.join(odd(b"w\xe9b")));
 
     let (status, out, err) = run(&root, &["ls"]);
-    assert_eq!((status, out.as_str(), err.as_str()), (0, "./caf\u{fffd}/api\n./w\u{fffd}b\n", ""));
+    assert_eq!((status, out.as_str(), err.as_str()), (0, "./w\u{fffd}b\n./caf\u{fffd}/api\n", ""));
     // Commands run in the real directories.
     let (status, out, err) = run(&root, &["--plain", "bash", "touch here; echo {_name_}"]);
-    assert_eq!((status, out.as_str(), err.as_str()), (0, "api\nw\u{fffd}b\n", ""));
+    assert_eq!((status, out.as_str(), err.as_str()), (0, "w\u{fffd}b\napi\n", ""));
     assert!(root.join(odd(b"caf\xe9")).join("api/here").exists());
     assert!(root.join(odd(b"w\xe9b")).join("here").exists());
 
