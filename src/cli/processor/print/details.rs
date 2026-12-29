@@ -1,5 +1,5 @@
 use crate::println;
-use crate::repository::repositories::{Properties, or_missing};
+use crate::repository::properties::{Properties, or_missing};
 use crate::style::{Palette, display_width, padding};
 
 /// The path of a repository, and below it a labelled line for each of its details.

@@ -1,7 +1,8 @@
 use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::cli::processor::print::info::get_info_line;
 use crate::println;
-use crate::repository::repositories::{Properties, Repositories};
+use crate::repository::properties::Properties;
+use crate::repository::repositories::Repositories;
 use crate::repository::sort::{BY_PATH, check_sort};
 use crate::style::{Palette, display_width, one_line, padding};
 

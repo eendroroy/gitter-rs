@@ -4,7 +4,7 @@ use super::run_parallel::run_parallel;
 use super::run_per_repo::problem;
 use crate::cli::gitter::{FetchArgs, RepoArgs};
 use crate::print_warn;
-use crate::repository::repositories::shown_path;
+use crate::repository::properties::shown_path;
 use crate::style::show_controls;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};

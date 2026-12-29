@@ -1,5 +1,6 @@
 use crate::STYLE;
-use crate::repository::repositories::{AgeWidths, Properties, PropertyLengths, or_missing};
+use crate::repository::properties::{Properties, or_missing};
+use crate::repository::property_lengths::{AgeWidths, PropertyLengths};
 use crate::repository::units::age_unit;
 use crate::style::{ComponentStyle, padding};
 use regex::Captures;

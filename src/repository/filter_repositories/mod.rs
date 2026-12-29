@@ -5,7 +5,7 @@ mod matching;
 mod parser;
 
 use crate::repository::needed::Needed;
-use crate::repository::repositories::Properties;
+use crate::repository::properties::Properties;
 use clause::ParsedFilter;
 use parser::FilterParser;
 

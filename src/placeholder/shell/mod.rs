@@ -11,7 +11,7 @@ mod posix;
 mod powershell;
 
 use crate::placeholder::processor::{evaluate_placeholders, replace_placeholders};
-use crate::repository::repositories::Properties;
+use crate::repository::properties::Properties;
 use clap_complete::Shell;
 pub use powershell::quote as quote_powershell;
 use std::collections::HashMap;

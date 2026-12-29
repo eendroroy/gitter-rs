@@ -79,7 +79,7 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 
 **Add a placeholder**
 
-1. Add a field to `Properties` in `repository/repositories.rs`, and fill it in `fill`, with a function in `repository/helper`. If the column can be aligned, add its width to `PropertyLengths`.
+1. Add a field to `Properties` in `repository/properties.rs`, and fill it in `fill`, with a function in `repository/helper`. If the column can be aligned, add its width to `PropertyLengths` in `property_lengths.rs`.
 2. Add an entry to the table in `placeholder/holder.rs`. `gitter help placeholders` lists it from there.
 3. If it needs work to read, add its tag to `Needed::for_tag` in `repository/needed.rs`. Without that, the value stays empty.
 4. Add it to [placeholders](placeholders.md) and to `tests/integration/placeholders_tests.rs`.

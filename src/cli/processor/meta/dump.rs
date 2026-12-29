@@ -5,7 +5,8 @@ use crate::cli::processor::helper::{directory_or_exit, find_repos_with};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
-use crate::repository::repositories::{Unreadable, shown_path};
+use crate::repository::properties::shown_path;
+use crate::repository::repositories::Unreadable;
 use std::path::Path;
 
 pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {

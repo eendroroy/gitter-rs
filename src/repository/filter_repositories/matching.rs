@@ -4,7 +4,7 @@ use super::Expression;
 use super::clause::{FilterCondition, FilterType, ParsedFilter};
 use crate::print_warn;
 use crate::repository::needed::Needed;
-use crate::repository::repositories::Properties;
+use crate::repository::properties::Properties;
 use crate::style::one_line;
 use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
 

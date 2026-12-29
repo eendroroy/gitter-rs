@@ -13,7 +13,7 @@ use crate::cli::processor::helper::{directory_or_exit, filter_or_exit, warn_unde
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
-use crate::repository::repositories::{Properties, shown_path};
+use crate::repository::properties::{Properties, shown_path};
 use crate::style::{one_line, tip};
 use crate::{print_error, print_warn};
 use std::path::Path;

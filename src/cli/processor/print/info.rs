@@ -1,7 +1,8 @@
 use crate::cli::gitter::BoolChoice;
 use crate::placeholder::processor::{evaluate_placeholders_styled, replace_placeholders};
 use crate::println;
-use crate::repository::repositories::{Properties, PropertyLengths};
+use crate::repository::properties::Properties;
+use crate::repository::property_lengths::PropertyLengths;
 
 pub fn print_info_line(
     template: &str,

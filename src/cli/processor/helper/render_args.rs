@@ -1,5 +1,5 @@
 use crate::placeholder::processor::{evaluate_placeholders, replace_placeholders};
-use crate::repository::repositories::Properties;
+use crate::repository::properties::Properties;
 
 /// Renders placeholders for argument vectors while preserving original argument boundaries.
 pub fn render_template_args(args: &[String], props: &Properties) -> Vec<String> {

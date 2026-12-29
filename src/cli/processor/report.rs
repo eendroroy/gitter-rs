@@ -1,7 +1,7 @@
 use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, RepoArgs};
 use crate::meta::Metadata;
-use crate::repository::repositories::shown_path;
+use crate::repository::properties::shown_path;
 use crate::style::{display_width, one_line, padding};
 use crate::{eprintln, println};
 use colored::{Color, Colorize};

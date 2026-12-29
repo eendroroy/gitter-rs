@@ -1,5 +1,5 @@
 use crate::placeholder::processor::{render_placeholders, tags, unknown_placeholders};
-use crate::repository::repositories::Properties;
+use crate::repository::properties::Properties;
 
 /// Also decides between repositories that are equal by another order.
 pub const BY_PATH: &str = "{_nesting_}{_path:r_}{_name_}";

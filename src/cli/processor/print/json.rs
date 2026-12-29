@@ -1,4 +1,4 @@
-use crate::repository::repositories::Properties;
+use crate::repository::properties::Properties;
 use serde_json::{Value, json};
 
 /// Stable JSON shape of a repository; absent values are `null`.

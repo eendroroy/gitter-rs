@@ -1,6 +1,7 @@
 use crate::placeholder::HOLDERS;
 use crate::repository::needed::Needed;
-use crate::repository::repositories::{Properties, PropertyLengths};
+use crate::repository::properties::Properties;
+use crate::repository::property_lengths::PropertyLengths;
 use regex::{Captures, Regex};
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
