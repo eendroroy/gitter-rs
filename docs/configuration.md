@@ -4,7 +4,7 @@
 
 You do not need a configuration file. It helps if you type the same options or commands again and again:
 
-- **Defaults** are options that always apply, such as how deep to look for repositories.
+- **Defaults** are options that always apply, such as how deep to look for repositories. They can be for all commands, or for a single one.
 - **Saved commands** are long commands with a short name.
 
 ## Start with an example
@@ -21,13 +21,16 @@ It has all [defaults](#defaults) with their usual values, so nothing changes yet
 [defaults]
 max-depth = 4
 
+[defaults.list]
+tree = true
+
 [commands.update]
 about = "Pull everything that is clean and behind"
 filter = "behind: && !dirty:"
 run = ["git", "pull", "--ff-only"]
 ```
 
-Now `gitter` always looks four levels deep, and there is a new command:
+Now `gitter` always looks four levels deep, `gitter ls` shows a tree, and there is a new command:
 
 ```sh
 gitter run                    # list the saved commands
@@ -235,7 +238,7 @@ There is one exception: a `filter` on the command line does not replace the one 
 
 | Mistake | What happens |
 | --- | --- |
-| The file is not valid TOML, `[defaults]` has a wrong setting, or `run` is not a list | No command runs, except `help`, `completion` and `man` |
+| The file is not valid TOML, `[defaults]`, `[defaults.<COMMAND>]` or `[local.config]` has a wrong setting, or `run` is not a list | No command runs, except `help`, `completion` and `man` |
 | A saved command has a wrong option, or no `run` | Only this command does not run |
 
 The message names the file and the problem.
@@ -247,7 +250,7 @@ A saved command can run any program. A local file can come with a directory that
 - `gitter run -v` lists all commands with what they run, and marks those that are in the local file.
 - When you run one of your global commands and the local file changes it, `gitter` says so: ``Using `update` with the changes in .gitter/config.toml.``
 
-Nothing in the file runs by itself, only with `gitter run <NAME>`. `gitter` does not read such files in the repositories that it finds.
+Nothing in the file runs by itself, only with `gitter run <NAME>`. Its defaults do count at once, so look at them too: `max-depth` changes how many repositories are found, and with `fetch = true`, `gitter ls` uses the network. They cannot delete anything. `--no-defaults` ignores them. `gitter` does not read such files in the repositories that it finds.
 
 ## Another place for the global file
 

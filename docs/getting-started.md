@@ -40,7 +40,7 @@ If you always want another order, depth or line, you do not have to type the opt
 gitter run --init   # create a configuration file, with all defaults
 ```
 
-Change the values in it, or save commands there. See [configuration file](configuration.md).
+Change the values in it, or save commands there. A single command can also have [its own defaults](configuration.md#defaults-for-one-command): with `tree = true` below `[defaults.list]`, `gitter ls` always shows a tree. See [configuration file](configuration.md).
 
 ## Next steps
 

@@ -117,6 +117,12 @@ gitter meta sync
 
 ## Use the results in scripts
 
+Add `--no-defaults` in a script, so that the [configuration file](configuration.md#without-defaults) of whoever runs it makes no difference:
+
+```sh
+gitter --no-defaults ls --json
+```
+
 `gitter list --json` does not change with the layout of the text output. With [jq](https://jqlang.org):
 
 ```sh

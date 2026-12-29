@@ -65,7 +65,7 @@ The first line is the workspace, with its details if it is a repository itself. 
 gitter list --fetch --filter 'behind:'
 ```
 
-`--fetch` runs `git fetch` in all repositories that have a remote before it reads anything, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network. It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. `gitter meta status` and [`gitter tidy`](#delete-finished-branches) have the same option.
+`--fetch` runs `git fetch` in all repositories that have a remote before it reads anything, so `behind:` and `{_behind_}` compare with what the remotes have now. Without it, `list` never uses the network, unless `fetch = true` is [a default](configuration.md#defaults-for-one-command). It fetches in 8 repositories at once, or as many as `--jobs` before the command says, and [`--timeout`](options.md#time-limit) works too: `gitter -j4 --timeout 30s ls --fetch`. A repository in which it fails gets a warning, and is listed as it is. Git cannot ask for a password there. `gitter meta status` and [`gitter tidy`](#delete-finished-branches) have the same option.
 
 ```sh
 gitter list --json
@@ -206,7 +206,7 @@ keep    ./libs/api  feature/old  f2e91f8e0c5b  upstream is gone, 2 commits not m
 
 `tidy` never touches the default branch, or a branch that a working tree is on, also a [linked one](https://git-scm.com/docs/git-worktree). Repositories without a remote are left alone, and nothing changes on the remote.
 
-It compares with what was fetched last. `gitter tidy --fetch` fetches first, as with [`list`](#list-repositories). To notice branches that were deleted on the remote, run `gitter fetch --prune`.
+It compares with what was fetched last. `gitter tidy --fetch` fetches first, as with [`list`](#list-repositories). To always do that, set `fetch = true` below [`[defaults.tidy]`](configuration.md#defaults-for-one-command). To notice branches that were deleted on the remote, run `gitter fetch --prune`.
 
 ## Get the results as JSON
 

@@ -72,11 +72,18 @@ The program does not exist, or is not in your `PATH`. Aliases and functions of y
 - `gitter help config` shows which files `gitter` looks for, and whether they are there.
 - The local file only counts in its own directory, not in those below it, and not with `--pwd`.
 - A new local file has the usual defaults, which come before the ones in your global file. Delete the lines that the global file should decide.
-- Something else comes first: an option, a saved command, or the local file. See [which value counts](configuration.md#which-value-counts).
+- Something else comes first: an option, a saved command, the local file, or a [default for one command](configuration.md#defaults-for-one-command). A `sort` below `[defaults.list]` comes before the one below `[defaults]`. See [which value counts](configuration.md#which-value-counts).
+- `[local.config]` only counts in the local file.
+
+## A command does something that I did not ask for
+
+It may be a default from a configuration file. Try it with `--no-defaults`, such as `gitter --no-defaults ls`, which ignores all of them. If that helps, look for the setting below `[defaults]` or `[defaults.<COMMAND>]`, in your own file and in `.gitter/config.toml`.
+
+A Git command that should ask something, but fails or ends at once, may have `jobs` or `timeout` as a default: commands get no input then.
 
 ## Every command says `invalid configuration`
 
-There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the problem. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
+There is a mistake in a configuration file: the global one, or `.gitter/config.toml` in the current directory. The message names the file and the problem. If it is about `ignore-global`, move that line below `[local.config]`: up to version 0.6.1, it was at the top of the file. `gitter help config` still works, and shows what the files can have. See [configuration file](configuration.md).
 
 ## The Tab key completes nothing, or not my saved commands
 
