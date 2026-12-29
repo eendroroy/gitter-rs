@@ -85,6 +85,12 @@ There is a mistake in a configuration file: the global one, or `.gitter/config.t
 - The `gitter` that you type is an older version. It is asked for the names of the saved commands, so it has to be 0.6.0 or newer. `gitter --version` shows which one it is, and `which -a gitter` whether there are several.
 - There are none here. `gitter run` lists the saved commands for the current directory.
 
+## `man gitter` finds no page
+
+- The pages are not there yet. [Generate them](commands.md#generate-man-pages) with `gitter man ~/.local/share/man/man1`. The directory has to end in `man1`.
+- `man` does not look there. `man -w` shows where it looks, and the line with `MANPATH` in [the same section](commands.md#generate-man-pages) adds the directory.
+- `gitter man` says that `man` is not a git command: your `gitter` is 0.6.0 or older, which passes it to Git.
+
 ## `gitter meta` finds no metafile
 
 It looks for `.gitter.meta.toml` in the current directory, or in the one of `--pwd`, but not in the directories above. Go to the workspace, or name the file with `--file`. To create one, run `gitter meta dump`.

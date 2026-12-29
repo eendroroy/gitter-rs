@@ -64,6 +64,13 @@ The builds for Linux and Windows need [cross](https://github.com/cross-rs/cross)
 
 The workflow also takes the text of the release page from the [changelog](CHANGELOG.md), with `cargo release-notes`. It keeps the text as the artifact `release-notes`. If the changelog has no part for the version, nothing is released. A pre-release such as `0.5.0.rc.1` gets the "Unreleased" part.
 
+The man pages come from the same text as `--help`, in `src/cli/gitter`. To see them after a change, write them to `artifacts`, which Git ignores:
+
+```bash
+cargo run -- man artifacts/man/man1
+MANPATH=artifacts/man man gitter-list
+```
+
 ## Commit messages
 
 Start with the kind of change, then say what it does:
