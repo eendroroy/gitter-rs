@@ -1,0 +1,42 @@
+//! The filter of `--filter`.
+
+mod clause;
+mod matching;
+mod parser;
+
+use crate::repository::needed::Needed;
+use crate::repository::repositories::Properties;
+use clause::ParsedFilter;
+use parser::FilterParser;
+
+#[derive(Debug, PartialEq)]
+enum Expression {
+    Filter(ParsedFilter),
+    Not(Box<Expression>),
+    And(Box<Expression>, Box<Expression>),
+    Or(Box<Expression>, Box<Expression>),
+}
+
+/// A parsed filter expression.
+pub struct Filter(Expression);
+
+impl Filter {
+    /// Properties the expression reads (name/path/bare are always available).
+    pub fn needed(&self) -> Needed {
+        self.0.needed()
+    }
+
+    pub fn matches(&self, props: &Properties) -> bool {
+        self.0.evaluate(props)
+    }
+}
+
+/// Parses a filter, or returns what is wrong with it.
+pub fn check_filter(filter_str: &str) -> Result<Filter, String> {
+    if filter_str.trim().is_empty() {
+        // Often a variable without a value. Running in every repository could do damage.
+        return Err("it is empty".to_string());
+    }
+    let expression = FilterParser::new(filter_str).and_then(|mut parser| parser.parse());
+    expression.map(Filter).map_err(|e| e.to_string())
+}

@@ -1,4 +1,4 @@
-use crate::repository::filter_repositories::parse_duration_string;
+use crate::repository::units::parse_duration_string;
 use std::fmt::{Display, Formatter};
 use std::time::Duration;
 

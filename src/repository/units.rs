@@ -1,4 +1,8 @@
-//! Ages and sizes as text.
+//! Ages, durations and sizes as text.
+
+use chrono::Duration;
+use regex::Regex;
+use std::sync::LazyLock;
 
 // Of ages, and of the durations in a filter such as `active:<2mo`.
 pub const SECONDS: &str = "s";
@@ -7,6 +11,39 @@ pub const HOURS: &str = "h";
 pub const DAYS: &str = "d";
 pub const MONTHS: &str = "mo";
 pub const YEARS: &str = "y";
+
+static DURATION_REGEX: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(\d+)(s|mi|h|d|mo|y)").unwrap());
+
+/// A duration such as `1y3mo` or `30s`.
+pub fn parse_duration_string(s: &str) -> Option<Duration> {
+    let mut total_duration = Duration::zero();
+    let mut matched_any = false;
+    let mut matched_len = 0usize;
+
+    for cap in DURATION_REGEX.captures_iter(s) {
+        matched_any = true;
+        matched_len += cap.get(0)?.as_str().len();
+        let value = cap[1].parse::<i64>().ok()?;
+        let unit = &cap[2];
+
+        match unit {
+            v if v == YEARS => total_duration += Duration::try_days(value.checked_mul(365)?)?,
+            v if v == MONTHS => total_duration += Duration::try_days(value.checked_mul(30)?)?,
+            v if v == DAYS => total_duration += Duration::try_days(value)?,
+            v if v == HOURS => total_duration += Duration::try_hours(value)?,
+            v if v == MINUTES => total_duration += Duration::try_minutes(value)?,
+            v if v == SECONDS => total_duration += Duration::try_seconds(value)?,
+            _ => return None,
+        }
+    }
+
+    if matched_any && matched_len == s.len() {
+        Some(total_duration)
+    } else {
+        None
+    }
+}
 
 /// The unit at the end of an age such as `2 h`; empty for a text without one, such as `future`.
 pub fn age_unit(age: &str) -> &str {
