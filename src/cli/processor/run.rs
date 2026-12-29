@@ -1,3 +1,4 @@
+use crate::STYLE;
 use crate::cli::gitter::{
     RunArgs, check_saved, command_without_config, config as current_config, expand,
 };
@@ -7,7 +8,6 @@ use crate::style::{
     ERROR, command_line, display_width, gitter_line, one_line, padding, reason, show_controls, tip,
 };
 use crate::{eprintln, println};
-use colored::Colorize;
 use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
@@ -50,11 +50,11 @@ pub fn run(args: &RunArgs, dry_run: bool) {
             (None, None) => String::new(),
         };
         let place = if saved.is_local() {
-            format!("  ({LOCAL_PATH})").dimmed().to_string()
+            STYLE.note.apply(&format!("  ({LOCAL_PATH})"))
         } else {
             String::new()
         };
-        println!("{}{}  {text}{place}", name.blue().bold(), padding(name, width));
+        println!("{}{}  {text}{place}", STYLE.saved_command.apply(name), padding(name, width));
         if args.verbose {
             let line = match expand(saved, Vec::new(), Vec::new()) {
                 Ok(line) => format!("$ {}", gitter_line(&line)),
@@ -71,11 +71,11 @@ fn check() {
     for (path, problems) in config::check(&command_without_config(), check_saved) {
         let shown = path.display();
         match problems.as_deref() {
-            None => println!("{shown}: {}", "not there".dimmed()),
-            Some([]) => println!("{shown}: {}", "ok".green()),
+            None => println!("{shown}: {}", STYLE.missing.apply("not there")),
+            Some([]) => println!("{shown}: {}", STYLE.good.apply("ok")),
             Some(problems) => {
                 let word = if problems.len() == 1 { "mistake" } else { "mistakes" };
-                println!("{shown}: {}", format!("{} {word}", problems.len()).red());
+                println!("{shown}: {}", STYLE.bad.apply(&format!("{} {word}", problems.len())));
                 for problem in problems {
                     // The file can come from someone else, and must not hide or fake a mistake.
                     let problem = show_controls(problem);

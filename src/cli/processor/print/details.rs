@@ -1,13 +1,12 @@
 use crate::println;
 use crate::repository::repositories::{Properties, or_missing};
 use crate::style::{Palette, display_width, padding};
-use colored::Colorize;
 
 /// The path of a repository, and below it a labelled line for each of its details.
 pub fn print_details(props: &Properties, style: &Palette) {
     let p = &props.shown();
     let field = |label: &str, value: &str| {
-        println!("  {}{}  {value}", label.dimmed(), padding(label, 8));
+        println!("  {}{}  {value}", style.detail.apply(label), padding(label, 8));
     };
     let optional = |value: &str| style.missing.apply(or_missing(value));
 

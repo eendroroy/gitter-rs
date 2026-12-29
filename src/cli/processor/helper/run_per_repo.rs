@@ -1,3 +1,4 @@
+use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
 use crate::cli::processor::helper::run_json::run_json;
 use crate::cli::processor::helper::run_parallel::run_parallel;
@@ -9,7 +10,6 @@ use crate::macros::cannot_print;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::style::reason;
 use crate::{eprintln, print_warn, println};
-use colored::Colorize;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
 
@@ -125,7 +125,7 @@ where
     let count = repos.props.len();
     if output.dry_run && count > 0 {
         let word = if count == 1 { "repository" } else { "repositories" };
-        eprintln!("{count} {word} {}", "(dry run, nothing run)".dimmed());
+        eprintln!("{count} {word} {}", STYLE.note.apply("(dry run, nothing run)"));
     }
 
     if !output.dry_run {

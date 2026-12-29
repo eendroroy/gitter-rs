@@ -104,6 +104,15 @@ pub struct Palette {
     pub user: ComponentStyle,
     pub summary: ComponentStyle,
     pub missing: ComponentStyle,
+    /// What `gitter` adds to a line, such as `(dry run, nothing run)`.
+    pub note: ComponentStyle,
+    /// The names of the details in `list --long`.
+    pub detail: ComponentStyle,
+    /// The lines of `list --tree`.
+    pub tree: ComponentStyle,
+    pub saved_command: ComponentStyle,
+    pub good: ComponentStyle,
+    pub bad: ComponentStyle,
 }
 
 impl Palette {
@@ -147,6 +156,12 @@ impl Default for Palette {
             user: new_style!(Color::BrightBlack, Styles::Clear),
             summary: new_style!(PLAIN, Styles::Dimmed),
             missing: new_style!(PLAIN, Styles::Dimmed),
+            note: new_style!(PLAIN, Styles::Dimmed),
+            detail: new_style!(PLAIN, Styles::Dimmed),
+            tree: new_style!(PLAIN, Styles::Dimmed),
+            saved_command: new_style!(Color::Blue, Styles::Bold),
+            good: new_style!(Color::Green, Styles::Clear),
+            bad: new_style!(Color::Red, Styles::Clear),
         }
     }
 }

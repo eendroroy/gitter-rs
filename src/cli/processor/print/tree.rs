@@ -4,7 +4,6 @@ use crate::println;
 use crate::repository::repositories::{Properties, Repositories};
 use crate::repository::sort::{BY_PATH, check_sort};
 use crate::style::{Palette, display_width, one_line, padding};
-use colored::Colorize;
 
 /// A directory, a repository, or a repository that contains others.
 #[derive(Default)]
@@ -82,7 +81,7 @@ pub fn print_tree(repos: &Repositories, args: &RepoArgs, style: &Palette) {
     let template = args.info_template.replace("{_repo_}", "");
     for (lines, node) in &rows {
         let name = one_line(node.name);
-        let lines_and = |name: String| format!("{}{name}", lines.dimmed());
+        let lines_and = |name: String| format!("{}{name}", style.tree.apply(lines));
         let Some(repo) = node.repo else {
             println!("{}", lines_and(style.path.apply(&name)));
             continue;

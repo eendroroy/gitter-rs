@@ -109,7 +109,7 @@ impl Columns {
         let branch = branch_text(meta);
         let styled = match &meta.branch {
             Some(_) => STYLE.branch.apply(branch),
-            None => branch.dimmed().to_string(),
+            None => STYLE.missing.apply(branch),
         };
         let path = shown_path(&meta.path);
         let mut line = pad(STYLE.repo(&path), &path, self.path);
@@ -230,7 +230,7 @@ impl Report {
             .collect();
         let text = if counts.is_empty() { empty.to_string() } else { counts.join(", ") };
         if self.dry_run {
-            eprintln!("{} {}", text, "(dry run, nothing changed)".dimmed());
+            eprintln!("{} {}", text, STYLE.note.apply("(dry run, nothing changed)"));
         } else {
             eprintln!("{}", text);
         }
