@@ -64,6 +64,14 @@ The builds for Linux and Windows need [cross](https://github.com/cross-rs/cross)
 
 The workflow also takes the text of the release page from the [changelog](CHANGELOG.md), with `cargo release-notes`. It keeps the text as the artifact `release-notes`. If the changelog has no part for the version, nothing is released. A pre-release such as `0.5.0.rc.1` gets the "Unreleased" part.
 
+The actions in the workflow are fixed to a commit, such as `actions/checkout@11d5960... # v4.4.0`. A tag can be moved to other code, a commit cannot, and the workflow builds what people download. They are updated by hand. This shows the versions of an action with their commits:
+
+```bash
+git ls-remote --tags --sort=-version:refname https://github.com/actions/checkout
+```
+
+If a version is there twice, take the commit of the line that ends in `^{}`. Read what has changed, and then replace the commit and the version in the comment. `dtolnay/rust-toolchain` has no versions for this: take the newest commit of its `master` branch, as those of `stable` can be deleted.
+
 The man pages come from the same text as `--help`, in `src/cli/gitter`. To see them after a change, write them to `artifacts`, which Git ignores:
 
 ```bash

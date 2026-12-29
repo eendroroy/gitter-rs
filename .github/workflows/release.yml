@@ -15,6 +15,9 @@ on:
 env:
   CARGO_TERM_COLOR: always
 
+# Actions are fixed to a commit, as a tag can be moved to other code. CONTRIBUTING.md says how to
+# update them.
+#
 # `release-notes` and `release-build` are aliases from .cargo/config.toml.
 jobs:
   # Fails if the changelog has no text for this version, and then nothing is released.
@@ -24,10 +27,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master on 2026-12-10
+        with:
+          toolchain: stable
 
       - name: Take the notes from the changelog
         run: |
@@ -35,7 +40,7 @@ jobs:
           cat release-notes.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: release-notes
           path: release-notes.md
@@ -67,7 +72,7 @@ jobs:
             rust_target: aarch64-pc-windows-msvc   # Windows ARM
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # 1. Host Setup: Install Linux ARM Cross-Linker
       - name: Install ARM GCC for Linux
@@ -85,13 +90,14 @@ jobs:
 
       # 3. Setup Rust Toolchain
       - name: Install Rust toolchain
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master on 2026-12-10
         with:
+          toolchain: stable
           targets: ${{ matrix.rust_target }}
 
       # 4. Smart Cache Configuration
       - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           key: ${{ matrix.rust_target }}
 
@@ -109,7 +115,7 @@ jobs:
 
       # 7. Upload to Pipeline Stage Artifacts
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: gitter-${{ matrix.rust_target }}
           path: target/${{ matrix.rust_target }}/release/gitter${{ contains(matrix.rust_target, 'windows') && '.exe' || '' }}
@@ -123,10 +129,10 @@ jobs:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Download all build artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           path: artifacts
 
@@ -148,7 +154,7 @@ jobs:
           done
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2.6.2
         with:
           files: release_assets/*.zip
           body_path: artifacts/release-notes/release-notes.md
