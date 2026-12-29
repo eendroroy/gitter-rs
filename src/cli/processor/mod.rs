@@ -25,6 +25,4 @@ pub use man::man;
 pub use meta::meta;
 pub use run::run;
 pub use script::script;
-pub use script_processed::script_processed;
-pub use script_raw::script_raw;
 pub use tidy::tidy;

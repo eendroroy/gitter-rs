@@ -1,11 +1,11 @@
-use crate::repository::{DAYS, FUTURE, HOURS, MINUTES, MONTHS, SECONDS, UNKNOWN_TIME, YEARS};
+use crate::repository::units::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
 use chrono::{DateTime, Utc};
 use git2::Commit;
 
 fn format_relative_time(commit_time_epoch: i64) -> (String, String) {
     let commit_time = match DateTime::from_timestamp(commit_time_epoch, 0) {
         Some(dt) => dt,
-        None => return (UNKNOWN_TIME.to_string(), UNKNOWN_TIME.to_string()),
+        None => return ("unknown".to_string(), "unknown".to_string()),
     };
 
     let now = Utc::now();
@@ -13,7 +13,7 @@ fn format_relative_time(commit_time_epoch: i64) -> (String, String) {
     let seconds = duration.num_seconds();
 
     if seconds < 0 {
-        return (FUTURE.to_string(), FUTURE.to_string());
+        return ("future".to_string(), "future".to_string());
     }
 
     let non_combined = if seconds < 90 {

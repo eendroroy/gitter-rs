@@ -41,8 +41,3 @@ pub use get_repo_state::{get_repo_state, get_shallow};
 pub use get_tracking::{Tracking, get_tracking};
 pub use get_unpushed::get_unpushed;
 pub use get_user_and_summary::{get_commit_summary, get_user};
-
-pub const DETACHED: &str = "detached";
-pub const BARE: &str = "bare";
-pub const DIRTY: &str = "dirty";
-pub const SHALLOW: &str = "shallow";

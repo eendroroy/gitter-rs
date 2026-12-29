@@ -1,5 +1,13 @@
 //! Ages and sizes as text.
 
+// Of ages, and of the durations in a filter such as `active:<2mo`.
+pub const SECONDS: &str = "s";
+pub const MINUTES: &str = "mi";
+pub const HOURS: &str = "h";
+pub const DAYS: &str = "d";
+pub const MONTHS: &str = "mo";
+pub const YEARS: &str = "y";
+
 /// The unit at the end of an age such as `2 h`; empty for a text without one, such as `future`.
 pub fn age_unit(age: &str) -> &str {
     age.rsplit_once(' ').map_or("", |(_, unit)| unit)

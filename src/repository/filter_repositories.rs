@@ -1,7 +1,7 @@
 use crate::print_warn;
 use crate::repository::needed::Needed;
 use crate::repository::repositories::Properties;
-use crate::repository::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
+use crate::repository::units::{DAYS, HOURS, MINUTES, MONTHS, SECONDS, YEARS};
 use crate::style::one_line;
 use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
 use regex::Regex;

@@ -1,7 +1,7 @@
 use crate::repository::filter_repositories::Filter;
 use crate::repository::helper::{
-    BARE, DIRTY, Remote, SHALLOW, Tracking, get_absolute_path, get_absolute_time, get_bare,
-    get_branch_count, get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
+    Remote, Tracking, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
+    get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
     get_current_branch, get_current_commit_info, get_dirty, get_languages, get_main_repo,
     get_relative_path, get_relative_time, get_remote_count, get_remotes, get_repo_name,
     get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count, get_tracking,
@@ -172,17 +172,17 @@ impl Properties {
 
     #[inline]
     pub fn dirty_marker(&self) -> &'static str {
-        if self.is_dirty { DIRTY } else { "" }
+        if self.is_dirty { "dirty" } else { "" }
     }
 
     #[inline]
     pub fn bare_marker(&self) -> &'static str {
-        if self.is_bare { BARE } else { "" }
+        if self.is_bare { "bare" } else { "" }
     }
 
     #[inline]
     pub fn shallow_marker(&self) -> &'static str {
-        if self.is_shallow { SHALLOW } else { "" }
+        if self.is_shallow { "shallow" } else { "" }
     }
 
     /// Opens the repository and computes the always-cheap fields plus those in `needed`.
