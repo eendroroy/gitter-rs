@@ -2,30 +2,36 @@
 
 # Code guide
 
-The rules that keep the code of `gitter` consistent: how the command line should feel, where code belongs, and how to build a command. Follow it for new code, and point to it in reviews.
-
-- [Architecture](architecture.md) explains how the existing parts work together. Read it first.
-- [Contributing](../CONTRIBUTING.md) explains the setup, the checks and pull requests.
+The rules for new code in `gitter`, and for reviews. Read [architecture](architecture.md) first: it explains how the parts work together. [Contributing](../CONTRIBUTING.md) explains the setup, the checks and pull requests.
 
 **Must** means that a pull request needs a reason to do otherwise. **Prefer** leaves room for judgment. If the code and this guide disagree, fix one of them in the same pull request.
 
-Contents: [the command line](#the-command-line) · [where code belongs](#where-code-belongs) · [how a command is built](#how-a-command-is-built) · [add a command](#add-a-command) · [add a subcommand](#add-a-subcommand) · [add an option](#add-an-option) · [output and messages](#output-and-messages) · [errors](#errors) · [safety](#safety) · [Rust style](#rust-style) · [tests](#tests) · [checklist](#checklist)
+| Design | Build | Write |
+| --- | --- | --- |
+| [The command line](#the-command-line) | [How a command is built](#how-a-command-is-built) | [Output and messages](#output-and-messages) |
+| [Where code belongs](#where-code-belongs) | [Add a command](#add-a-command) | [Errors](#errors) |
+| [Files and modules](#files-and-modules) | [Add a subcommand](#add-a-subcommand) | [Several things at once](#several-things-at-once) |
+| | [Add an option](#add-an-option) | [Safety](#safety) |
+| | [Tests](#tests) | [Rust style](#rust-style) |
+| | [Checklist](#checklist) | [Dependencies](#dependencies) |
+
+[Where the rules come from](#where-the-rules-come-from) has more to read.
 
 ## The command line
 
-These ideas decide most questions about how a new command should behave.
-
-1. **Git comes first.** `gitter pull` runs `git pull` everywhere. The name of a new command hides a Git command or alias of the same name, so it must not be the name of a Git command. `gitter git <NAME>` stays the way around it.
-2. **Choosing repositories is the same everywhere.** `-C`, `-d`, `-f` and `--sort` mean the same for each command, before or after its name. A command must not have options of its own for this.
-3. **An option is used or refused, never ignored.** `gitter -f name:api meta remove web` would remove `web` if the filter were ignored. A command that has no use for a common option hides it from its help, and `gitter` then stops with status 2.
-4. **Showing is safe, changing is asked for.** A command that deletes something shows it by default and needs an option to do it, as in `tidy --delete`. One that writes has `-n`, `--dry-run`, which shows the same rows.
-5. **One failure does not stop the rest.** Go on with the other repositories, list the failures at the end, and exit with status 1.
-6. **Check first, then change.** Find all mistakes before writing anything, as `meta add -` does. A refused command leaves everything as it was.
-7. **People and programs get different output.** Text for people may change. `--json` is for programs: fields may be added, but renaming or removing one is a breaking change.
+1. **Git comes first.** `gitter pull` runs `git pull` everywhere. A new command hides a Git command or alias of the same name, so it must not have the name of a Git command. It can still break somebody's alias, so add few. `gitter git <NAME>` is the way around it.
+2. **Choosing repositories is the same everywhere.** `-C`, `-d`, `-f` and `--sort` mean the same for each command, before or after its name. A command must not have its own options for this.
+3. **An option is used or refused, never ignored.** If the filter were ignored, `gitter -f name:api meta remove web` would remove `web`. A command hides the common options that it does not use, and `gitter` then stops with status 2.
+4. **Showing is safe, changing is asked for.** A command that deletes only shows by default, and needs an option to do it: `tidy --delete`. One that writes has `-n`, `--dry-run`, which shows the same rows.
+5. **One failure does not stop the rest.** Go on, list the failures at the end, and exit with status 1.
+6. **Check first, then change.** Find all mistakes before writing, as `meta add -` does. A refused command changes nothing.
+7. **People and programs get different output.** Text is for people, `--json` for programs.
 8. **Results go to standard output, everything else to standard error.** `gitter ... | sort` must not get notes or totals.
-9. **Say what to do next.** A message names the problem, and adds a tip if there is a way out.
-10. **The command line wins.** An option comes before the local configuration file, that before the file of the user, and that before the default. A forgotten default must never change what is deleted or where commands run.
-11. **Pay only for what is shown.** Slow details are read only if something needs them.
+9. **Say what to do next.** A message names the problem, with a tip if there is a way out.
+10. **The command line wins**, then the local configuration file, then the one of the user, then the default. A forgotten default must never change what is deleted or where commands run.
+11. **Pay only for what is shown.** Read slow details only if something needs them.
+12. **Never ask.** A question stops a script. Refuse, and name the option that allows it, such as `--force`. The programs that `gitter` runs may ask.
+13. **It can be run again.** After a failure or Ctrl-C, the same command does the rest: `meta sync` clones only what is missing. Do not count on cleaning up at the end, as `gitter` can be stopped at any time.
 
 ### Names
 
@@ -34,23 +40,34 @@ These ideas decide most questions about how a new command should behave.
 | Command | One short word in lower case | `list`, `tidy` |
 | Subcommand | A verb, or the thing it shows | `meta add`, `meta status` |
 | Short name | Only for commands typed all day, with `visible_alias` | `ls`, `g` |
-| Old name | Keep it working with a hidden `alias` | `meta save` for `dump` |
-| Option | A long name always. A short one only if it is used often | `--dry-run`, `-n` |
+| Old name | Keeps working, with a hidden `alias` | `meta save` for `dump` |
+| Option | Always a long name. A short one only if it is used often | `--dry-run`, `-n` |
 | Value | Capital letters that say what it is | `<EXPRESSION>`, `<WHEN>`, `<N>` |
 
-The letters of the common options are taken: `-C -d -t -f -a -s -r -c -i -q`, and `-n -j` for how to run. Do not give them another meaning in a command. This is why `meta add` uses `-N` for `--name`.
-
-The same idea has the same name everywhere: `--dry-run`, `--json`, `--fetch`, `--jobs`, `--force`. Look for an existing name before you make a new one.
+- The same idea has the same name everywhere: `--dry-run`, `--json`, `--fetch`, `--jobs`, `--force`. Look for an existing name first.
+- These letters are taken, and must not mean something else in a command: `-C -d -t -f -a -s -r -c -i -q`, and `-n -j` for how to run. So `meta add` uses `-N` for `--name`.
+- Do not accept the start of a name, such as `gitter comp`. A later command with the same start would break it.
 
 ### Exit status
 
 | Status | When |
 | --- | --- |
 | `0` | It worked, or there was nothing to do |
-| `1` | It failed in a repository, found a problem, or could not do its work |
+| `1` | It failed in a repository, found a problem, or could not do its work. Also if a file or directory from the command line cannot be opened |
 | `2` | The command line or configuration is wrong, and nothing ran |
 
-A file or directory that cannot be opened is 1, even if it was named on the command line.
+Two problems are only a warning, with status 0: a repository that `list` cannot open, and one for which the filter cannot be checked.
+
+### What must stay the same
+
+People have scripts that rely on these:
+
+- commands and options: their names, meaning and defaults
+- placeholders and filters
+- the exit status, and the fields of `--json`
+- the format of the configuration files and the metafile
+
+Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. It is allowed while the version is `0.y.z`, but needs a reason, and `**Breaking:**` in the [changelog](../CHANGELOG.md) with what to do instead. Text for people may change at any time.
 
 ## Where code belongs
 
@@ -62,7 +79,7 @@ A file or directory that cannot be opened is 1, even if it was named on the comm
 | How the details of a repository look | `cli/processor/print` |
 | Rows with a state and totals | `cli/processor/report.rs` |
 | Finding directories | `directory` |
-| Facts about one repository, read with `git2` | `repository/helper`, one file for each |
+| Facts about one repository, read with `git2` | `repository/helper` |
 | Longer questions about a repository | A file in `repository`, such as `finished.rs` for `tidy` |
 | The metafile: format, checks, reading, writing | `meta` |
 | The configuration files | `config` |
@@ -70,21 +87,91 @@ A file or directory that cannot be opened is 1, even if it was named on the comm
 | Colors, widths, the look of messages | `style` |
 | Topics of `gitter help` | `help` |
 
-**Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values. `help` is the exception, as it shows the options.
+**Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values. Only `help` may use it, to show the options.
 
-To decide between a processor and `repository`, ask: would this still make sense without a command line? `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and how to exit.
+A processor, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and how to exit.
 
-### Files
+## Files and modules
 
-- One command for each file in `cli/processor`, with one public function of the same name.
-- One struct of options for each command, in `cli/gitter/<command>_args.rs`. `run_args.rs` and `meta_args.rs` hold several that belong together.
-- A command with subcommands is a directory: `mod.rs` chooses and holds what they share, and each subcommand has a file.
-- `mod.rs` files list modules and re-export with `pub use`. Keep modules private, unless others need more than a name or two.
-- Prefer files below 250 lines. Split by topic, not by size.
+A file has one topic, and a module hides how it works. People should find a file by its name, and understand it without reading the others.
+
+### Design a module
+
+Answer these before you write the code:
+
+1. **What is it for?** One sentence without "and", or it is two modules. It becomes the `//!` line at the top: `//! Finds branches that are no longer needed, for gitter tidy.`
+2. **What do others need from it?** Prefer one or two functions, and the types that they return. `finished.rs` offers `finished_branches` and its result, and hides how it finds them.
+3. **What does it need?** Pass it in. With a `&Repository` or `&Path`, it can be used and tested anywhere, with `&RepoArgs` only in `cli`.
+4. **What may it depend on?** See [where code belongs](#where-code-belongs). If two modules need each other, move what both need to a third, or make them one.
+
+Keep code that decides apart from code that reads, prints or exits. `State` in `finished.rs` says what a branch is, and `tidy.rs` turns it into a row.
+
+### Where to put it
+
+| What you have | Where it goes |
+| --- | --- |
+| A command | `cli/processor/<command>.rs`, with one public function of the same name |
+| Its options | `cli/gitter/<command>_args.rs`, one struct with a name that ends in `Args`. `run_args.rs` and `meta_args.rs` hold several that belong together |
+| A command with subcommands | A directory: `mod.rs` chooses, and each subcommand has a file |
+| A detail of a repository | `repository/helper/get_<detail>.rs`, and its function starts with `get_` too. Closely related ones may share a file |
+| A function that only one file uses | In that file, private |
+| A function that a second file in the directory needs | Where its topic is, or in a file named after what it does |
+| Something with another topic than its file | A new file, also if it is short |
+| A file with several topics that belong together | A directory |
+
+- Name a file after its topic or main function: `finished.rs`, `find_repos.rs`. Do not make a `utils.rs`, `common.rs` or `types.rs`: everything fits in there, and nobody finds it again. Types belong next to the code that uses them.
+- Prefer files below 250 lines. In a longer one, look for a second topic instead of cutting it in half. A table such as `holder.rs` may be long.
+- Do not split so far that one has to read five files to follow one thing.
+
+### Directories
+
+Make one if a topic has parts of its own, like the filter:
+
+```text
+repository/filter_repositories/
+  mod.rs        Filter and check_filter: all that others can use
+  parser.rs     reads clauses, `&&`, `||`, `!` and parentheses
+  clause.rs     one clause, such as `!name:api+`
+  matching.rs   whether a repository matches, and what must be known for that
+```
+
+- Each file is a step or a part, not "the rest". They can use each other, but others only see `mod.rs`.
+- `mod.rs` has the `//!` text for the whole, lists the files, and re-exports. It may also have what the parts share, as in `meta/mod.rs`, or a small type that is the face of the module, such as `Filter`.
+- Use `<name>/mod.rs`, not `<name>.rs` next to a directory. The Rust book prefers the second, but one way is easier to follow. The only exception is `cli/gitter.rs`. The directory next to `completion.rs` has only scripts.
+- Do not go deeper than three directories below `src`.
+
+### What others can see
+
+- Start private. Use `pub(super)` for the files of the same module, as in `config`, and `pub` for others.
+- List files with `mod`, and offer single names with `pub use`. Use `pub mod` if others need many names, or if the file name makes the call clearer, as in `store::load`.
+- Each name has one path: do not re-export it twice, and prefer not to re-export names of a library.
+- Write out names instead of `use module::*`, so that everybody sees where they come from. Only unit tests use `super::*`.
+- Fields are `pub` in a struct that only holds data, such as `Properties`. If some values would be wrong, keep them private and offer a function that checks, as for `Filter`.
+
+### Inside a file
+
+From top to bottom:
+
+1. `//!`, if the file name does not say it all
+2. In `mod.rs`: the list of files
+3. Imports, in one block without empty lines
+4. Constants, and the types that the public functions use
+5. Public functions, the most important first
+6. Private functions, in the order in which they are used
+7. Unit tests, in `mod tests`
+
+A constant or type for only one function may stand right before it. Code for one system stays in one place, with the same functions for all: `stop.rs` has a `system` module for Unix and one for the others, and its users need not know.
+
+### Move or split code
+
+- Do it in a `refactor:` commit of its own, which does not change what the code does.
+- Unit tests move along. Tests in `tests/integration` must pass without a change.
+- Prefer to change all uses at once instead of keeping the old path, as nothing outside this project uses it.
+- Update the [table of modules](architecture.md#modules) if a directory is new, or does something else now.
 
 ## How a command is built
 
-Every command has the same three parts:
+Every command has three parts, and `main.rs` connects them without logic of its own:
 
 ```text
 cli/gitter/tidy_args.rs     TidyArgs       what can be written on the command line
@@ -92,7 +179,7 @@ cli/gitter.rs               GitterCommand  the name of the command, and its line
 cli/processor/tidy.rs       tidy()         what it does
 ```
 
-`main.rs` connects them, and has no logic of its own. The function takes the options that it needs by reference, always in this order:
+The function takes the options that it needs by reference, always in this order. Only make it `async` if it awaits something, such as `find_repos`.
 
 ```rust
 pub async fn list(repo: &RepoArgs, args: &ListArgs)                      // reads repositories
@@ -100,11 +187,9 @@ pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs)      // runs
 pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) // a subcommand of meta
 ```
 
-Only make it `async` if it awaits something, such as `find_repos`.
-
 ### Three kinds of command
 
-**It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`. It prints, runs several at once, and handles `--dry-run`, `--timeout`, `--json`, failures and the exit status:
+**It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the exit status. Do not write another loop that runs commands.
 
 ```rust
 pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
@@ -121,22 +206,22 @@ pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
 }
 ```
 
-The joined text only serves to find placeholders. The arguments themselves must stay a list: joining and splitting them breaks those with spaces. Do not write another loop that runs commands.
+The joined text only serves to find placeholders. The arguments must stay a list, as joining and splitting breaks those with spaces.
 
-**It shows or changes something for each repository**, like `tidy` and `meta`. It prints rows with `Report`. [Add a command](#add-a-command) shows one.
+**It shows or changes something for each repository**, like `tidy` and `meta`, and prints rows with `Report`. The [next part](#add-a-command) builds one.
 
 **It does not look for repositories**, like `completion`, `man` and `help`. It must also work if the configuration file has a mistake, so it uses `command_without_config`.
 
 ### The steps
 
-A command that works on repositories goes through these steps, in this order:
+A command that works on repositories does this, in this order:
 
 1. Refuse wrong combinations of options, if clap cannot.
 2. `fetch`, if it has `--fetch`.
-3. `find_repos`. It searches, filters, sorts and measures. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
-4. With `--json`, print and return. No notes, no totals.
+3. `find_repos`: search, filter, sort and measure. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
+4. With `--json`, print and return, without notes or totals.
 5. `note_if_none`, which says why there is nothing.
-6. Do the work, and collect failures instead of stopping.
+6. Do the work, and collect failures.
 7. Print the rows, then the totals with `summary`.
 8. Exit with status 1 if there are problems.
 
@@ -215,22 +300,24 @@ ok       ./two  https://example.com/two.git
         GitterCommand::Remotes(args) => remotes(repo, &args).await,
 ```
 
-**5. Register it.** The compiler does not remind you of these, and most tests do not either. Only a missing or new `HelpTopic` makes one fail, in `completion_tests.rs`:
+**5. Register it.** Neither the compiler nor most tests remind you of these. Only a missing or new `HelpTopic` makes one fail, in `completion_tests.rs`.
 
 | File | What to add |
 | --- | --- |
-| `cli/gitter/help_args.rs` | The command in `HelpTopic`, so that `gitter help remotes` works |
+| `cli/gitter/help_args.rs` | The command in `HelpTopic`, for `gitter help remotes` |
 | `cli/gitter/command.rs` | `hide` the common options that it does not use, here `OUTPUT`. This also refuses them |
-| `cli/gitter/unused.rs` | Only if it takes `--jobs`, `--dry-run` or `--json` before its name: hand them over in `merge_how`. Otherwise they are refused |
-| `config/defaults.rs` | Its options in `COMMAND_DEFAULTS`, if some can have a default. See [add an option](#add-an-option) |
+| `config/defaults.rs` | Its options in `COMMAND_DEFAULTS`, if some [can have a default](#add-an-option) |
+| `cli/gitter/unused.rs` | Only if it takes `--jobs`, `--dry-run` or `--json` before its name: hand them over in `merge_how`, or they are refused |
 | `cli/gitter/defaults.rs` | Only if it has `--fetch`: its name in `FETCHING` |
 | `cli/gitter/attached_values.rs`, `cli/gitter/saved.rs` | Only if it does not look for repositories: its name in `Given::read` and `NOT_SAVED` |
 
-**6. Test and describe it.** Add `tests/integration/remotes_tests.rs`, listed in `tests/main.rs`, and add the command to the lists in `help_tests.rs`, `completion_tests.rs` and `man_tests.rs`. Then write its part of [commands](commands.md), its rows in [the list of all commands](command-list.md), and a line in the [changelog](../CHANGELOG.md) that says if it hides a Git alias.
+**6. Test it.** Add `tests/integration/remotes_tests.rs`, listed in `tests/main.rs`, and the command to the lists in `help_tests.rs`, `completion_tests.rs` and `man_tests.rs`.
+
+**7. Describe it** in [commands](commands.md), [the list of all commands](command-list.md) and the [changelog](../CHANGELOG.md), which also says if it hides a Git alias.
 
 ## Add a subcommand
 
-Use a subcommand if several actions work on the same thing, as those of `meta` do on the metafile. Otherwise prefer a command with an option. Do not go deeper than one level.
+Use one if several actions work on the same thing, as those of `meta` do on the metafile. Otherwise prefer a command with an option. Do not go deeper than one level. Without a subcommand, a command must do something harmless: `gitter meta` shows the status.
 
 `meta` is the pattern:
 
@@ -243,48 +330,51 @@ cli/processor/meta/<name>.rs   <name>()      what it does
 meta/                          the format of the file. It does not know about commands
 ```
 
-1. Add `Meta<Name>Args` and a variant of `MetaCommand` in `meta_args.rs`, and re-export the struct in `cli/gitter.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
-2. Add `cli/processor/meta/<name>.rs`, with a function that takes `(repo, file, args)`.
-3. Add it to the `match` in `meta/mod.rs`.
-4. `hide` the common options that it does not use, in `command.rs`. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
-5. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md).
+1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `cli/gitter.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
+2. Add `cli/processor/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `meta/mod.rs`.
+3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
+4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md).
 
-In the function, use what `mod.rs` offers: `load_or_fail`, `write_or_fail`, `matching` for `--filter`, `find_recorded` for paths and names, `no_rows`, `fail`, `refuse` and `warn`. `refuse` is for options that do not fit together, and exits with status 2. Keep this order: refuse, load, check everything, change the data in memory, write unless it is a dry run, report. `meta/label.rs` is a good one to copy.
+The function goes in this order: refuse, load, check everything, change the data in memory, write unless it is a dry run, report. `meta/label.rs` is a good one to copy. `mod.rs` offers:
 
-Without a subcommand, a command must do something harmless. `gitter meta` shows the status.
+| Function | For |
+| --- | --- |
+| `load_or_fail`, `write_or_fail` | The metafile |
+| `matching`, `find_recorded` | `--filter`, and paths and names |
+| `refuse` | Options that do not fit together, with status 2 |
+| `fail`, `warn`, `no_rows` | Other messages |
 
 ## Add an option
 
-First decide who it is for:
-
 | It is about | It belongs in | Position |
 | --- | --- | --- |
+| One command | Its own struct | After the command |
 | Which repositories, and how they are listed | `RepoArgs` | Anywhere, `global = true` |
 | What is printed around commands | `OutputArgs` | Anywhere, `global = true` |
 | How commands are run | `HowArgs` | Before the command or right after it, as later ones belong to the program |
-| One command | Its own struct | After the command |
 
-Prefer the last one. A common option appears in the help of every command, and each command has to use it or refuse it.
+Prefer the first. The others are in the help of every command, and each command has to use them or refuse them.
 
-- The doc comment is the help. The first paragraph is one line without a period at the end, for `-h`. More paragraphs are full sentences, for `--help`. Man pages use the same text.
-- Notes for developers are `//` comments, so that they do not get into the help.
-- A switch is a `bool` that is off by default. If people may want to turn off something that is on, use `BoolChoice` with `always` and `never`.
-- Let clap check values: `value_parser` for ranges and formats, `ValueEnum` for fixed words, `conflicts_with` and `requires` for combinations.
-- Set `value_hint`, so that the Tab key offers files only where they make sense. For free text it is `ValueHint::Other`.
-- Use `Option<T>` if it matters whether the option was given. `--plain` can so leave `--show-info` alone.
-- **Defaults from the configuration:** add it to `COMMAND_DEFAULTS` unless it chooses repositories, or deletes or overwrites something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.
+- **Help:** the doc comment. Its first paragraph is one line without a period at the end, for `-h`. More paragraphs are full sentences, for `--help`. Man pages use the same text. Notes for developers are `//` comments, which stay out of it.
+- **Switches:** a `bool` that is off by default. If people may want to turn off something that is on, use `BoolChoice` with `always` and `never`.
+- **Checks:** leave them to clap, with `value_parser` for ranges and formats, `ValueEnum` for fixed words, and `conflicts_with` and `requires` for combinations.
+- **Tab key:** set `value_hint`, so that it offers files only where they make sense. For free text it is `ValueHint::Other`.
+- **Was it given?** If that matters, use `Option<T>`. This way, `--plain` leaves `--show-info` alone.
+- **Defaults from the configuration:** add it to `COMMAND_DEFAULTS`, unless it chooses repositories, or deletes or overwrites something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.
 
 [Architecture](architecture.md#common-changes) lists the steps for placeholders and filters.
 
 ## Output and messages
 
-- Print with `println!` and `eprintln!` of this crate, which take the color out where it is not wanted. If standard output cannot be written, for example because the disk is full, `println!` ends the commands that still run, and exits with a message and status 1. Those of the standard library and of `anstream` panic. Always build text with color, and never check for a terminal yourself.
-- Take colors from `STYLE`, and add a new one to `Palette`.
-- Rows about repositories go through `Report`. If you need a new state, add a `Mark` with its word, its color, and whether it is a problem.
-- Align with `display_width` and `padding`, never with `len` or `{:<10}`. Follow `--align never`.
-- People see `./libs/api`, from `shown_repo` or `shown_path`. Commands and JSON get `libs/api`, from `repo` or `json_path`.
-- Print text that comes from files or repositories of others with `show_controls`, or `one_line` if it must stay on one line, so that it cannot control the terminal. For the details of a repository, `Properties::shown` does that.
-- JSON is built with `serde_json`. An unknown value is `null`, not an empty text or a missing field. Nothing found is `[]`.
+- **Printing:** use `println!` and `eprintln!` of this crate, and import `crate::println`. They take the color out where it is not wanted, so always build text with color, and never check for a terminal yourself. If standard output cannot be written, for example because the disk is full, `println!` ends the commands that still run, and exits with a message and status 1. Those of the standard library and of `anstream` panic.
+- **Colors** come from `STYLE`. Add a new one to `Palette`.
+- **Rows** about repositories go through `Report`. For a new state, add a `Mark` with its word, its color, and whether it is a problem.
+- **Columns:** align with `display_width` and `padding`, never with `len` or `{:<10}`. Follow `--align never`.
+- **Paths:** people see `./libs/api`, from `shown_repo` or `shown_path`. Commands and JSON get `libs/api`, from `repo` or `json_path`.
+- **Text of others**, from files or repositories, must not control the terminal. Print it with `show_controls`, or `one_line` if it must stay on one line. `Properties::shown` does that for the details of a repository.
+- **JSON** is built with `serde_json`. An unknown value is `null`, not an empty text or a missing field. Nothing found is `[]`.
+
+### Messages
 
 | Kind | How | Looks like |
 | --- | --- | --- |
@@ -293,58 +383,72 @@ Prefer the last one. A common option appears in the help of every command, and e
 | Tip | `tip`, at the end of one of them | `  tip: overwrite it with --force` |
 | Note | `eprintln!` | `No repositories match the filter (12 found).` |
 
-- Errors, warnings and tips start with a small letter and have no period at the end. Notes are sentences.
-- Say what is wrong and with what: `cannot read <FILE>: <reason>`. Get the reason of an `io::Error` from `reason`, which leaves out the error number.
+- Notes are sentences. The others start with a small letter and have no period at the end.
+- Write for somebody who does not know the code: what happened, why, and how to go on. What matters most comes last, next to the prompt.
+- Say what is wrong and with what: `cannot read <FILE>: <reason>`. For an `io::Error`, `reason` gives the text without the error number.
 - Put commands and options that can be typed in backticks, except options in the middle of a sentence, such as --filter.
 - Use simple words, and the same word for the same thing: repository, metafile, workspace, label.
 - Count correctly: `1 repository`, `2 repositories`.
 
 ## Errors
 
-- Code outside `cli` must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
-- Only processors and the parsing in `cli/gitter` exit, and `println!` if it cannot print. After an error, use status 1 for the work and 2 for the command line.
-- A problem with one repository is a row with `Mark::Failed`, not the end.
-- Do not use `unwrap` outside tests, except for a fixed `Regex::new`. Use `expect` only for what cannot happen, with the reason as its text: `.expect("a command of gitter")`. Anything that depends on files, Git or the user can happen.
-- Repositories can be odd: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these, and do not panic.
-- Do not swallow an error that changes the result. A metafile that cannot be read is an error, not an empty one.
+- **Outside `cli`**, code must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
+- **Who may exit:** only processors, the parsing in `cli/gitter`, and `println!` if it cannot print. Use status 1 for the work and 2 for the command line.
+- **A problem with one repository** is a row with `Mark::Failed`, not the end.
+- **Do not swallow** an error that changes the result. A metafile that cannot be read is an error, not an empty one.
+- **Odd repositories** are normal: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these.
+- **A panic** means a mistake in `gitter`, never a problem of the user. The released program ends at once (`panic = "abort"`) and nothing can catch it, so one odd repository would stop the work in all others.
+  - No `unwrap` outside tests, except for a fixed `Regex::new`.
+  - `expect` only for what cannot happen, with the reason as its text: `.expect("a command of gitter")`. Anything that depends on files, Git or the user can happen.
+  - No `[index]`, slices of text or `/` with values from outside. Prefer `get`, `split_once` and the like.
+
+## Several things at once
+
+- **Limit it.** Never start as much at once as there are repositories. `run_bounded` in `repositories.rs` reads repositories, `run_parallel` runs programs, and `meta sync` limits its clones with a semaphore.
+- **Blocking work**, which is `git2`, files and programs, belongs in `spawn_blocking` if the code is `async`.
+- **Only one place prints.** Work returns its result, and the caller prints it in the order of the repositories, the same with `--jobs 1` and `--jobs 8`. Only `meta sync` shows rows as clones finish.
+- **Locks** are held for a moment, never while a program runs or something is printed.
+- **No input:** several programs cannot share it. Prefer to turn off questions in those that `gitter` starts by itself, as `fetch` does with `GIT_TERMINAL_PROMPT`.
+- **Stopping:** start programs whose output is captured with `run_parallel` or `stop::start`, so that `gitter` can stop them.
 
 ## Safety
 
-`gitter` works with repositories, metafiles and configuration files that other people wrote.
+`gitter` works with repositories, metafiles and configuration files that other people wrote. A change to any of these rules needs a test in `tests/integration/security_tests.rs`.
 
-- A value must never become code. Use `render_shell` or `render_shell_args` for text that a shell evaluates.
-- Start programs with a list of arguments, from `helper/command.rs`. Never build a line for `sh -c`.
-- Put `--` before values that could start with a hyphen, or refuse them, as `Metadata::validate` does.
-- Never run something, or take a setting, from a repository that was found.
-- Paths from a metafile must stay in the workspace.
-- `unsafe` needs a `// SAFETY:` comment, and a reason why nothing else works.
-
-A change to any of these needs a test in `tests/integration/security_tests.rs`. [Values never become code](architecture.md#values-never-become-code) explains how it works.
+- **A value must never become code.** Use `render_shell` or `render_shell_args` for text that a shell evaluates. [Architecture](architecture.md#values-never-become-code) explains how it works.
+- **Start programs with a list of arguments**, from `helper/command.rs`. Never build a line for `sh -c`.
+- **A value must not become an option.** A list alone does not help: `git fetch` reads `--upload-pack=...` as an option, and runs the program in it. Put `--` before values that could start with a hyphen, or refuse them, as `Metadata::validate` does. If a commit or branch must stand before the `--`, use `git2`, or refuse the hyphen.
+- **Never run something, or take a setting, from a repository that was found.** Read with `git2` instead of starting `git`: it is faster, and the configuration of a repository can name programs that `git` runs.
+- **Paths from a metafile** must stay in the workspace.
+- **No option for a password or token**, as other programs can see the command line. Git has its own ways to sign in.
+- **Files that people would miss:** prefer to write a new one next to it and rename it, as `failed.rs` does. So nobody is left with half a file.
+- **`unsafe`** is only for calls to the system or to libgit2 that have no safe version. Keep the block small, and say in a `// SAFETY:` comment why it is right, not what it does. A signal handler may only call what is allowed there.
 
 ## Rust style
 
 `cargo xtask check` decides about formatting and Clippy. Beyond that:
 
-- **Names:** functions are verbs or what they return (`find_repos`, `shown_repo`), structs of options end in `Args`, functions in `repository/helper` start with `get_`, and yes-or-no functions read like it (`has_problems`, `is_ignored`).
-- **Comments** say why, not what. Public functions that are not obvious get a `///` with what a caller must know. An example often says more than a sentence.
-- **Imports** are one block at the top, without empty lines. Import `crate::println` where you print.
-- Pass `&RepoArgs` and the like on, instead of single fields, but only inside `cli`.
-- Prefer `let ... else` and early returns to nested blocks. Prefer iterators for turning lists into others, and loops for doing things.
-- Name a value that appears twice, or that needs an explanation, with a `const` near its use.
-- Do not add a function, option or type for later. Add it when something needs it.
-- **Dependencies:** prefer the standard library and what is there. For a new one, say in the pull request why it is worth it, and turn off features that are not used.
-- Keep moving code and changing what it does in separate commits. A `refactor:` does not change behavior.
+- **Names:** functions are verbs or what they return (`find_repos`, `shown_repo`), and yes-or-no functions read like it (`has_problems`, `is_ignored`).
+- **Comments** say why, not what. A public function that is not obvious has a `///` with what a caller must know. An example often says more than a sentence.
+- **Arguments:** take `&str`, `&Path` and slices, and return values that the caller owns. Do not `clone` only to please the compiler. Inside `cli`, pass on `&RepoArgs` and the like instead of single fields.
+- **Flow:** prefer `let ... else` and early returns to nested blocks, iterators for turning lists into others, and loops for doing things.
+- **Constants:** name a value that appears twice or needs an explanation, with a `const` near its use. For limits and times, prefer to say why it is this number.
+- **Warnings:** turn one off with `#[expect(...)]` on the smallest part, not `#[allow(...)]`, as it tells you when it is no longer needed. In new code, say why with `reason = "..."`.
+- **Nothing for later:** add a function, option or type when something needs it.
+- **Speed:** measure first, with `cargo bench` or a workspace of a few hundred repositories, and put the numbers in the pull request.
+
+## Dependencies
+
+Each one runs with the rights of the user, and can break or be taken over. Prefer the standard library, what is there, or a few lines of your own.
+
+- **A new one:** say in the pull request why it is worth it. Look at who maintains it, whether its license fits AGPL-3.0, whether it has a build script, and what it brings along (`cargo tree`). Turn off features that are not used.
+- **Known problems:** prefer to run `cargo audit` when you add or update one. It is not part of `cargo xtask check`.
+- **`Cargo.lock`** is part of the repository, so that everybody builds the same. Update it on purpose, in a commit of its own.
+- **`rust-version`** in `Cargo.toml` is a promise too. Raise it only if something needs it, and say so in the changelog.
 
 ## Tests
 
-Tests run the real program on real repositories, in `tests/integration`, with a file for each command or topic.
-
-- Use the helpers of `tests/support`: `temp_dir`, `init`, `git`, `gitter_command`, `outcome`. They keep the settings of your computer out of the test. New tests make repositories of their own in `temp_dir`, and do not depend on those in `.local`.
-- The name of a test says what is true: `tidy_deletes_only_what_is_merged_and_only_if_asked_to`.
-- Check the exit status, standard output and standard error, and the whole text where you can.
-- Test what must not happen as well: nothing written in a dry run, nothing deleted without the option.
-- Use unit tests, in the same file as the code, only for pure functions with many cases, such as quoting or reading times.
-- A test must not need the network, or a time or name of this computer. Skip it if a shell is not installed.
+Tests run the real program on real repositories, in `tests/integration`, with a file for each command or topic. Unit tests, in the file of the code, are only for pure functions with many cases, such as quoting or reading times.
 
 ```rust
 use crate::support::{gitter_command, init, outcome, temp_dir};
@@ -361,18 +465,41 @@ fn remotes_reports_repositories_without_one() {
 }
 ```
 
+- **Setup:** use the helpers of `tests/support`: `temp_dir`, `init`, `git`, `gitter_command`, `outcome`. They keep the settings of your computer out of the test. New tests make their own repositories in `temp_dir`, and do not depend on those in `.local`.
+- **Name:** what is true, such as `tidy_deletes_only_what_is_merged_and_only_if_asked_to`.
+- **Check** the exit status, standard output and standard error, and the whole text where you can. Write down the result that you expect, and do not compute it the way the code does.
+- **Also test what must not happen:** nothing written in a dry run, nothing deleted without the option.
+- **A fix** comes with a test that fails without it. Try that once.
+- **Any computer:** a test must not need the network, or a time or name of this computer. Skip it if a shell is not installed.
+
 ## Checklist
 
 For the author, before the pull request, and for the reviewer:
 
-- [ ] It follows the [ideas of the command line](#the-command-line): nothing is ignored, deleting is asked for, and names match those that exist.
-- [ ] Code is [where it belongs](#where-code-belongs), and nothing outside `cli` uses `cli`.
-- [ ] It uses `find_repos`, `run_per_repo` and `Report` instead of its own versions.
-- [ ] Only the needed details are read.
-- [ ] A new command or option is [registered](#add-a-command) in the help, the hidden options and the defaults.
+- [ ] It follows the [ideas of the command line](#the-command-line): nothing is ignored, deleting is asked for, it never waits for an answer, it can be run again, and names match those that exist.
+- [ ] It breaks nothing that [must stay the same](#what-must-stay-the-same), or the changelog says so with `**Breaking:**`.
 - [ ] Results are on standard output, the rest on standard error, and the exit status is right.
+- [ ] Code is [where it belongs](#where-code-belongs), and nothing outside `cli` uses `cli`.
+- [ ] Each new file has [one topic](#files-and-modules) and a name that says it, and only what others need is `pub`.
+- [ ] It uses `find_repos`, `run_per_repo` and `Report` instead of its own versions, and reads only the needed details.
+- [ ] A new command or option is [registered](#add-a-command) in the help, the hidden options and the defaults.
 - [ ] Text from others cannot become code, an option or a control character.
-- [ ] No `unwrap`, and it works for a repository without commits, without a remote, and with a detached `HEAD`.
-- [ ] There are tests, also for what must not happen.
-- [ ] `docs` and the changelog are up to date.
-- [ ] `cargo xtask check` passes.
+- [ ] It works for a repository without commits, without a remote, and with a detached `HEAD`.
+- [ ] No `unwrap`, and each `unsafe`, `expect` and `#[expect(...)]` says why.
+- [ ] A new dependency is worth it, and `Cargo.lock` has no other changes.
+- [ ] There are tests, also for what must not happen. A fix has one that failed before.
+- [ ] `docs` and the changelog are up to date, and `cargo xtask check` passes.
+
+## Where the rules come from
+
+Most rules come from this project. These are good to read if one is missing here. If they disagree with this guide, the guide counts.
+
+| About | Read |
+| --- | --- |
+| The command line | [Command Line Interface Guidelines](https://clig.dev/), [NO_COLOR](https://no-color.org/) |
+| Rust | [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/guidelines/checklist/), [Modules in files](https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html), [To panic or not to panic](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html) |
+| Calling Git | [gitcli](https://git-scm.com/docs/gitcli), and the part about security in [git](https://git-scm.com/docs/git) |
+| Dependencies | [RustSec](https://rustsec.org/), [the Cargo book on `Cargo.lock`](https://doc.rust-lang.org/cargo/faq.html) |
+| Versions and changes | [Semantic Versioning](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) |
+
+Two rules differ from the first one on purpose. It advises against running unknown words as another command, but `gitter pull` is what `gitter` is for. It also suggests asking before something dangerous. `gitter` shows it, and needs an option.
