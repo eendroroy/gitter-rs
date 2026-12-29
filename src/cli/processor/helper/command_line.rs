@@ -19,20 +19,28 @@ pub fn gitter_line(args: &[OsString]) -> String {
     let shown = |arg: &OsString| {
         let arg = arg.to_string_lossy();
         // `--filter='a b'` is easier to read than `'--filter=a b'`.
-        let line = match arg.split_once('=') {
+        show_controls(&match arg.split_once('=') {
             Some((option, value)) if option.starts_with("--") && quote(option) == option => {
                 format!("{option}={}", quote(value))
             }
             _ => quote(&arg).into_owned(),
-        };
-        let is_hidden = |c: char| c.is_control() && c != '\n' && c != '\t';
-        line.chars().fold(String::new(), |line, c| match is_hidden(c) {
-            true => line + &c.escape_default().to_string(),
-            false => line + &c.to_string(),
         })
     };
     let words: Vec<String> = args.iter().skip(1).map(shown).collect();
     format!("{} {}", "gitter".green(), words.join(" ").yellow())
+}
+
+/// Writes control characters as text, except line breaks and tabs. A terminal would follow them, and
+/// text from a configuration file can come from someone else.
+pub fn show_controls(text: &str) -> String {
+    let is_hidden = |c: char| c.is_control() && c != '\n' && c != '\t';
+    // The end of a line on Windows is a line break too.
+    text.replace("\r\n", "\n")
+        .chars()
+        .fold(String::new(), |text, c| match is_hidden(c) {
+            true => text + &c.escape_default().to_string(),
+            false => text + &c.to_string(),
+        })
 }
 
 /// Quotes `text` for POSIX shells, but only if it needs that.

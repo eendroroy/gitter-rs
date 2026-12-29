@@ -1,5 +1,5 @@
 use crate::cli::gitter::{RunArgs, expand};
-use crate::cli::processor::helper::{command_line, gitter_line};
+use crate::cli::processor::helper::{command_line, gitter_line, show_controls};
 use crate::config::{self, LOCAL_PATH};
 use crate::print_error;
 use crate::style::{ERROR, display_width, padding, reason, tip};
@@ -32,11 +32,16 @@ pub fn run(args: &RunArgs, dry_run: bool) {
         eprintln!("No saved commands in {LOCAL_PATH}{}.{advice}", user.unwrap_or_default());
         return;
     }
-    let width = commands.keys().map(|name| display_width(name)).max().unwrap_or(0);
-    for (name, saved) in commands {
+    let commands: Vec<_> =
+        commands.iter().map(|(name, saved)| (show_controls(name), saved)).collect();
+    let width = commands.iter().map(|(name, _)| display_width(name)).max().unwrap_or(0);
+    for (name, saved) in &commands {
         let text = match (&saved.about, saved.run.split_first()) {
-            (Some(about), _) => about.clone(),
-            (None, Some((first, args))) => command_line(first, args),
+            (Some(about), _) => show_controls(about),
+            (None, Some((first, args))) => {
+                let args: Vec<_> = args.iter().map(|arg| show_controls(arg)).collect();
+                command_line(&show_controls(first), &args)
+            }
             (None, None) => String::new(),
         };
         let place = if saved.is_local() {
@@ -48,7 +53,7 @@ pub fn run(args: &RunArgs, dry_run: bool) {
         if args.verbose {
             let line = match expand(saved, Vec::new(), Vec::new()) {
                 Ok(line) => format!("$ {}", gitter_line(&line)),
-                Err(problem) => format!("{}{problem}", *ERROR),
+                Err(problem) => format!("{}{}", *ERROR, show_controls(&problem)),
             };
             println!("{}  {line}", " ".repeat(width));
         }
@@ -67,6 +72,8 @@ fn check() {
                 let word = if problems.len() == 1 { "mistake" } else { "mistakes" };
                 println!("{shown}: {}", format!("{} {word}", problems.len()).red());
                 for problem in problems {
+                    // The file can come from someone else, and must not hide or fake a mistake.
+                    let problem = show_controls(problem);
                     // Some show the line of the file below them.
                     println!("  {}", problem.trim_end().replace('\n', "\n    "));
                 }

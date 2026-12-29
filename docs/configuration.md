@@ -148,11 +148,13 @@ Now `gitter ls` shows a tree, and `gitter fetch` runs in eight repositories at o
 | `[defaults.list]` | `long`, `tree`, `json`, `fetch`, `jobs`, `timeout`, `worktrees`, `max-depth`, `sort`, `reverse`, `info-template`, `align` |
 | `[defaults.git]`, `[defaults.exec]`, `[defaults.bash]`, `[defaults.script]` | `jobs`, `fail-fast`, `timeout`, `plain`, `quiet`, `show-info`, `show-command`, `max-depth`, `sort`, `reverse`, `info-template`, `align` |
 | `[defaults.tidy]` | `fetch`, `jobs`, `timeout`, `max-depth`, `sort`, `reverse`, `align` |
-| `[defaults.meta]` | `file`, for all commands of `meta`. The filter `label:` of other commands still reads `.gitter.meta.toml` |
+| `[defaults.meta]` | `file`, for all commands of `meta`. Only in the global file, as a local one from someone else could name any file to overwrite. It is relative to the directory of `--pwd`. The filter `label:` of other commands still reads `.gitter.meta.toml` |
 | `[defaults.meta.status]` | `json`, `fetch`, `jobs`, `timeout`, `max-depth`, `sort`, `reverse`, `align` |
 | `[defaults.meta.list]` | `json`, `align` |
 | `[defaults.meta.sync]` | `jobs`, `no-checkout`, `align` |
 | `[defaults.meta.dump]` | `max-depth`, `sort`, `reverse`, `align` |
+
+These are options of `gitter` itself, and only `gitter` gets them. They never become arguments of what runs in the repositories: with `quiet = true` below `[defaults.git]`, `gitter pull` still runs `git pull`, not `git pull --quiet`. An option of Git or of another program, such as `rebase = true`, is an error. To run a command with such options, [save it](#saved-commands).
 
 Good to know:
 
@@ -160,6 +162,7 @@ Good to know:
 - `[defaults.git]` also counts without the word `git`, as in `gitter pull`. `[defaults.meta.status]` also counts for `gitter meta`.
 - An option that you type wins over a default that does not go together with it: with `tree = true`, `gitter ls --json` still prints JSON.
 - For `list`, `tidy` and `meta status`, `jobs` and `timeout` only matter when they fetch.
+- `fetch = true` only works in the global file. The local one can only turn it off, with `fetch = false`. See [files from other people](#files-from-other-people).
 - With `jobs` above 1 or a `timeout`, commands get no input. A Git command that asks something then needs `--no-defaults`.
 
 ### Without defaults
@@ -268,7 +271,7 @@ A saved command can run any program. A local file can come with a directory that
 - `gitter run -v` lists all commands with what they run, and marks those that are in the local file.
 - When you run one of your global commands and the local file changes it, `gitter` says so: ``Using `update` with the changes in .gitter/config.toml.``
 
-Nothing in the file runs by itself, only with `gitter run <NAME>`. Its defaults do count at once, so look at them too: `max-depth` changes how many repositories are found, and with `fetch = true`, `gitter ls` uses the network. They cannot delete anything. `--no-defaults` ignores them. `gitter` does not read such files in the repositories that it finds.
+Nothing in the file runs by itself, only with `gitter run <NAME>`. Its defaults do count at once, so look at them too: `max-depth` changes how many repositories are found, for example. They cannot delete anything, and `fetch = true` is an error there: `git fetch` can run programs that the configuration of a repository names, such as `core.sshCommand`. If you set `fetch = true` in your global file, `gitter ls` fetches in such a directory too, so use `--no-defaults` there. `--no-defaults` ignores them. `gitter` does not read such files in the repositories that it finds.
 
 ## Another place for the global file
 

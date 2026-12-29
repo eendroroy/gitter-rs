@@ -1,6 +1,6 @@
 use super::command::command_without_config;
 use super::mistyped::similar;
-use crate::cli::processor::gitter_line;
+use crate::cli::processor::{gitter_line, show_controls};
 use crate::config::{self, Saved, as_argument};
 use crate::print_error;
 use crate::style::tip;
@@ -27,9 +27,9 @@ pub fn saved_command_line(matches: &ArgMatches) -> Option<(Vec<OsString>, Vec<St
     let Some(name) = run.get_one::<String>("name") else {
         let action = ["init", "check"].into_iter().find(|name| run.get_flag(name));
         let used = match action {
-            Some("init") => &["color", "dry-run"][..],
-            Some(_) => &["color"],
-            None => &["color", "pwd"],
+            Some("init") => &["color", "no-defaults", "dry-run"][..],
+            Some(_) => &["color", "no-defaults"],
+            None => &["color", "no-defaults", "pwd"],
         };
         let unused = given.iter().find(|(long, _)| !used.contains(long));
         match (unused, action) {
@@ -170,6 +170,6 @@ fn find(name: &str) -> &'static Saved {
 }
 
 fn fail(problem: &str, advice: &str) -> ! {
-    print_error!("{problem}{}", tip(advice));
+    print_error!("{}{}", show_controls(problem), tip(&show_controls(advice)));
     std::process::exit(2);
 }

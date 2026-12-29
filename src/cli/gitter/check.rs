@@ -9,6 +9,7 @@ use crate::repository::filter_repositories::check_filter;
 use crate::repository::sort::check_sort;
 use clap::FromArgMatches;
 use clap::error::ErrorKind;
+use std::ffi::OsString;
 
 /// What would stop a saved command before it runs anything, or make its output look wrong.
 pub fn check_saved(saved: &Saved) -> Vec<String> {
@@ -21,12 +22,24 @@ pub fn check_saved(saved: &Saved) -> Vec<String> {
 
 /// The common options of the command, or `None` if there is nothing more to check.
 fn parse(saved: &Saved) -> Result<Option<RepoArgs>, String> {
-    let args = expand(saved, Vec::new(), Vec::new())?;
-    let matches = command_without_config().try_get_matches_from(expand_attached_values(args));
+    let mut args = expand(saved, Vec::new(), Vec::new())?;
+    let parse = |args: &[OsString]| {
+        command_without_config().try_get_matches_from(expand_attached_values(args.to_vec()))
+    };
+    let is_incomplete = |result: &Result<_, clap::Error>| matches!(result, Err(e) if e.kind() == ErrorKind::MissingRequiredArgument);
+    let mut matches = parse(&args);
+    // What is missing can follow when it is run: `gitter run test -- cargo test`. Any text does here,
+    // and no command needs more than a label and a repository.
+    let mut added = 0;
+    while is_incomplete(&matches) && added < 2 {
+        args.push("x".into());
+        added += 1;
+        matches = parse(&args);
+    }
     let matches = match matches {
         Ok(matches) => matches,
-        // What is missing can follow when it is run: `gitter run test -- cargo test`.
-        Err(e) if e.kind() == ErrorKind::MissingRequiredArgument => return Ok(None),
+        // Not a mistake in the file, but in what was added.
+        Err(_) if added > 0 => return Ok(None),
         // Help, or the version.
         Err(e) if !e.use_stderr() => return Ok(None),
         Err(e) => return Err(first_line(&e)),

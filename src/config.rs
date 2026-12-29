@@ -220,6 +220,9 @@ fn read_all(path: &Path) -> Result<Option<(Config, Vec<String>)>, String> {
         }
     }
     config.command_defaults = take_command_defaults(&mut config.defaults, &mut problems);
+    if path == Path::new(LOCAL_PATH) {
+        refuse_unsafe_defaults(&mut config.command_defaults, &mut problems);
+    }
     for (name, value) in std::mem::take(&mut config.defaults) {
         match check_default(&name, &value) {
             Ok(text) => {
@@ -232,6 +235,22 @@ fn read_all(path: &Path) -> Result<Option<(Config, Vec<String>)>, String> {
         saved.file = path.to_path_buf();
     }
     Ok(Some((config, problems)))
+}
+
+/// The local file can come from someone else, with repositories whose Git configuration names a program
+/// that `git fetch` runs. And `meta dump --replace` overwrites the `file`.
+fn refuse_unsafe_defaults(defaults: &mut BTreeMap<String, Table>, problems: &mut Vec<String>) {
+    for (command, table) in defaults {
+        let section = format!("[defaults.{}]", command.replace(' ', "."));
+        table.retain(|name, value| {
+            // `fetch = false` turns off the one of the user.
+            let is_unsafe = name == "file" || (name == "fetch" && value.as_bool() == Some(true));
+            if is_unsafe {
+                problems.push(format!("`{name}` in {section} does not work in {LOCAL_PATH}"));
+            }
+            !is_unsafe
+        });
+    }
 }
 
 /// Both files with all mistakes in them, or `None` for one that is not there. This is stricter than
@@ -402,11 +421,12 @@ fn is_flag(command: &str, option: &str) -> bool {
         .is_some_and(|arg| !arg.get_action().takes_values())
 }
 
-/// Whether two options do not go together: there is only one format, and `--json` and `--long` have
-/// no lines about each repository that others could change.
-pub fn at_odds(one: &str, other: &str) -> bool {
+/// Whether two options of a command do not go together: there is only one format, and `--json` and
+/// `--long` have no lines about each repository that others could change. `meta` takes both.
+pub fn at_odds(command: &str, one: &str, other: &str) -> bool {
     const LINES: [&str; 5] = ["info-template", "align", "show-info", "show-command", "quiet"];
-    let has_no_lines = |name: &str| ["json", "long"].contains(&name);
+    let is_meta = command.split(' ').next() == Some("meta");
+    let has_no_lines = |name: &str| !is_meta && ["json", "long"].contains(&name);
     (one != other && FORMATS.contains(&one) && FORMATS.contains(&other))
         || (has_no_lines(one) && LINES.contains(&other))
         || (has_no_lines(other) && LINES.contains(&one))

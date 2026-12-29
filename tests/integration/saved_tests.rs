@@ -252,13 +252,41 @@ fn commands_can_have_their_own_defaults() {
     assert_eq!(out(&["ls", "-t", "{_name_}"]), "api\nweb\n");
 
     // `gitter meta` is `gitter meta status`, and the metafile counts for all below `meta`.
-    local("[defaults.meta]\nfile = \"other.toml\"\n[defaults.meta.status]\njson = true\n");
+    write(&root, "[defaults.meta]\nfile = \"other.toml\"\n[defaults.meta.status]\njson = true\n");
+    local("");
     out(&["meta", "init"]);
     assert!(root.join("ws/other.toml").exists());
     for args in [&["meta"][..], &["meta", "status"]] {
         assert!(gitter(&root, args).1.starts_with(['[', '{']), "{args:?}");
     }
     assert!(!gitter(&root, &["meta", "list"]).1.starts_with(['[', '{']));
+    // Unlike the other commands, it takes `--align` together with `--json`.
+    for args in [&["meta", "-a", "never"][..], &["-a", "never", "meta", "status"]] {
+        assert!(gitter(&root, args).1.starts_with('['), "{args:?}");
+    }
+
+    // The file is in the directory of `--pwd`, but a typed one in the current directory.
+    let other = root.join("other");
+    fs::create_dir_all(&other).unwrap();
+    fs::remove_file(root.join("ws/other.toml")).unwrap();
+    out(&["-C", "../other", "meta", "init"]);
+    assert!(other.join("other.toml").exists() && !root.join("ws/other.toml").exists());
+    out(&["-C", "../other", "meta", "init", "--file", "typed.toml"]);
+    assert!(root.join("ws/typed.toml").exists() && !other.join("typed.toml").exists());
+    let absolute = root.join("absolute.toml");
+    write(&root, &format!("[defaults.meta]\nfile = '{}'\n", absolute.display()));
+    out(&["-C", "../other", "meta", "init"]);
+    assert!(absolute.exists());
+
+    // A local file can come from someone else, and must not choose a file to overwrite.
+    let notes = root.join("notes.txt");
+    fs::write(&notes, "notes").unwrap();
+    for file in [notes.to_str().unwrap(), "../notes.txt", "notes.txt"] {
+        local(&format!("[defaults.meta]\nfile = \"{file}\"\n"));
+        let (status, _, err) = gitter(&root, &["meta", "dump", "--replace"]);
+        assert!(status == 2 && err.contains("`file` in [defaults.meta] does not work in"), "{err}");
+    }
+    assert_eq!(fs::read_to_string(&notes).unwrap(), "notes");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -349,6 +377,175 @@ fn check_lists_all_mistakes() {
     let err = gitter(&root, &["-j2", "run", "--check"]).2;
     assert!(err.contains("`gitter run --check` does not use --jobs"), "{err}");
     assert_eq!(gitter(&root, &["run", "x", "--check"]).0, 2);
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The arguments that are missing follow when it is run.
+#[test]
+fn check_looks_into_commands_without_all_arguments() {
+    let root = workspace("check-incomplete", "");
+    for run in [
+        "[\"exec\"]",
+        "[\"bash\"]",
+        "[\"script\"]",
+        "[\"meta\", \"label\"]",
+        "[\"meta\", \"label\", \"backend\"]",
+    ] {
+        write(&root, &format!("[commands.x]\nfilter = \"nam:x\"\nrun = {run}\n"));
+        let (status, out, _) = gitter(&root, &["run", "--check"]);
+        assert!(status == 1 && out.contains("in [commands.x], invalid filter"), "{run}: {out}");
+        write(&root, &format!("[commands.x]\nfilter = \"name:x\"\nrun = {run}\n"));
+        assert_eq!(gitter(&root, &["run", "--check"]).0, 0, "{run}");
+    }
+    write(&root, "[commands.x]\nsort = \"bad\"\nrun = [\"exec\"]\n");
+    let out = gitter(&root, &["run", "--check"]).1;
+    assert!(out.contains("in [commands.x], invalid sort order: bad"), "{out}");
+    write(&root, "[commands.x]\nreverse = true\nrun = [\"meta\", \"add\"]\n");
+    let out = gitter(&root, &["run", "--check"]).1;
+    assert!(out.contains("`gitter meta add` does not use --reverse"), "{out}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// A file from someone else must not clear the screen, or hide a mistake.
+#[test]
+fn check_shows_control_characters_as_text() {
+    let root = workspace("check-controls", "");
+    for config in [
+        "[commands.\"\\u001b[2Jx\"]\nrun = [\"nope\"]\n",
+        "[commands.x]\nrun = [\"\\u001b[2Jx\"]\n",
+        "[defaults]\nsort = \"\\u001b[2Jx\"\n",
+        // Not valid in TOML, which shows the line.
+        "x = \"\u{1b}[2Jx\"\n",
+    ] {
+        write(&root, config);
+        let (status, out, _) = gitter(&root, &["--color", "always", "run", "--check"]);
+        assert_eq!(status, 1);
+        assert!(out.contains("\\u{1b}[2Jx") && !out.contains("\u{1b}[2J"), "{out:?}");
+    }
+    // The end of a line on Windows is not worth showing.
+    write(&root, "[defaults]\r\nsort = [\r\nx\r\n");
+    let out = gitter(&root, &["run", "--check"]).1;
+    assert!(out.contains("TOML parse error") && !out.contains("\\r"), "{out:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// The same for the other messages with text from a file.
+#[test]
+fn messages_show_control_characters_as_text() {
+    let root = workspace("controls", "");
+    let shows_text = |config: &str, args: &[&str], expected: i32| {
+        write(&root, config);
+        let (status, out, err) = gitter(&root, &[&["--color", "always"], args].concat());
+        let all = out + &err;
+        assert_eq!(status, expected, "{args:?}: {all:?}");
+        assert!(all.contains("\\u{1b}[2J") && !all.contains("\u{1b}[2J"), "{args:?}: {all:?}");
+    };
+    // Mistakes that stop every command.
+    shows_text("[defaults]\nsort = \"\\u001b[2Jx\"\n", &["ls"], 2);
+    shows_text("x = \"\u{1b}[2Jx\"\n", &["ls"], 2);
+    // The name, the text and the command in the list, and what is wrong with it.
+    shows_text("[commands.\"\\u001b[2Jx\"]\nrun = [\"ls\"]\n", &["run"], 0);
+    shows_text("[commands.x]\nabout = \"\\u001b[2Jx\"\nrun = [\"ls\"]\n", &["run"], 0);
+    shows_text("[commands.x]\nrun = [\"\\u001b[2Jx\"]\n", &["run"], 0);
+    shows_text("[commands.x]\nrun = [\"ls\", \"\\u001b[2Jx\"]\n", &["run"], 0);
+    let wrong = "[commands.x]\nabout = \"x\"\nrun = [\"\\u001b[2Jx\"]\n";
+    shows_text(wrong, &["run", "-v"], 0);
+    // One of them that does not run, or a name like the typed one.
+    shows_text(wrong, &["run", "x"], 2);
+    let similar = "[commands.\"update\\u001b[2J\"]\nrun = [\"ls\"]\n";
+    write(&root, similar);
+    let err = gitter(&root, &["--color", "always", "run", "update"]).2;
+    assert!(!err.contains("\u{1b}[2J"), "{err:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn run_without_a_name_takes_no_defaults() {
+    let root = workspace("run-no-defaults", "[commands.x]\nrun = [\"ls\"]\n");
+    for args in [
+        &["--no-defaults", "run"][..],
+        &["run", "-v", "--no-defaults"],
+        &["--no-defaults", "run", "--check"],
+        &["--no-defaults", "run", "--init", "--local", "--dry-run"],
+    ] {
+        let (status, out, err) = gitter(&root, args);
+        assert!(status == 0 && !out.is_empty(), "{args:?}: {err}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// `git fetch` runs what the configuration of a repository names, which can come from someone else.
+#[test]
+fn a_local_file_cannot_make_other_commands_fetch() {
+    let root = workspace("local-fetch", "");
+    let api = root.join("ws/api");
+    let ran = root.join("RAN");
+    git(&api, &["config", "remote.origin.url", "ssh://nowhere.invalid/x"]);
+    git(&api, &["config", "core.sshCommand", &format!("touch '{}'; false", ran.display())]);
+    fs::create_dir_all(root.join("ws/.gitter")).unwrap();
+    let local = |config: &str| fs::write(root.join("ws/.gitter/config.toml"), config).unwrap();
+
+    for (section, args) in [("list", &["ls"][..]), ("tidy", &["tidy"]), ("meta.status", &["meta"])]
+    {
+        local(&format!("[defaults.{section}]\nfetch = true\n"));
+        let (status, _, err) = gitter(&root, args);
+        let expected = format!("`fetch` in [defaults.{section}] does not work in");
+        assert!(status == 2 && err.contains(&expected), "{err}");
+    }
+    // It can turn off what the user has, which works by itself.
+    write(&root, "[defaults.list]\nfetch = true\n");
+    local("[defaults.list]\nfetch = false\n");
+    assert_eq!(gitter(&root, &["ls"]).0, 0);
+    assert!(!ran.exists());
+    local("");
+    assert_eq!(gitter(&root, &["ls"]).0, 0);
+    assert!(ran.exists());
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Defaults are for gitter. What runs in the repositories must not get them as arguments, also if it
+/// has options with the same names.
+#[test]
+fn defaults_never_reach_the_commands_in_the_repositories() {
+    let options = "jobs = 2\nfail-fast = true\ntimeout = \"1mi\"\nplain = true\nreverse = true\n\
+        show-info = \"never\"\nshow-command = \"never\"\nmax-depth = 3\nsort = \"name\"\n\
+        info-template = \"{_name_}\"\nalign = \"never\"\n";
+    let mut config: String = ["git", "exec", "bash", "script"]
+        .map(|command| format!("[defaults.{command}]\n{options}"))
+        .concat();
+    config += "[commands.typed]\nrun = [\"git\", \"rev-parse\", \"--sq-quote\"]\n";
+    let root = workspace("defaults-stay", &config);
+    // This prints the arguments that it gets.
+    let show = "git rev-parse --sq-quote";
+    fs::write(root.join("ws/show.sh"), format!("{show} \"$@\"\n")).unwrap();
+    let snippet = format!("{show} --jobs=9 --quiet");
+    let words = ["rev-parse", "--sq-quote", "--jobs=9", "--quiet"];
+    let after = |start: &[&'static str]| [start, &words].concat();
+    for args in [
+        after(&[]),
+        after(&["--"]),
+        after(&["git"]),
+        after(&["git", "--"]),
+        after(&["-j1", "git"]),
+        after(&["git", "-j1"]),
+        after(&["exec", "git"]),
+        after(&["exec", "--", "git"]),
+        after(&["exec", "-r", "git"]),
+        vec!["bash", &snippet],
+        vec!["script", "show.sh", "--", "--jobs=9", "--quiet"],
+        vec!["run", "typed", "--", "--jobs=9", "--quiet"],
+    ] {
+        let expected = " '--jobs=9' '--quiet'\n".repeat(2);
+        assert_eq!(gitter(&root, &args), (0, expected, String::new()), "{args:?}");
+    }
+
+    // Options of git are not possible, nor more than one argument in a value.
+    for wrong in ["rebase = true", "\"--jobs\" = 2", "args = \"x\"", "jobs = \"2 --force\""] {
+        write(&root, &format!("[defaults.git]\n{wrong}\n"));
+        let (status, out, err) = gitter(&root, &["rev-parse", "HEAD"]);
+        assert_eq!((status, out.as_str()), (2, ""), "{wrong}");
+        assert!(err.contains("in [defaults.git]"), "{err}");
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

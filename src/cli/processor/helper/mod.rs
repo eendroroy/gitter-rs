@@ -11,7 +11,7 @@ mod shell_code;
 mod stop;
 
 pub use command::command;
-pub use command_line::{command_line, gitter_line};
+pub use command_line::{command_line, gitter_line, show_controls};
 pub use fetch::fetch;
 pub use find_repos::{find_repos, find_repos_with, note_if_none, warn_unknown_placeholders};
 pub use render_args::render_template_args;

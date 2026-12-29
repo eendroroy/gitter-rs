@@ -2,6 +2,7 @@ use crate::config::{at_odds, config};
 use clap::parser::ValueSource;
 use clap::{Arg, ArgMatches, Command};
 use std::ffi::OsString;
+use std::path::{Path, PathBuf};
 
 /// These decide which others make sense, so they come first.
 const FIRST: [&str; 4] = ["json", "long", "tree", "fetch"];
@@ -12,7 +13,8 @@ const FETCHING: [&str; 3] = ["list", "tidy", "meta status"];
 /// The command line with the defaults that the configuration files have for its command, to be parsed
 /// again, or `None` if there are none. An option that was given wins over a default, also over one
 /// that does not go together with it. Options in `off` were turned off by a saved command.
-/// `after_command` is where the options of the command can go.
+/// `after_command` is where the options of the command can go. They must come before the first word of
+/// a git command, program or snippet, which would get them otherwise.
 pub fn with_defaults(
     root: &Command,
     matches: &ArgMatches,
@@ -40,15 +42,18 @@ pub fn with_defaults(
     let mut defaults = config().ok()?.command_defaults(&path);
     defaults.sort_by_key(|(name, _)| !FIRST.contains(name));
     let (mut before, mut after) = (Vec::new(), Vec::new());
-    for (name, argument) in defaults {
+    for (name, mut argument) in defaults {
         let is_idle = ["jobs", "timeout"].contains(&name)
             && FETCHING.contains(&path.as_str())
             && !options.iter().any(|option| option == "fetch");
         if is_idle
             || off.iter().any(|option| option == name)
-            || options.iter().any(|option| option == name || at_odds(option, name))
+            || options.iter().any(|option| option == name || at_odds(&path, option, name))
         {
             continue;
+        }
+        if name == "file" {
+            argument = in_directory(argument, matches);
         }
         options.push(name.to_string());
         let is_own = command.get_arguments().any(|arg| arg.get_long() == Some(name));
@@ -60,6 +65,20 @@ pub fn with_defaults(
     let (start, end) = args.split_at(after_command);
     let (program, start) = start.split_at(1);
     Some([program, &before, start, &after, end].concat())
+}
+
+/// The default `--file` in the directory of `--pwd`, where the metafile is without a default too. One
+/// on the command line is relative to the current directory.
+fn in_directory(argument: OsString, matches: &ArgMatches) -> OsString {
+    let directory = matches.get_one::<PathBuf>("directory").filter(|dir| *dir != Path::new("."));
+    match (directory, argument.to_str().and_then(|text| text.strip_prefix("--file="))) {
+        (Some(directory), Some(file)) => {
+            let mut argument = OsString::from("--file=");
+            argument.push(directory.join(file));
+            argument
+        }
+        _ => argument,
+    }
 }
 
 /// The long names of the options of `command` that are on the command line.

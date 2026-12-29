@@ -3,6 +3,7 @@ use super::defaults::with_defaults;
 use super::saved::saved_command_line;
 use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, Gitter, command};
+use crate::cli::processor::show_controls;
 use crate::config::{config, ignore_defaults};
 use crate::print_error;
 use crate::style::tip;
@@ -49,7 +50,7 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
     if !given.no_repos
         && let Err(e) = config()
     {
-        print_error!("{e}{}", tip("`gitter run --check` lists all mistakes"));
+        print_error!("{}{}", show_controls(e), tip("`gitter run --check` lists all mistakes"));
         std::process::exit(2);
     }
     let parse = |args: &[OsString]| {
