@@ -83,6 +83,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | Longer questions about a repository | A file in `repository`, such as `finished.rs` for `tidy` |
 | The metafile: format, checks, reading, writing | `meta` |
 | The configuration files | `config` |
+| What may be shown of an address | `address.rs` |
 | Placeholders, and their quoting in shells | `placeholder` |
 | Colors, widths, the look of messages | `style` |
 | Topics of `gitter help` | `help` |

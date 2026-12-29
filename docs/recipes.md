@@ -113,7 +113,7 @@ gitter meta sync --dry-run    # there, with a copy of .gitter.meta.toml: what wo
 gitter meta sync
 ```
 
-`dump` records addresses and branches, not your work. Push your commits first: see [what needs attention](#see-what-needs-attention). Repositories without a remote are skipped. See [the metafile](metafile.md) for more.
+`dump` records addresses and branches, not your work. Push your commits first: see [what needs attention](#see-what-needs-attention). Repositories without a remote are skipped. Passwords in addresses are left out, so on the other computer, Git needs [a way to sign in](metafile.md#passwords) for private repositories. See [the metafile](metafile.md) for more.
 
 ## Clone all repositories of an organization
 

@@ -40,7 +40,7 @@ gitter list -f 'active:2d'
 
 `<duration` means newer than the duration; `>duration` means older. An unprefixed duration matches commits approximately that age (within one minute).
 
-`ahead:`, `behind:`, `unpushed:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL of any remote and `author:` the latest commit author's name or email, using the text patterns above.
+`ahead:`, `behind:`, `unpushed:` and `stash:` take `N`, `>N`, `<N`, or nothing (more than zero); repositories without an upstream never match `ahead` or `behind`. `state:` matches any in-progress operation, `state:rebase` a specific one. `remote:` matches the fetch URL of any remote and `author:` the latest commit author's name or email, using the text patterns above. If an address has a [password](metafile.md#passwords), output leaves it out, but `remote:` compares with the whole address. So start with a `+`: `remote:+example.com/team/api.git`.
 
 `label:` matches repositories by their [labels](metafile.md#labels) in the metafile, such as `label:backend`. `label:` alone matches those with any label. Without a metafile, it is an error.
 

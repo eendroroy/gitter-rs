@@ -37,6 +37,7 @@ run_per_repo              run the command in each repository, list failures
 | `meta` | The metafile: its format, checks, reading and writing. |
 | `help` | The topics of `gitter help`. |
 | `style`, `macros` | Colors, column widths, how a command line is shown, and the macros that print: `println!`, `eprintln!`, `print_error!` and `print_warn!`. |
+| `address.rs` | Leaves out the password in the address of a remote. |
 | `stop.rs` | Knows which commands run now, to stop them after a time limit, or if `gitter` has to end. |
 
 The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The exceptions are `help`, which shows the options, and `placeholder` and `repository`, which need each other: placeholders show details of a repository, and a sort order can be a template.
