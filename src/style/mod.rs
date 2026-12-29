@@ -1,8 +1,7 @@
 mod command_line;
 
-pub use command_line::{command_line, gitter_line, one_line, show_controls};
-
 use colored::{Color, ColoredString, Colorize, Styles};
+pub use command_line::{command_line, gitter_line, one_line, show_controls};
 use std::io;
 use std::string::ToString;
 use std::sync::LazyLock;

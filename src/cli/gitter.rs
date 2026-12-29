@@ -23,15 +23,14 @@ mod sort_parser;
 mod tidy_args;
 mod unused;
 
+pub use attached_values::{argv, parse_args};
+pub use bool_choice::BoolChoice;
+pub use check::check_saved;
 use clap::builder::Styles;
 use clap::builder::styling::AnsiColor::{Blue, Cyan, Green, Red, Yellow};
 use clap::builder::styling::Color::Ansi;
 use clap::builder::styling::Style;
 use clap::{Parser, Subcommand};
-
-pub use attached_values::{argv, parse_args};
-pub use bool_choice::BoolChoice;
-pub use check::check_saved;
 pub use color_choice::ColorChoice;
 pub use command::{command, command_without_config, config};
 pub use completion_args::{Completion, CompletionArgs};

@@ -13,10 +13,9 @@ mod powershell;
 use crate::placeholder::processor::{evaluate_placeholders, replace_placeholders};
 use crate::repository::repositories::Properties;
 use clap_complete::Shell;
+pub use powershell::quote as quote_powershell;
 use std::collections::HashMap;
 use std::process::Command;
-
-pub use powershell::quote as quote_powershell;
 
 /// The environment variables that rendered code refers to.
 pub struct ShellEnv(Vec<(String, String)>);

@@ -12,11 +12,10 @@ mod examples;
 mod files;
 
 pub use check::{check, check_template, first_line};
+use clap::Command;
 pub use defaults::{COMMAND_DEFAULTS, DEFAULTS, as_argument, at_odds};
 pub use examples::{global_example, local_example};
 pub use files::{LOCAL_PATH, SECTIONS, path, user_directory};
-
-use clap::Command;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::ffi::OsString;

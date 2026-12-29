@@ -147,7 +147,7 @@ pub struct Report {
 impl Report {
     /// `marks` are the ones that may occur, to align the rows before all of them are known.
     pub fn new(repo: &RepoArgs, columns: Columns, marks: &[Mark], dry_run: bool) -> Self {
-        let width = marks.iter().map(|m| m.text(dry_run).len()).max().unwrap_or(0);
+        let width = marks.iter().map(|m| display_width(m.text(dry_run))).max().unwrap_or(0);
         Report {
             columns,
             mark_width: if repo.align == BoolChoice::Always { width } else { 0 },
