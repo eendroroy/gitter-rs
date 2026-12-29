@@ -5,7 +5,7 @@ fn script_execution_output() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
         }
         stdout: {
             r"^\./\.local/repo_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
@@ -55,7 +55,7 @@ fn script_execution_quiet() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--quiet",
         }
         stdout: {
@@ -100,7 +100,7 @@ fn script_zsh_execution_output() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--shell", "zsh",
         }
         stdout: {
@@ -151,7 +151,7 @@ fn script_bash_execution_output() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--shell", "bash",
         }
         stdout: {
@@ -205,7 +205,7 @@ fn script_fish_execution_output() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--shell", "fish"
         }
         stdout: {
@@ -259,7 +259,7 @@ fn script_elvish_execution_output() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--shell", "elvish",
         }
         stdout: {
@@ -314,7 +314,7 @@ fn script_pwsh_execution_output() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--shell", "powershell"
         }
         stdout: {
@@ -366,7 +366,7 @@ fn script_powershell_execution_output() {
             "script",
             "--filter", "path:.local+",
             "--placeholder",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--shell", "powershell"
         }
         stdout: {
@@ -416,7 +416,7 @@ fn script_execution_output_without_placeholders() {
         args: {
             "script",
             "--filter", "path:.local+",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
         }
         stdout: {
             r"^\./\.local/repo_00\s+master\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
@@ -465,7 +465,7 @@ fn script_execution_without_placeholders_quiet() {
         args: {
             "script",
             "--filter", "path:.local+",
-            "./scripts/script_test.sh",
+            "./tests/scripts/script_test.sh",
             "--quiet",
         }
         stdout: {

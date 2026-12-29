@@ -1,3 +1,6 @@
+use crate::support::{gitter_command, stdout};
+use std::path::Path;
+
 #[test]
 fn script_prints_all_repository_placeholders() {
     gitter_test!(
@@ -5,11 +8,11 @@ fn script_prints_all_repository_placeholders() {
             "script",
             "--filter", "name:repo_bare_06",
             "--placeholder",
-            "./scripts/print_placeholders.sh",
+            "./tests/scripts/print_placeholders.sh",
         }
         stdout: {
             r"^\./\.local/repo_bare_06\s+detached\s+[0-9a-f]{8}\s+\d+ (s|mi|h|d|mo|y)\s+indrajit$",
-            r"^\$ bash .*/scripts/print_placeholders.sh # with placeholders filled in",
+            r"^\$ bash .*/tests/scripts/print_placeholders.sh # with placeholders filled in",
             r"\{ _remote:n_ \}   -- origin",
             r"\{ _remote:f_ \}   -- .*/\.local/repo_06",
             r"\{ _remote:p_ \}   -- .*/\.local/repo_06",
@@ -33,9 +36,12 @@ fn script_prints_all_repository_placeholders() {
             r"\{ _bare_ \}       -- bare",
             r"\{ _size_ \}       -- \d+K\s*",
             r"\{ _language_ \}   --",
+            r"\{ _labels_ \}     -- $",
+            r"\{ _worktree_ \}   -- $",
             r"\{ _upstream_ \}   --",
             r"\{ _ahead_ \}      --",
             r"\{ _behind_ \}     --",
+            r"\{ _unpushed_ \}   -- $",
             r"\{ _state_ \}      --",
             r"\{ _shallow_ \}    --",
             r"\{ _remote:c_ \}   -- 1",
@@ -48,6 +54,20 @@ fn script_prints_all_repository_placeholders() {
         }
         stderr: { }
     );
+}
+
+/// So that the test above does not forget a new one.
+#[test]
+fn the_script_has_every_placeholder() {
+    let script = include_str!("../scripts/print_placeholders.sh");
+    let help = stdout(gitter_command(Path::new(".")).args(["help", "placeholders"]));
+    let tags = help.lines().filter_map(|line| line.split_whitespace().next());
+    let tags: Vec<_> = tags.filter(|tag| tag.starts_with("{_")).collect();
+    assert!(tags.contains(&"{_repo_}"), "{help}");
+    for tag in tags {
+        let tag = tag.replace("<n>", "8");
+        assert!(script.contains(&tag), "{tag} is missing in print_placeholders.sh");
+    }
 }
 
 #[test]

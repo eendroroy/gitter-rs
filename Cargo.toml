@@ -11,7 +11,7 @@ repository = "https://github.com/eendroroy/gitter-rs"
 license = "AGPL-3.0"
 keywords = ["git"]
 categories = ["development-tools", "command-line-utilities"]
-exclude = ["target", ".github", ".cargo", ".cross", "Cross.toml", "scripts", "xtask"]
+exclude = ["target", ".github", ".cargo", ".cross", "Cross.toml", "xtask"]
 
 [workspace]
 members = ["xtask"]

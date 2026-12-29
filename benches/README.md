@@ -9,7 +9,9 @@ This directory contains micro-benchmarks for common repository workflows.
   - `gitter git rev-parse --git-dir`
   - `gitter exec echo ok`
 
-The benchmark fixture setup uses `scripts/create_test_repos.sh` and writes repositories under `.local`.
+Each run creates the same 50 small repositories in a new temporary directory, and deletes them at the end. One is bare, and one has no commits. Your own settings of Git and `gitter` do not count. If a command fails, the benchmark stops with its error.
+
+The numbers depend on the computer, so compare only those from the same one, with nothing else running.
 
 ## Run
 

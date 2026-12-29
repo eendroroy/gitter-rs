@@ -425,6 +425,7 @@ Prefer the first. The others are in the help of every command, and each command 
 - **Paths from a metafile** must stay in the workspace.
 - **No option for a password or token**, as other programs can see the command line. Git has its own ways to sign in.
 - **Files that people would miss:** prefer to write a new one next to it and rename it, as `failed.rs` does. So nobody is left with half a file.
+- **A script or test that deletes** must stop at the first error, and delete only what it created. If `cd` fails and the script goes on, it deletes in the wrong directory.
 - **`unsafe`** is only for calls to the system or to libgit2 that have no safe version. Keep the block small, and say in a `// SAFETY:` comment why it is right, not what it does. A signal handler may only call what is allowed there.
 
 ## Rust style
@@ -468,7 +469,7 @@ fn remotes_reports_repositories_without_one() {
 }
 ```
 
-- **Setup:** use the helpers of `tests/support`: `temp_dir`, `init`, `git`, `gitter_command`, `outcome`. They keep the settings of your computer out of the test. New tests make their own repositories in `temp_dir`, and do not depend on those in `.local`.
+- **Setup:** use the helpers of `tests/support`: `temp_dir`, `init`, `git`, `gitter_command`, `outcome`. They keep the settings of your computer out of the test. New tests make their own repositories in `temp_dir`, and do not depend on those in `.local`. Scripts that tests run are in `tests/scripts`.
 - **Name:** what is true, such as `tidy_deletes_only_what_is_merged_and_only_if_asked_to`.
 - **Check** the exit status, standard output and standard error, and the whole text where you can. Write down the result that you expect, and do not compute it the way the code does.
 - **Also test what must not happen:** nothing written in a dry run, nothing deleted without the option.
