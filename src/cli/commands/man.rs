@@ -1,25 +1,22 @@
 use crate::cli::command_line::{ManArgs, RepoArgs, command_without_config};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::print_error;
+use crate::contract::{Outcome, Stop};
 use crate::style::{reason, tip};
 use clap::Command;
 use clap_mangen::Man;
+use std::fs;
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
-use std::{fs, process};
 
 /// Prints the page of `gitter`, or writes those of all commands to a directory. They show the
 /// defaults of the program, not those of the user, as a package may contain them.
-pub fn man(repo: &RepoArgs, args: &ManArgs) {
+pub fn man(repo: &RepoArgs, args: &ManArgs) -> Result<Outcome, Stop> {
     let result = match &args.write {
         Some(directory) if repo.directory == Path::new(".") => write(repo, args, directory),
         Some(directory) => write(repo, args, &repo.directory.join(directory)),
         None => print(),
     };
-    if let Err(problem) = result {
-        print_error!("{problem}");
-        process::exit(1);
-    }
+    result.map(|()| Outcome::Good).map_err(Stop::failed)
 }
 
 fn print() -> Result<(), String> {

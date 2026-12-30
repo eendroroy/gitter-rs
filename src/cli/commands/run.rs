@@ -3,7 +3,7 @@ use crate::cli::command_line::{
     RunArgs, check_saved, command_without_config, config as current_config, expand,
 };
 use crate::config::{self, LOCAL_PATH};
-use crate::print_error;
+use crate::contract::{Outcome, Stop};
 use crate::style::{
     ERROR, command_line, display_width, gitter_line, one_line, padding, reason, show_controls, tip,
 };
@@ -14,15 +14,17 @@ use std::path::{Path, PathBuf};
 
 /// Lists the saved commands, or creates or checks a configuration file. With a name, `parse_args` has already
 /// put in what it stands for.
-pub fn run(args: &RunArgs, dry_run: bool) {
+pub fn run(args: &RunArgs, dry_run: bool) -> Result<Outcome, Stop> {
     if args.init {
         return create(args.local, dry_run);
     }
     if args.check {
-        return check();
+        return Ok(check());
     }
     // A mistake in a file was reported before.
-    let Ok(config) = current_config() else { return };
+    let Ok(config) = current_config() else {
+        return Ok(Outcome::Good);
+    };
     let commands = &config.commands;
     if commands.is_empty() {
         let user = config.global_commands_file().map(|path| format!(" or {}", path.display()));
@@ -33,7 +35,7 @@ pub fn run(args: &RunArgs, dry_run: bool) {
             tip("`gitter run --init` creates a configuration file").to_string()
         };
         eprintln!("No saved commands in {LOCAL_PATH}{}.{advice}", user.unwrap_or_default());
-        return;
+        return Ok(Outcome::Good);
     }
     // A name or text on more than one line could look like another command, or like what this one runs.
     let commands: Vec<_> = commands.iter().map(|(name, saved)| (one_line(name), saved)).collect();
@@ -63,10 +65,11 @@ pub fn run(args: &RunArgs, dry_run: bool) {
             println!("{}  {line}", " ".repeat(width));
         }
     }
+    Ok(Outcome::Good)
 }
 
-/// Lists the mistakes in both files, and exits with status 1 if there are any.
-fn check() {
+/// Lists the mistakes in both files.
+fn check() -> Outcome {
     let mut count = 0;
     for (path, problems) in config::check(&command_without_config(), check_saved) {
         let shown = path.display();
@@ -86,32 +89,32 @@ fn check() {
             }
         }
     }
-    if count > 0 {
-        std::process::exit(1);
-    }
+    Outcome::of(count > 0)
 }
 
-fn create(local: bool, dry_run: bool) {
+fn create(local: bool, dry_run: bool) -> Result<Outcome, Stop> {
     let (path, content) = if local {
         (PathBuf::from(LOCAL_PATH), config::local_example())
     } else {
-        let path = config::path().unwrap_or_else(|| fail("there is no home directory to use"));
+        let path = config::path();
+        let path = path.ok_or_else(|| Stop::failed("there is no home directory to use"))?;
         (path, config::global_example())
     };
     let shown = path.display();
     // Also a link that leads nowhere.
     if fs::symlink_metadata(&path).is_ok() {
-        fail(&format!("{shown} already exists{}", tip("open it in an editor to change it")));
+        let tip = tip("open it in an editor to change it");
+        return Err(Stop::failed(format!("{shown} already exists{tip}")));
     }
     if dry_run {
         println!("{}", content.trim_end());
         eprintln!("Would create {shown} (dry run, nothing changed)");
-        return;
+        return Ok(Outcome::Good);
     }
-    if let Err(e) = write_new(&path, &content) {
-        fail(&format!("cannot create {shown}: {}", reason(&e)));
-    }
+    write_new(&path, &content)
+        .map_err(|e| Stop::failed(format!("cannot create {shown}: {}", reason(&e))))?;
     println!("Created {shown}");
+    Ok(Outcome::Good)
 }
 
 /// Fails if the file is there, even if it was created in the meantime.
@@ -127,9 +130,4 @@ fn write_new(path: &Path, content: &str) -> std::io::Result<()> {
         .create_new(true)
         .open(path)?
         .write_all(content.as_bytes())
-}
-
-fn fail(problem: &str) -> ! {
-    print_error!("{problem}");
-    std::process::exit(1);
 }

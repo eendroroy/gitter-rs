@@ -1,6 +1,7 @@
 use crate::cli::command_line::{RepoArgs, TidyArgs};
 use crate::cli::find::{Fetch, fetch_and_find_repos, note_if_none};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::crash::or_crashed;
 use crate::eprintln;
 use crate::program::command;
@@ -10,15 +11,15 @@ use crate::style::{one_line, reason, show_controls, tip};
 use git2::Repository;
 use std::path::Path;
 
-pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
+pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) -> Result<Outcome, Stop> {
     let fetch = Fetch {
         args: args.fetch,
         ..Default::default()
     };
-    let repos = fetch_and_find_repos(repo, fetch, false, Needed::NONE).await;
+    let repos = fetch_and_find_repos(repo, fetch, false, Needed::NONE).await?;
     note_if_none(repo, &repos);
     if repos.props.is_empty() && repos.unreadable.is_empty() {
-        return;
+        return Ok(Outcome::Good);
     }
 
     let found: Vec<_> = repos
@@ -92,9 +93,7 @@ pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) {
     if to_delete && !args.delete {
         eprintln!("{}", tip("`gitter tidy --delete` deletes them").trim_start_matches('\n'));
     }
-    if report.has_problems() {
-        std::process::exit(1);
-    }
+    Ok(Outcome::of(report.has_problems()))
 }
 
 /// Long enough to be the only one with this start, also in a large repository.

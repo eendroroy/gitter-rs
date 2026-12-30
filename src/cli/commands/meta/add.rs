@@ -1,9 +1,10 @@
 use super::clone::{check_target, clone};
-use super::{fail, refuse, warn, warn_passwords, write_or_fail};
+use super::{warn, warn_passwords, write};
 use crate::STYLE;
 use crate::address::{may_hide_password, without_password};
 use crate::cli::command_line::{MetaAddArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
 use crate::style::{reason, show_controls, tip};
 use std::io::Read;
@@ -12,32 +13,32 @@ use std::path::Path;
 /// In place of an address: reads them from standard input.
 const LIST: &str = "-";
 
-pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
+pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, Stop> {
     if args.url == LIST {
         return add_list(repo, file, args);
     }
-    let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
+    let mut data = store::load_or_default(file).map_err(Stop::failed)?;
     warn_passwords(&data);
 
     let url = without_password(&args.url);
     let name = args.name.as_deref().unwrap_or_else(|| name_in(&url));
     if name.is_empty() {
-        fail(format!("{NO_NAME}{}", tip("give one with --name")));
+        return Err(Stop::failed(format!("{NO_NAME}{}", tip("give one with --name"))));
     }
-    let meta = entry(args, &args.url, name).unwrap_or_else(|e| fail(e));
+    let meta = entry(args, &args.url, name).map_err(Stop::failed)?;
     if data.repos.iter().any(|r| r.path == meta.path) {
-        fail(already_exists(&meta));
+        return Err(Stop::failed(already_exists(&meta)));
     }
     same_elsewhere(&data, &meta).into_iter().for_each(warn);
     not_recorded(&args.url, &meta).into_iter().for_each(warn);
 
     // Checked up front, so that a refused clone leaves the metafile alone.
     if args.clone {
-        check_target(&meta, &repo.directory).unwrap_or_else(|e| fail(e));
+        check_target(&meta, &repo.directory).map_err(Stop::failed)?;
     }
     if !args.dry_run {
         data.repos.push(meta.clone());
-        write_or_fail(file, &data);
+        write(file, &data)?;
     }
 
     let marks = if args.clone { &[Mark::Add, Mark::Clone][..] } else { &[Mark::Add] };
@@ -51,31 +52,31 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
             ..meta.clone()
         };
         clone(&given, &repo.directory, Default::default(), true, args.dry_run)
-            .unwrap_or_else(|e| fail(e));
+            .map_err(Stop::failed)?;
         report.repo(Mark::Clone, &meta, "");
     }
     if args.dry_run {
         report.summary("");
     }
+    Ok(Outcome::Good)
 }
 
 /// Records the repositories of a list on standard input: all of them, or none if a line is wrong.
-fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
+fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, Stop> {
     if args.name.is_some() {
-        refuse(format!("--name is for one repository{}", tip("write a path after each address")));
+        let tip = tip("write a path after each address");
+        return Err(Stop::refused(format!("--name is for one repository{tip}")));
     }
     if args.clone {
-        refuse(format!(
-            "--clone is for one repository{}",
-            tip("run `gitter meta sync` afterwards")
-        ));
+        let tip = tip("run `gitter meta sync` afterwards");
+        return Err(Stop::refused(format!("--clone is for one repository{tip}")));
     }
-    let mut data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
+    let mut data = store::load_or_default(file).map_err(Stop::failed)?;
     warn_passwords(&data);
     let mut input = Vec::new();
-    if let Err(e) = std::io::stdin().read_to_end(&mut input) {
-        fail(format!("cannot read standard input: {}", reason(&e)));
-    }
+    std::io::stdin()
+        .read_to_end(&mut input)
+        .map_err(|e| Stop::failed(format!("cannot read standard input: {}", reason(&e))))?;
 
     let mut added: Vec<Metadata> = Vec::new();
     let mut known = 0;
@@ -98,15 +99,17 @@ fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
         }
     }
     if !wrong.is_empty() {
-        fail(format!("nothing was added, as the list has mistakes{}", wrong.concat()));
+        let wrong = wrong.concat();
+        return Err(Stop::failed(format!("nothing was added, as the list has mistakes{wrong}")));
     }
     warnings.into_iter().for_each(warn);
     // Such as after a command that failed.
     if added.is_empty() && known == 0 {
-        fail(format!("the list is empty{}", tip("write one address on each line")));
+        let tip = tip("write one address on each line");
+        return Err(Stop::failed(format!("the list is empty{tip}")));
     }
     if !args.dry_run && !added.is_empty() {
-        write_or_fail(file, &data);
+        write(file, &data)?;
     }
 
     let mut report = Report::new(repo, Columns::of(repo, &added), &[Mark::Add], args.dry_run);
@@ -115,6 +118,7 @@ fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) {
     }
     report.count(Mark::Ok, known);
     report.summary("");
+    Ok(Outcome::Good)
 }
 
 /// The repository of a line and a warning about its address, or `None` if it is recorded already, so

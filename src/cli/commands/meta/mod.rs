@@ -10,17 +10,18 @@ mod sync;
 
 use crate::address::without_password;
 use crate::cli::command_line::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
-use crate::cli::find::{directory_or_exit, filter_or_exit, warn_undecided};
+use crate::cli::find::{directory, filter, warn_undecided};
+use crate::contract::{Outcome, Stop};
 use crate::crash::or_crashed;
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
+use crate::print_warn;
 use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
 use crate::style::{one_line, tip};
-use crate::{print_error, print_warn};
 use std::path::Path;
 
-pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
+pub async fn meta(repo: &RepoArgs, args: &MetaArgs) -> Result<Outcome, Stop> {
     let file = &store::resolve(&repo.directory, &args.file);
     match &args.command {
         None => {
@@ -46,25 +47,14 @@ pub async fn meta(repo: &RepoArgs, args: &MetaArgs) {
     }
 }
 
-fn fail(message: impl std::fmt::Display) -> ! {
-    print_error!("{message}");
-    std::process::exit(1)
-}
-
-/// `fail` for options that do not fit together, before anything is read or done.
-fn refuse(message: impl std::fmt::Display) -> ! {
-    print_error!("{message}");
-    std::process::exit(2)
-}
-
 fn warn(message: impl std::fmt::Display) {
     print_warn!("{message}");
 }
 
-fn load_or_fail(path: &Path) -> MetaFile {
-    let data = store::load(path).unwrap_or_else(|e| fail(e));
+fn load(path: &Path) -> Result<MetaFile, Stop> {
+    let data = store::load(path).map_err(Stop::failed)?;
     warn_passwords(&data);
-    data
+    Ok(data)
 }
 
 /// `sync` still uses such an address, so this does not remove it.
@@ -82,17 +72,17 @@ fn warn_passwords(data: &MetaFile) {
     }
 }
 
-fn write_or_fail(path: &Path, data: &MetaFile) {
-    store::write(path, data).unwrap_or_else(|e| fail(e))
+fn write(path: &Path, data: &MetaFile) -> Result<(), Stop> {
+    store::write(path, data).map_err(Stop::failed)
 }
 
 /// The recorded repositories that match `--filter`: all of them without one. Warns about those for
 /// which it cannot be checked.
-fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
-    let Some(filter) = filter_or_exit(repo) else {
-        return recorded.to_vec();
+fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Result<Vec<Metadata>, Stop> {
+    let Some(filter) = filter(repo)? else {
+        return Ok(recorded.to_vec());
     };
-    let base = directory_or_exit(repo);
+    let base = directory(repo)?;
     let matches = |meta: &&Metadata| {
         let path = base.join(&meta.path);
         let found = or_crashed(|| match open_if_there(&path)? {
@@ -109,17 +99,21 @@ fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Vec<Metadata> {
         props.labels = meta.labels.clone();
         filter.matches(&props)
     };
-    recorded.iter().filter(matches).cloned().collect()
+    Ok(recorded.iter().filter(matches).cloned().collect())
 }
 
-/// The positions of the repositories that `targets` name by their path or name, in order; exits
-/// with a message if one is not clear.
-fn find_recorded(repo: &RepoArgs, repos: &[Metadata], targets: &[String]) -> Vec<usize> {
+/// The positions of the repositories that `targets` name by their path or name, in order. An
+/// error if one is not clear.
+fn find_recorded(
+    repo: &RepoArgs,
+    repos: &[Metadata],
+    targets: &[String],
+) -> Result<Vec<usize>, Stop> {
     let mut found = Vec::new();
     for target in targets {
         let is_absolute = Path::new(target).is_absolute();
         let wanted = if is_absolute {
-            path_in_workspace(repo, target)
+            path_in_workspace(repo, target)?
         } else {
             normalize_path(target)
         };
@@ -129,20 +123,23 @@ fn find_recorded(repo: &RepoArgs, repos: &[Metadata], targets: &[String]) -> Vec
             matches = (0..repos.len()).filter(|&i| repos[i].name() == wanted).collect();
         }
         match matches.as_slice() {
-            [] => fail(format!("{target} is not in the metafile")),
+            [] => return Err(Stop::failed(format!("{target} is not in the metafile"))),
             [i] => found.push(*i),
-            _ => fail(format!("{target} is ambiguous{}", tip("use the full path"))),
+            _ => {
+                let tip = tip("use the full path");
+                return Err(Stop::failed(format!("{target} is ambiguous{tip}")));
+            }
         }
     }
     found.sort_unstable();
     found.dedup();
-    found
+    Ok(found)
 }
 
-/// An absolute path as the metafile has it, relative to the workspace; exits with a message if it
-/// leads somewhere else. The repository does not have to exist.
-fn path_in_workspace(repo: &RepoArgs, target: &str) -> String {
-    let base = directory_or_exit(repo);
+/// An absolute path as the metafile has it, relative to the workspace. An error if it leads
+/// somewhere else. The repository does not have to exist.
+fn path_in_workspace(repo: &RepoArgs, target: &str) -> Result<String, Stop> {
+    let base = directory(repo)?;
     let path = Path::new(target);
     // The workspace can be behind a symbolic link. A repository that is one itself keeps its name,
     // so only the part above it is resolved first.
@@ -154,10 +151,11 @@ fn path_in_workspace(repo: &RepoArgs, target: &str) -> String {
     let below = candidates.iter().flatten().find_map(|path| path.strip_prefix(&base).ok());
     match below.map(|below| normalize_path(&below.to_string_lossy())) {
         Some(below) if below.is_empty() => {
-            fail(format!("{target} is the workspace itself, which the metafile cannot have"))
+            let problem = "is the workspace itself, which the metafile cannot have";
+            Err(Stop::failed(format!("{target} {problem}")))
         }
-        Some(below) => below,
-        None => fail(format!("{target} is not in the workspace {}", base.display())),
+        Some(below) => Ok(below),
+        None => Err(Stop::failed(format!("{target} is not in the workspace {}", base.display()))),
     }
 }
 

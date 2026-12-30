@@ -3,9 +3,9 @@ use crate::STYLE;
 use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;
+use crate::contract::{Outcome, Stop};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::{quote_powershell, render_shell};
-use crate::print_error;
 use crate::program::command;
 use crate::style::command_line;
 
@@ -35,21 +35,25 @@ fn shell_eval_args(bin: &str, script: &str, path: &str, args: &[String]) -> Vec<
     all
 }
 
-pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptArgs) {
+pub async fn script_processed(
+    repo: &RepoArgs,
+    cmd: &OutputArgs,
+    scpt: &ScriptArgs,
+) -> Result<Outcome, Stop> {
     let shell = resolve_shell(scpt.shell);
     let bin = shell_bin(shell);
 
-    let (script_path, bytes) = read_script(&scpt.path);
+    let (script_path, bytes) = read_script(&scpt.path)?;
     let Ok(original) = String::from_utf8(bytes) else {
-        print_error!("script {} is not valid UTF-8", scpt.path.display());
-        std::process::exit(1);
+        let path = scpt.path.display();
+        return Err(Stop::failed(format!("script {path} is not valid UTF-8")));
     };
     let repos = find_repos(
         repo,
         cmd.shows_info(),
         needed_for(&original) | needed_for(&scpt.args.join(" ")),
     )
-    .await;
+    .await?;
 
     run_per_repo(repo, cmd, &repos, |status| {
         let (code, env) = render_shell(&original, shell, status);
@@ -67,5 +71,5 @@ pub async fn script_processed(repo: &RepoArgs, cmd: &OutputArgs, scpt: &ScriptAr
         env.export(&mut command);
 
         (shown, command)
-    });
+    })
 }

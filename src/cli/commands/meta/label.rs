@@ -1,26 +1,34 @@
-use super::{fail, find_recorded, load_or_fail, matching, no_rows, refuse, write_or_fail};
+use super::{find_recorded, load, matching, no_rows, write};
 use crate::cli::command_line::{MetaLabelArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::meta::Metadata;
 use crate::style::tip;
 use std::path::Path;
 
 /// Adds the labels to repositories of the metafile, or removes them if `add` is false.
-pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
+pub fn label(
+    repo: &RepoArgs,
+    file: &Path,
+    args: &MetaLabelArgs,
+    add: bool,
+) -> Result<Outcome, Stop> {
     match (args.repos.is_empty(), &repo.filter) {
         (true, None) => {
             let tip = tip("name them, or select them with --filter");
-            refuse(format!("no repositories given{tip}"))
+            return Err(Stop::refused(format!("no repositories given{tip}")));
         }
-        (false, Some(_)) => refuse("give either repositories or --filter, not both"),
+        (false, Some(_)) => {
+            return Err(Stop::refused("give either repositories or --filter, not both"));
+        }
         _ => {}
     }
     let labels: Vec<&str> = args.labels.split(',').collect();
-    let mut data = load_or_fail(file);
+    let mut data = load(file)?;
     let chosen: Vec<String> = if args.repos.is_empty() {
-        matching(repo, &data.repos).into_iter().map(|meta| meta.path).collect()
+        matching(repo, &data.repos)?.into_iter().map(|meta| meta.path).collect()
     } else {
-        let found = find_recorded(repo, &data.repos, &args.repos);
+        let found = find_recorded(repo, &data.repos, &args.repos)?;
         found.into_iter().map(|index| data.repos[index].path.clone()).collect()
     };
 
@@ -32,7 +40,7 @@ pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
             meta.labels.extend(labels.iter().map(|label| label.to_string()));
             meta.labels.sort();
             meta.labels.dedup();
-            meta.validate().unwrap_or_else(|e| fail(e));
+            meta.validate().map_err(Stop::failed)?;
         } else {
             meta.labels.retain(|label| !labels.contains(&label.as_str()));
         }
@@ -41,7 +49,7 @@ pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
         }
     }
     if !args.dry_run && !changed.is_empty() {
-        write_or_fail(file, &data);
+        write(file, &data)?;
     }
 
     let columns = Columns::of(repo, &changed);
@@ -60,4 +68,5 @@ pub fn label(repo: &RepoArgs, file: &Path, args: &MetaLabelArgs, add: bool) {
         "The labels are up to date.".to_string()
     };
     report.summary(&none);
+    Ok(Outcome::Good)
 }

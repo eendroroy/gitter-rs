@@ -1,8 +1,9 @@
-use super::{load_or_fail, matching, no_rows, wrong_remote};
+use super::{load, matching, no_rows, wrong_remote};
 use crate::address::without_password;
 use crate::cli::command_line::{MetaStatusArgs, RepoArgs};
-use crate::cli::find::{Fetch, directory_or_exit, filter_or_exit, find_repos_with, warn_undecided};
+use crate::cli::find::{Fetch, directory, filter, find_repos_with, warn_undecided};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::println;
@@ -17,25 +18,27 @@ use serde_json::json;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
-    let recorded = load_or_fail(file).repos;
-    let base = directory_or_exit(repo);
+pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) -> Result<Outcome, Stop> {
+    let recorded = load(file)?.repos;
+    let base = directory(repo)?;
     // As in `find_repos_with`: the filter chooses where to fetch, unless fetching can change it.
-    let filter_first = filter_or_exit(repo).is_none_or(|filter| filter.before_fetch());
-    let chosen = filter_first.then(|| matching(repo, &recorded));
+    let filter_first = filter(repo)?.is_none_or(|filter| filter.before_fetch());
+    let chosen = if filter_first { Some(matching(repo, &recorded)?) } else { None };
     let to_fetch = chosen.as_ref().unwrap_or(&recorded);
     let fetch = Fetch {
         args: args.fetch,
         quiet: args.json,
         more: to_fetch.iter().map(|meta| base.join(&meta.path)).collect(),
     };
-    let found = find_repos_with(repo, file, fetch, false, Needed::NONE).await;
-    let repos = chosen.unwrap_or_else(|| matching(repo, &recorded));
+    let found = find_repos_with(repo, file, fetch, false, Needed::NONE).await?;
+    let repos = match chosen {
+        Some(chosen) => chosen,
+        None => matching(repo, &recorded)?,
+    };
     let untracked = untracked(&found, &recorded, &base);
 
     if args.json {
-        print_json(&repos, &untracked, &base);
-        return;
+        return Ok(print_json(&repos, &untracked, &base));
     }
 
     let marks = [Mark::WrongBranch];
@@ -49,12 +52,10 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) {
         .for_each(|path| report.path(Mark::Untracked, &shown_path(path), ""));
 
     report.summary(&no_rows(recorded.len()));
-    if report.has_problems() {
-        std::process::exit(1);
-    }
+    Ok(Outcome::of(report.has_problems()))
 }
 
-fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
+fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) -> Outcome {
     let mut problems = false;
     let mut all = Vec::new();
     for meta in repos {
@@ -81,9 +82,7 @@ fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) {
         })
     }));
     println!("{:#}", serde_json::Value::from(all));
-    if problems {
-        std::process::exit(1);
-    }
+    Outcome::of(problems)
 }
 
 /// Paths of the repositories that were `found` in the workspace, but are not recorded.

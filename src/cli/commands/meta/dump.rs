@@ -1,8 +1,9 @@
-use super::{fail, write_or_fail};
+use super::write;
 use crate::STYLE;
 use crate::cli::command_line::{MetaDumpArgs, RepoArgs};
-use crate::cli::find::{Fetch, directory_or_exit, find_repos_with};
+use crate::cli::find::{Fetch, directory, find_repos_with};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
@@ -10,15 +11,15 @@ use crate::workspace::repositories::Unreadable;
 use std::io::ErrorKind;
 use std::path::Path;
 
-pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
-    let base = directory_or_exit(repo);
+pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) -> Result<Outcome, Stop> {
+    let base = directory(repo)?;
 
     let (old, mut data) = if args.replace {
         // About to be replaced, so an unreadable file only means that there is nothing to compare.
         let old = store::load(file).map(|data| data.repos).unwrap_or_default();
         (old, MetaFile::default())
     } else {
-        let data = store::load_or_default(file).unwrap_or_else(|e| fail(e));
+        let data = store::load_or_default(file).map_err(Stop::failed)?;
         (data.repos.clone(), data)
     };
     if args.prune {
@@ -27,7 +28,8 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
 
     let mut skipped = Vec::new();
     let found =
-        find_repos_with(repo, file, Fetch::default(), false, Needed::REMOTE | Needed::BRANCH).await;
+        find_repos_with(repo, file, Fetch::default(), false, Needed::REMOTE | Needed::BRANCH)
+            .await?;
     for status in found.props.iter() {
         let Ok(relative) = status.repo_path.strip_prefix(&base) else {
             continue;
@@ -95,7 +97,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
     data.repos.sort_by(|a, b| a.path.cmp(&b.path));
 
     if !args.dry_run {
-        write_or_fail(file, &data);
+        write(file, &data)?;
     }
 
     let changes = diff(&old, &data.repos);
@@ -116,6 +118,7 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) {
         .iter()
         .for_each(|(path, note)| report.path(Mark::Skip, &shown_path(path), note));
     report.summary("The metafile is up to date.");
+    Ok(Outcome::Good)
 }
 
 /// Whether it is certain that there is nothing at `path`. It is not if a directory above it cannot

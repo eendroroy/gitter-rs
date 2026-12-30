@@ -1,6 +1,7 @@
 use crate::cli::command_line::{ExecArgs, OutputArgs, RepoArgs, argv};
 use crate::cli::execute::{render_template_args, run_per_repo, shell_code};
 use crate::cli::find::find_repos;
+use crate::contract::{Outcome, Stop};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::render_shell_args;
 use crate::program::command;
@@ -21,11 +22,11 @@ fn program_args<'a>(command: &'a [String], argv: &[OsString]) -> &'a [String] {
     }
 }
 
-pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
+pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) -> Result<Outcome, Stop> {
     let bin = &opts.command[0];
     let program_args = program_args(&opts.command, argv());
     let args_template = program_args.join(" ");
-    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await;
+    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await?;
     let shell_code = shell_code(bin, program_args);
 
     run_per_repo(repo, cmd, &repos, |status| {
@@ -42,5 +43,5 @@ pub async fn exec(repo: &RepoArgs, cmd: &OutputArgs, opts: &ExecArgs) {
         };
 
         (shown, command)
-    });
+    })
 }

@@ -1,17 +1,19 @@
-use super::{fail, write_or_fail};
+use super::write;
 use crate::cli::command_line::{MetaInitArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::meta::MetaFile;
 use crate::style::tip;
 use std::path::Path;
 
-pub fn init(repo: &RepoArgs, file: &Path, args: &MetaInitArgs) {
+pub fn init(repo: &RepoArgs, file: &Path, args: &MetaInitArgs) -> Result<Outcome, Stop> {
     let exists = file.exists();
     if exists && !args.force {
-        fail(format!("{} already exists{}", file.display(), tip("overwrite it with --force")));
+        let tip = tip("overwrite it with --force");
+        return Err(Stop::failed(format!("{} already exists{tip}", file.display())));
     }
     if !args.dry_run {
-        write_or_fail(file, &MetaFile::default());
+        write(file, &MetaFile::default())?;
     }
 
     let mark = if exists { Mark::Replace } else { Mark::Create };
@@ -20,4 +22,5 @@ pub fn init(repo: &RepoArgs, file: &Path, args: &MetaInitArgs) {
     if args.dry_run {
         report.summary("");
     }
+    Ok(Outcome::Good)
 }

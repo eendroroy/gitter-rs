@@ -5,12 +5,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The parts of `src`, from top to bottom. Each may only use those below it.
-const PARTS: [&str; 17] = [
+const PARTS: [&str; 18] = [
     "cli::commands",
     "cli::execute",
     "cli::find",
     "cli::print",
     "cli::command_line",
+    "contract",
     "failed",
     "config",
     "workspace",

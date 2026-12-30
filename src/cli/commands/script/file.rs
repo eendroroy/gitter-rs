@@ -1,18 +1,18 @@
-use crate::print_error;
+use crate::contract::Stop;
 use crate::style::reason;
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf, absolute};
 
-/// Absolute path and bytes of the script; exits with a message when it cannot be read.
-pub fn read_script(path: &Path) -> (PathBuf, Vec<u8>) {
+/// Absolute path and bytes of the script, or why it cannot be read.
+pub fn read_script(path: &Path) -> Result<(PathBuf, Vec<u8>), Stop> {
     absolute(path)
         .and_then(|full| fs::read(&full).map(|bytes| (full, bytes)))
-        .unwrap_or_else(|e| unreadable(path, e))
+        .map_err(|e| unreadable(path, e))
 }
 
-/// Absolute path of a script the shell will read; exits with a message when it cannot be read.
-pub fn find_script(path: &Path) -> PathBuf {
+/// Absolute path of a script the shell will read, or why it cannot be read.
+pub fn find_script(path: &Path) -> Result<PathBuf, Stop> {
     let check = |full: PathBuf| {
         let kind = fs::metadata(&full)?;
         if kind.is_dir() {
@@ -24,10 +24,9 @@ pub fn find_script(path: &Path) -> PathBuf {
         }
         Ok(full)
     };
-    absolute(path).and_then(check).unwrap_or_else(|e| unreadable(path, e))
+    absolute(path).and_then(check).map_err(|e| unreadable(path, e))
 }
 
-fn unreadable(path: &Path, error: io::Error) -> ! {
-    print_error!("cannot read script {}: {}", path.display(), reason(&error));
-    std::process::exit(1);
+fn unreadable(path: &Path, error: io::Error) -> Stop {
+    Stop::failed(format!("cannot read script {}: {}", path.display(), reason(&error)))
 }

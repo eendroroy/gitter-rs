@@ -5,12 +5,13 @@ mod processed;
 mod raw;
 
 use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs};
+use crate::contract::{Outcome, Stop};
 use processed::script_processed;
 use raw::script_raw;
 
-pub async fn script(repo: &RepoArgs, cmd: &OutputArgs, args: &ScriptArgs) {
+pub async fn script(repo: &RepoArgs, cmd: &OutputArgs, args: &ScriptArgs) -> Result<Outcome, Stop> {
     match args.placeholder {
         true => script_processed(repo, cmd, args).await,
         false => script_raw(repo, cmd, args).await,
-    };
+    }
 }

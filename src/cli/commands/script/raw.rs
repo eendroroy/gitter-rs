@@ -2,14 +2,19 @@ use super::file::find_script;
 use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;
+use crate::contract::{Outcome, Stop};
 use crate::placeholder::processor::needed_for;
 use crate::program::command;
 use crate::style::command_line;
 use std::ffi::OsStr;
 
-pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArgs) {
-    let script = find_script(&scripting.path);
-    let repos = find_repos(repo, cmd.shows_info(), needed_for(&scripting.args.join(" "))).await;
+pub async fn script_raw(
+    repo: &RepoArgs,
+    cmd: &OutputArgs,
+    scripting: &ScriptArgs,
+) -> Result<Outcome, Stop> {
+    let script = find_script(&scripting.path)?;
+    let repos = find_repos(repo, cmd.shows_info(), needed_for(&scripting.args.join(" "))).await?;
 
     let bin = shell_bin(resolve_shell(scripting.shell));
 
@@ -27,5 +32,5 @@ pub async fn script_raw(repo: &RepoArgs, cmd: &OutputArgs, scripting: &ScriptArg
         let command = command(bin, args, &status.repo_path);
 
         (shown, command)
-    });
+    })
 }

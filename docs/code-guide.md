@@ -87,6 +87,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | The configuration files | `config` |
 | What may be shown of an address | `address.rs` |
 | Replacing a file in one step | `replace.rs` |
+| How a command ends | `contract.rs` |
 | Placeholders, and their quoting in shells | `placeholder` |
 | Colors, widths, the look of messages | `style` |
 | Macros that print | `macros` |
@@ -94,7 +95,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 
 **Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, or if clap is used outside `cli` and `config`. Add a new module there.
 
-A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and how to exit.
+A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and which outcome that is.
 
 ## Files and modules
 
@@ -109,7 +110,7 @@ Answer these before you write the code:
 3. **What does it need?** Pass it in. With a `&Repository` or `&Path`, it can be used and tested anywhere, with `&RepoArgs` only in `cli`.
 4. **What may it depend on?** See [where code belongs](#where-code-belongs). If two modules need each other, move what both need to a third, or make them one.
 
-Keep code that decides apart from code that reads, prints or exits. `State` in `finished.rs` says what a branch is, and `tidy.rs` turns it into a row.
+Keep code that decides apart from code that reads or prints. `State` in `finished.rs` says what a branch is, and `tidy.rs` turns it into a row.
 
 ### Where to put it
 
@@ -185,7 +186,7 @@ cli/command_line/mod.rs              GitterCommand  the name of the command, and
 cli/commands/tidy.rs                 tidy()         what it does
 ```
 
-The function takes the options that it needs by reference, always in this order. Only make it `async` if it awaits something, such as `find_repos`.
+The function takes the options that it needs by reference, always in this order. Only make it `async` if it awaits something, such as `find_repos`. It returns `Result<Outcome, Stop>`: `Good` or `Problems` if it did its work, and a `Stop` if it cannot go on.
 
 ```rust
 pub async fn list(repo: &RepoArgs, args: &ListArgs)                      // reads repositories
@@ -195,12 +196,12 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) // a su
 
 ### Three kinds of command
 
-**It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the exit status. Do not write another loop that runs commands. How the results look is in `show_text.rs` and `show_json.rs`: they must not decide what runs or what counts as failed.
+**It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the outcome. Do not write another loop that runs commands. How the results look is in `show_text.rs` and `show_json.rs`: they must not decide what runs or what counts as failed.
 
 ```rust
-pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
+pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) -> Result<Outcome, Stop> {
     let args_template = args.args.join(" ");
-    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await;
+    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await?;
 
     run_per_repo(repo, cmd, &repos, |status| {
         let shown = render_template_args(&args.args, &status.without_passwords());
@@ -209,7 +210,7 @@ pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) {
         let command = command("git", &args, &status.repo_path);
 
         (shown, command)
-    });
+    })
 }
 ```
 
@@ -229,7 +230,7 @@ A command that works on repositories does this, in this order. The [diagram](arc
 4. `note_if_none`, which says why there is nothing.
 5. Do the work, and collect failures.
 6. Print the rows, then the totals with `summary`.
-7. Exit with status 1 if there are problems.
+7. Return `Outcome::of(report.has_problems())`.
 
 ## Add a command
 
@@ -262,13 +263,14 @@ use crate::address::without_password;
 use crate::cli::command_line::{RemotesArgs, RepoArgs};
 use crate::cli::find::{find_repos, note_if_none};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::repository::needed::Needed;
 
-pub async fn remotes(repo: &RepoArgs, args: &RemotesArgs) {
-    let repos = find_repos(repo, false, Needed::REMOTE).await;
+pub async fn remotes(repo: &RepoArgs, args: &RemotesArgs) -> Result<Outcome, Stop> {
+    let repos = find_repos(repo, false, Needed::REMOTE).await?;
     note_if_none(repo, &repos);
     if repos.props.is_empty() {
-        return;
+        return Ok(Outcome::Good);
     }
 
     let rows: Vec<_> = repos
@@ -287,9 +289,7 @@ pub async fn remotes(repo: &RepoArgs, args: &RemotesArgs) {
         }
     }
     report.summary("All repositories have a remote.");
-    if report.has_problems() {
-        std::process::exit(1);
-    }
+    Ok(Outcome::of(report.has_problems()))
 }
 ```
 
@@ -346,10 +346,11 @@ The function goes in this order: refuse, load, check everything, change the data
 
 | Function | For |
 | --- | --- |
-| `load_or_fail`, `write_or_fail` | The metafile |
+| `load`, `write` | The metafile |
 | `matching`, `find_recorded` | `--filter`, and paths and names |
-| `refuse` | Options that do not fit together, with status 2 |
-| `fail`, `warn`, `no_rows` | Other messages |
+| `warn`, `no_rows` | Messages |
+
+For options that do not fit together, return `Stop::refused`, with status 2, and for all else `Stop::failed`.
 
 ## Add an option
 
@@ -401,7 +402,8 @@ Prefer the first. The others are in the help of every command, and each command 
 ## Errors
 
 - **Outside `cli`**, code must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
-- **Who may exit:** only the commands, `cli/find` and `cli/execute`, the parsing in `cli/command_line`, and `println!` if it cannot print. Use status 1 for the work and 2 for the command line.
+- **In `cli`**, code that cannot go on returns a `Stop`: `Stop::failed` for the work, with status 1, and `Stop::refused` for the command line, with status 2. Do not print the message, as `main.rs` does that.
+- **Who may exit:** only `main.rs`, the parsing in `cli/command_line`, `help` through clap, and `println!` if it cannot print.
 - **A problem with one repository** is a row with `Mark::Failed`, not the end.
 - **Do not swallow** an error that changes the result. A metafile that cannot be read is an error, not an empty one.
 - **Odd repositories** are normal: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these.

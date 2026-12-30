@@ -3,6 +3,7 @@ mod placeholder;
 mod address;
 mod cli;
 mod config;
+mod contract;
 mod crash;
 mod failed;
 mod macros;
@@ -15,7 +16,9 @@ mod workspace;
 
 use crate::cli::command_line::{GitterCommand, chosen_command, parse_args};
 use crate::cli::commands::{bash, completion, exec, git, help, list, man, meta, run, script, tidy};
+use crate::contract::Outcome;
 use crate::style::Palette;
+use std::process::ExitCode;
 use std::sync::LazyLock;
 
 pub static STYLE: LazyLock<Palette> = LazyLock::new(Palette::default);
@@ -41,7 +44,7 @@ fn accept_partial_clones() {
 }
 
 #[tokio::main(flavor = "current_thread")]
-async fn main() {
+async fn main() -> ExitCode {
     #[cfg(unix)]
     stop_on_closed_pipe();
     accept_partial_clones();
@@ -54,7 +57,7 @@ async fn main() {
     let (repo, output) = (&cli.repo, &cli.output.with(&cli.how));
     let command = chosen_command(cli.command, cli.git_args);
 
-    match command {
+    let result = match command {
         GitterCommand::List(args) => list(repo, &args).await,
         GitterCommand::Git(args) => git(repo, output, &args).await,
         GitterCommand::Exec(args) => exec(repo, output, &args).await,
@@ -63,8 +66,21 @@ async fn main() {
         GitterCommand::Meta(args) => meta(repo, &args).await,
         GitterCommand::Tidy(args) => tidy(repo, &args).await,
         GitterCommand::Run(args) => run(&args, output.dry_run),
-        GitterCommand::Completion(args) => completion(&args),
         GitterCommand::Man(args) => man(repo, &args),
-        GitterCommand::Help(args) => help(&args),
+        GitterCommand::Completion(args) => {
+            completion(&args);
+            Ok(Outcome::Good)
+        }
+        GitterCommand::Help(args) => {
+            help(&args);
+            Ok(Outcome::Good)
+        }
+    };
+    match result {
+        Ok(outcome) => outcome.into(),
+        Err(stop) => {
+            print_error!("{}", stop.message);
+            stop.status.into()
+        }
     }
 }

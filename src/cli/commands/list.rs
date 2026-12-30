@@ -2,13 +2,14 @@ use crate::STYLE;
 use crate::cli::command_line::{BoolChoice, ListArgs, RepoArgs};
 use crate::cli::find::{Fetch, fetch_and_find_repos, note_if_none, warn_unknown_placeholders};
 use crate::cli::print::{print_details, print_info_line, print_tree, to_json};
+use crate::contract::{Outcome, Stop};
 use crate::print_warn;
 use crate::println;
 use crate::repository::needed::Needed;
 use crate::style::Palette;
 use crate::workspace::repositories::Unreadable;
 
-pub async fn list(repo: &RepoArgs, args: &ListArgs) {
+pub async fn list(repo: &RepoArgs, args: &ListArgs) -> Result<Outcome, Stop> {
     let needed = if args.json || args.long { Needed::ALL } else { Needed::NONE };
     let info = needed == Needed::NONE;
     let fetch = Fetch {
@@ -16,7 +17,7 @@ pub async fn list(repo: &RepoArgs, args: &ListArgs) {
         quiet: args.json,
         ..Default::default()
     };
-    let repos = fetch_and_find_repos(repo, fetch, info, needed).await;
+    let repos = fetch_and_find_repos(repo, fetch, info, needed).await?;
     // Only a warning, as the others can still be shown.
     for Unreadable { props, reason } in &repos.unreadable {
         print_warn!("{} {reason}", props.shown_repo());
@@ -25,7 +26,7 @@ pub async fn list(repo: &RepoArgs, args: &ListArgs) {
     if args.json {
         let all: Vec<_> = repos.props.iter().map(to_json).collect();
         println!("{:#}", serde_json::Value::from(all));
-        return;
+        return Ok(Outcome::Good);
     }
 
     note_if_none(repo, &repos);
@@ -37,7 +38,7 @@ pub async fn list(repo: &RepoArgs, args: &ListArgs) {
             }
             print_details(props, &style);
         }
-        return;
+        return Ok(Outcome::Good);
     }
 
     warn_unknown_placeholders("--info-template", &repo.info_template);
@@ -45,7 +46,7 @@ pub async fn list(repo: &RepoArgs, args: &ListArgs) {
         if !repos.props.is_empty() {
             print_tree(&repos, repo, &STYLE);
         }
-        return;
+        return Ok(Outcome::Good);
     }
     repos.props.iter().for_each(|status| {
         print_info_line(
@@ -56,4 +57,5 @@ pub async fn list(repo: &RepoArgs, args: &ListArgs) {
             &BoolChoice::Always,
         );
     });
+    Ok(Outcome::Good)
 }

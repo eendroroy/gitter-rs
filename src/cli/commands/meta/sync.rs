@@ -1,8 +1,9 @@
 use super::clone::{Smaller, clone};
-use super::{load_or_fail, matching, no_rows, wrong_remote};
+use super::{load, matching, no_rows, wrong_remote};
 use crate::STYLE;
 use crate::cli::command_line::{MetaSyncArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
+use crate::contract::{Outcome, Stop};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::get_remote;
@@ -12,9 +13,9 @@ use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
-pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
-    let recorded = load_or_fail(file).repos;
-    let mut repos = matching(repo, &recorded);
+pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) -> Result<Outcome, Stop> {
+    let recorded = load(file)?.repos;
+    let mut repos = matching(repo, &recorded)?;
     let (checkout, dry_run) = (!args.no_checkout, args.dry_run);
     let smaller = Smaller {
         blobs: args.filter_blobs,
@@ -56,9 +57,7 @@ pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) {
     }
 
     report.summary(&no_rows(recorded.len()));
-    if report.has_problems() {
-        std::process::exit(1);
-    }
+    Ok(Outcome::of(report.has_problems()))
 }
 
 fn sync_one(

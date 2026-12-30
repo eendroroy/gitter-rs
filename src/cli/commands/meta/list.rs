@@ -1,16 +1,17 @@
-use super::{load_or_fail, matching, no_rows};
+use super::{load, matching, no_rows};
 use crate::STYLE;
 use crate::cli::command_line::{BoolChoice, MetaListArgs, RepoArgs};
 use crate::cli::print::Columns;
+use crate::contract::{Outcome, Stop};
 use crate::repository::properties::or_missing;
 use crate::style::{display_width, padding};
 use crate::{eprintln, println};
 use serde_json::json;
 use std::path::Path;
 
-pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
-    let recorded = load_or_fail(file).repos;
-    let repos = matching(repo, &recorded);
+pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) -> Result<Outcome, Stop> {
+    let recorded = load(file)?.repos;
+    let repos = matching(repo, &recorded)?;
     if args.json {
         let all = repos.iter().map(|meta| {
             json!({
@@ -22,11 +23,11 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
             })
         });
         println!("{:#}", all.collect::<serde_json::Value>());
-        return;
+        return Ok(Outcome::Good);
     }
     if repos.is_empty() {
         eprintln!("{}", no_rows(recorded.len()));
-        return;
+        return Ok(Outcome::Good);
     }
     let columns = Columns::of(repo, &repos);
     // As in info lines, a column that is empty in every row is left out.
@@ -46,4 +47,5 @@ pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) {
         }
         println!("{}", columns.line(meta, &note));
     }
+    Ok(Outcome::Good)
 }

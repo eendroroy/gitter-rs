@@ -1,7 +1,8 @@
 use super::show_json::ShowJson;
 use super::show_text::ShowText;
 use crate::cli::command_line::{OutputArgs, RepoArgs};
-use crate::cli::find::directory_or_exit;
+use crate::cli::find::directory;
+use crate::contract::{Outcome, Stop};
 use crate::failed;
 use crate::print_warn;
 use crate::program::{Finished, problem, run_parallel, start};
@@ -32,7 +33,7 @@ pub enum State {
 }
 
 /// How the results look. Whatever they look like, `run_per_repo` decides what runs, what counts as
-/// failed, and the exit status.
+/// failed, and the outcome.
 pub trait Show {
     /// Right before a command writes to the terminal, or before its `output`. In a dry run, for all
     /// commands.
@@ -49,15 +50,15 @@ pub trait Show {
 /// Shared execution of commands that run once per discovered repository. `build` returns the
 /// command as it is shown, and the one to run.
 ///
-/// A failure stops the others only with `--fail-fast`. If there is one, the process exits with
-/// status 1 at the end. Repositories that are `unreadable` count as failed, also in a dry run, but
+/// A failure stops the others only with `--fail-fast`. If there is one, the outcome is `Problems`.
+/// Repositories that are `unreadable` count as failed, also in a dry run, but
 /// do not stop the others.
 pub fn run_per_repo(
     repo: &RepoArgs,
     output: &OutputArgs,
     repos: &Repositories,
     build: impl FnMut(&Properties) -> (String, Command),
-) {
+) -> Result<Outcome, Stop> {
     let mut show: Box<dyn Show> = if output.json {
         Box::new(ShowJson::new(repos, output.dry_run, output.quiet))
     } else {
@@ -71,14 +72,12 @@ pub fn run_per_repo(
         runs.iter().enumerate().for_each(|(index, run)| show.header(index, &run.shown));
     } else {
         run_all(output, commands, &mut runs, show.as_mut());
-        save_failed(repo, repos, &runs);
+        save_failed(repo, repos, &runs)?;
     }
     show.end(&runs);
 
     let has_failed = runs.iter().any(|run| matches!(run.state, State::Failed(_)));
-    if has_failed || !repos.unreadable.is_empty() {
-        std::process::exit(1);
-    }
+    Ok(Outcome::of(has_failed || !repos.unreadable.is_empty()))
 }
 
 /// Runs the commands, and sets the state of their `runs`.
@@ -119,13 +118,14 @@ fn state(status: &io::Result<ExitStatus>) -> State {
 
 /// Remembers for `--failed` where a command did not succeed, also where it was skipped or could not
 /// run, as the repository is `unreadable`.
-fn save_failed(repo: &RepoArgs, repos: &Repositories, runs: &[Run]) {
+fn save_failed(repo: &RepoArgs, repos: &Repositories, runs: &[Run]) -> Result<(), Stop> {
     let results = repos.props.iter().zip(runs);
     let results = results.map(|(props, run)| (props.repo_path.clone(), run.succeeded()));
     let unreadable =
         repos.unreadable.iter().map(|failure| (failure.props.repo_path.clone(), false));
-    let base = directory_or_exit(repo);
+    let base = directory(repo)?;
     if let Err(problem) = failed::save(&base, repo.failed, results.chain(unreadable)) {
         print_warn!("{problem}");
     }
+    Ok(())
 }
