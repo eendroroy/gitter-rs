@@ -45,9 +45,17 @@ pub fn gitter_command(dir: &Path) -> Command {
     command
 }
 
-/// `gitter -C <dir>`, started in another directory.
-pub fn gitter_command_for(dir: &Path) -> Command {
+/// `gitter` in the directory of this project, with the repositories in `.local`. The defaults in
+/// `.gitter/config.toml` are for people who work here, and must not matter.
+pub fn gitter_here() -> Command {
     let mut command = gitter_command(Path::new("."));
+    command.arg("--no-defaults");
+    command
+}
+
+/// `gitter -C <dir>`, started in the directory of this project.
+pub fn gitter_command_for(dir: &Path) -> Command {
+    let mut command = gitter_here();
     command.arg("-C").arg(dir);
     command
 }

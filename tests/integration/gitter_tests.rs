@@ -1,5 +1,4 @@
-use crate::support::{GITTER, gitter_command, stdout};
-use std::path::Path;
+use crate::support::{GITTER, gitter_here, stdout};
 
 #[test]
 fn list_rejects_a_nonexistent_working_directory() {
@@ -12,7 +11,7 @@ fn list_rejects_a_nonexistent_working_directory() {
 
 #[test]
 fn common_options_before_or_after_command() {
-    let run = |args: &[&str]| stdout(gitter_command(Path::new(".")).args(args));
+    let run = |args: &[&str]| stdout(gitter_here().args(args));
 
     let before = run(&["-C", ".local", "-d", "3", "-a", "never", "-f", "name:repo_00", "list"]);
     let after = run(&["list", "-C", ".local", "-d", "3", "-a", "never", "-f", "name:repo_00"]);
@@ -31,7 +30,7 @@ fn common_options_before_or_after_command() {
 
 #[test]
 fn values_may_be_attached_to_short_options() {
-    let run = |line: &str| stdout(gitter_command(Path::new(".")).args(line.split(' ')));
+    let run = |line: &str| stdout(gitter_here().args(line.split(' ')));
 
     let list = "-C .local -d 1 -f name:repo_00 -r ls";
     assert!(run(list).starts_with("./repo_00 "), "{}", run(list));
@@ -76,7 +75,7 @@ fn bare_common_options_without_command_is_an_error() {
 
 #[test]
 fn cwd_alias_matches_pwd_option() {
-    let run = |args: &[&str]| stdout(gitter_command(Path::new(".")).args(args));
+    let run = |args: &[&str]| stdout(gitter_here().args(args));
 
     let with_pwd = run(&["--pwd", ".local", "-f", "name:repo_00", "list"]);
     let with_cwd = run(&["--cwd", ".local", "-f", "name:repo_00", "list"]);

@@ -30,7 +30,7 @@ macro_rules! gitter_test {
         {
             use regex::Regex;
 
-            let mut command = $crate::support::gitter_command(std::path::Path::new("."));
+            let mut command = $crate::support::gitter_here();
             command.env("SHELL", "/bin/bash");
             command.args(&[$($arg),*]);
 
@@ -114,7 +114,7 @@ macro_rules! gitter_test_present {
         use assert_cmd::prelude::*;
         use predicates::prelude::*;
 
-        let mut cmd = $crate::support::gitter_command(std::path::Path::new("."));
+        let mut cmd = $crate::support::gitter_here();
         cmd.env("SHELL", "/bin/bash");
         let mut assert = cmd.args(&[$($arg),*]).assert();
 
@@ -144,7 +144,7 @@ macro_rules! gitter_test_partial {
         use assert_cmd::prelude::*;
         use predicates::prelude::predicate::str::contains;
 
-        let mut cmd = $crate::support::gitter_command(std::path::Path::new("."));
+        let mut cmd = $crate::support::gitter_here();
         cmd.env("SHELL", "/bin/bash");
         let assert = cmd.args(&[$($arg),*]).assert();
 
