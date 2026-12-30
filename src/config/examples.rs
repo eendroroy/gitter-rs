@@ -14,9 +14,9 @@ pub fn local_example() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::command_without_config;
+    use crate::cli::{command_without_config, savable_options};
     use crate::config::Config;
-    use crate::config::defaults::{DEFAULTS, as_text, take_command_defaults};
+    use crate::config::defaults::{COMMAND_DEFAULTS, DEFAULTS, as_text, take_command_defaults};
     use toml::Value;
 
     #[test]
@@ -29,18 +29,48 @@ mod tests {
         check_usual_defaults(&local_example());
     }
 
+    /// Each setting is there, or a comment names it, if setting it would change something.
+    #[test]
+    fn the_examples_name_all_settings() {
+        let words = |text: &str| -> Vec<String> {
+            let is_part = |c: char| c.is_ascii_alphanumeric() || c == '-';
+            text.split(|c| !is_part(c)).map(String::from).collect()
+        };
+        for (example, is_local) in [(global_example(), false), (local_example(), true)] {
+            for (command, options) in COMMAND_DEFAULTS {
+                if is_local && command == "meta" {
+                    continue; // `file` does not work there.
+                }
+                let header = format!("\n[defaults.{}]\n", command.replace(' ', "."));
+                let (_, section) = example.split_once(&header).expect(command);
+                let section = words(section.split("\n\n").next().unwrap());
+                for option in options {
+                    assert!(section.iter().any(|word| word == option), "{option} of {command}");
+                }
+            }
+            let (_, saved) = example.split_once("\n# Saved commands.").unwrap();
+            let saved = words(saved.split("\n\n").next().unwrap());
+            for option in [savable_options(false), savable_options(true)].concat() {
+                assert!(saved.contains(&option), "{option} of saved commands");
+            }
+        }
+    }
+
     fn check_usual_defaults(example: &str) {
         let mut example: Config = toml::from_str(example).unwrap();
         let root = command_without_config();
         let mut problems = Vec::new();
         let commands = take_command_defaults(&root, &mut example.defaults, &mut problems);
         assert!(problems.is_empty(), "{problems:?}");
-        // The flags are off, and the numbers of jobs are the ones in `main` and `meta sync`.
+        // The flags are off, and the numbers of jobs are the ones in `validate`, `find/fetch.rs` and
+        // `meta sync`.
         for (command, defaults) in &commands {
             for (name, value) in defaults {
                 let usual = match (command.as_str(), name.as_str()) {
-                    ("git", "jobs") => Value::Integer(1),
+                    ("git" | "exec" | "bash" | "script", "jobs") => Value::Integer(1),
+                    ("list" | "tidy" | "meta status", "jobs") => Value::Integer(8),
                     ("meta sync", "jobs") => Value::Integer(4),
+                    ("meta", "file") => Value::from(crate::META_FILE),
                     _ => Value::Boolean(false),
                 };
                 assert_eq!(value, &usual, "{name} of {command} in assets/config");

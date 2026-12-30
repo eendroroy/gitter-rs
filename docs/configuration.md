@@ -42,7 +42,7 @@ The format is [TOML](https://toml.io): text needs quotes, numbers and `true` or 
 
 Both are optional, and have the same format. `gitter help config` shows where they are, and what they can have.
 
-A new file has the usual defaults, so nothing changes until you edit it. Delete the lines that you do not want to decide: they stay as they are even if a later version of `gitter` has other defaults, and those in the local file come before your global ones.
+A new file names every possible setting. Those that it sets have the usual values, and comments name the others, which would change something. Delete the lines that you do not want to decide: they stay as they are even if a later version of `gitter` has other defaults, and those in the local file come before your global ones.
 
 **The local file wins. What it does not set comes from the global file.** That is true for each setting on its own, also inside a saved command. With the global file from above, this local file looks less deep, and lets `update` pull only repositories with the [label](metafile.md#labels) `app`. The rest of `update` stays the same:
 

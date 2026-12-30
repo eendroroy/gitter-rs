@@ -1,5 +1,6 @@
 # The configuration of gitter for this directory. It comes before your own file, and what it does
-# not set comes from there. `gitter help config` shows what it can have.
+# not set comes from there. `gitter help config` shows what it can have, and `gitter run --check`
+# looks for mistakes.
 #
 # These are examples, with the usual defaults. Change what you want, and delete the lines that your
 # own file should decide.
@@ -18,13 +19,72 @@ sort = "path"
 align = "always"
 
 # Defaults for one command, which come before those for all.
+#
+# "Also possible" names settings that are not set here, so that those in your own file still count:
+#   jobs                                   how many at once, such as 8
+#   long, tree, json, plain, quiet,
+#   reverse, fail-fast, no-checkout        true or false
+#   timeout                                stops what takes longer than a time such as "30s"
+#   show-info, show-command                "always" or "never". They come before `plain`
+#   max-depth, sort, info-template, align  as for all commands. Here, they would come before those
+#
+# `fetch = true` and the `file` of [defaults.meta] only work in your own file. `fetch = false` turns
+# it off here.
+
 [defaults.list]
+# `gitter list`. Only one of `long`, `tree` and `json` can be true.
+# Also possible: long, tree, json, fetch, jobs, timeout, max-depth, sort, info-template, align
 worktrees = false
 reverse = false
 
-# For programs, such as `gitter exec cargo test`
+[defaults.git]
+# Git commands, also without the word `git`, as in `gitter fetch`
+# Also possible: jobs, fail-fast, timeout, plain, quiet, show-info, show-command, max-depth, sort,
+#   reverse, info-template, align
+
 [defaults.exec]
+# Programs, such as `gitter exec cargo test`
+# Also possible: jobs, timeout, plain, quiet, show-info, show-command, max-depth, sort, reverse,
+#   info-template, align
 fail-fast = false
+
+[defaults.bash]
+# Lines of Bash
+# Also possible: jobs, fail-fast, timeout, plain, quiet, show-info, show-command, max-depth, sort,
+#   reverse, info-template, align
+
+[defaults.script]
+# Script files
+# Also possible: jobs, fail-fast, timeout, plain, quiet, show-info, show-command, max-depth, sort,
+#   reverse, info-template, align
+
+[defaults.tidy]
+# `gitter tidy`
+# Also possible: fetch, jobs, timeout, max-depth, sort, reverse, align
+
+[defaults.meta.status]
+# `gitter meta status`, also as `gitter meta`
+# Also possible: json, fetch, jobs, timeout, max-depth, sort, reverse, align
+
+[defaults.meta.list]
+# `gitter meta list`
+# Also possible: json, align
+
+[defaults.meta.sync]
+# `gitter meta sync`. `no-checkout` leaves out the recorded branch.
+# Also possible: jobs, no-checkout, align
+
+[defaults.meta.dump]
+# `gitter meta dump`
+# Also possible: max-depth, sort, reverse, align
+
+# Saved commands. Besides `run`, which is required, and `about`, they can have these options:
+#   Which repositories: filter, pwd, max-depth, failed, worktrees
+#   How they are shown: sort, reverse, info-template, align
+#   How to run:         jobs, timeout, fail-fast, dry-run, no-defaults
+#   What is printed:    show-info, show-command, plain, quiet, json
+# `pwd` is a directory such as "/home/ada/projects". Options that only one command has go into
+# `run`, as in ["list", "--fetch"].
 
 # A Git command, only where the filter matches: `gitter run update`
 [commands.update]
