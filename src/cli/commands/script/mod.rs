@@ -1,6 +1,12 @@
+//! `gitter script`: runs a file as it is, or with its placeholders filled in.
+
+mod file;
+mod processed;
+mod raw;
+
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs};
-use crate::cli::processor::script_processed::script_processed;
-use crate::cli::processor::script_raw::script_raw;
+use processed::script_processed;
+use raw::script_raw;
 
 pub async fn script(repo: &RepoArgs, cmd: &OutputArgs, args: &ScriptArgs) {
     match args.placeholder {

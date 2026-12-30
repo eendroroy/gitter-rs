@@ -74,7 +74,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | You write | It belongs in |
 | --- | --- |
 | Options and commands, and which fit together | `cli/gitter` |
-| What a command does, step by step | `cli/processor/<command>.rs` |
+| What a command does, step by step | `cli/commands/<command>.rs` |
 | How commands find their repositories | `cli/find` |
 | How commands run something in each repository | `cli/execute` |
 | How the details of a repository look | `cli/print` |
@@ -92,7 +92,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 
 **Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values. Only `help` may use it, to show the options.
 
-A processor, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and how to exit.
+A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and how to exit.
 
 ## Files and modules
 
@@ -113,9 +113,10 @@ Keep code that decides apart from code that reads, prints or exits. `State` in `
 
 | What you have | Where it goes |
 | --- | --- |
-| A command | `cli/processor/<command>.rs`, with one public function of the same name |
+| A command | `cli/commands/<command>.rs`, with one public function of the same name |
 | Its options | `cli/gitter/<command>_args.rs`, one struct with a name that ends in `Args`. `run_args.rs` and `meta_args.rs` hold several that belong together |
 | A command with subcommands | A directory: `mod.rs` chooses, and each subcommand has a file |
+| A command with several parts | A directory too, such as `script` |
 | A detail of a repository | `repository/helper/get_<detail>.rs`, and its function starts with `get_` too. Closely related ones may share a file |
 | A function that only one file uses | In that file, private |
 | A function that a second file in the directory needs | Where its topic is, or in a file named after what it does |
@@ -179,7 +180,7 @@ Every command has three parts, and `main.rs` connects them without logic of its 
 ```text
 cli/gitter/tidy_args.rs     TidyArgs       what can be written on the command line
 cli/gitter.rs               GitterCommand  the name of the command, and its line in the help
-cli/processor/tidy.rs       tidy()         what it does
+cli/commands/tidy.rs        tidy()         what it does
 ```
 
 The function takes the options that it needs by reference, always in this order. Only make it `async` if it awaits something, such as `find_repos`.
@@ -252,7 +253,7 @@ pub struct RemotesArgs {
     Remotes(RemotesArgs),
 ```
 
-**3. Work:** `src/cli/processor/remotes.rs`
+**3. Work:** `src/cli/commands/remotes.rs`
 
 ```rust
 use crate::address::without_password;
@@ -298,7 +299,7 @@ ok       ./two  https://example.com/two.git
 1 ok, 1 missing
 ```
 
-**4. Connect it:** add `mod remotes;` and `pub use remotes::remotes;` to `src/cli/processor/mod.rs`, and to the `match` in `src/main.rs`:
+**4. Connect it:** add `mod remotes;` and `pub use remotes::remotes;` to `src/cli/commands/mod.rs`, and to the `match` in `src/main.rs`:
 
 ```rust
         GitterCommand::Remotes(args) => remotes(repo, &args).await,
@@ -329,13 +330,13 @@ Use one if several actions work on the same thing, as those of `meta` do on the 
 cli/gitter/meta_args.rs        MetaArgs      options for all of them, such as --file
                                MetaCommand   an enum with their names and help
                                Meta<Name>Args  options for each
-cli/processor/meta/mod.rs      meta()        chooses, and holds what they share
-cli/processor/meta/<name>.rs   <name>()      what it does
+cli/commands/meta/mod.rs       meta()        chooses, and holds what they share
+cli/commands/meta/<name>.rs    <name>()      what it does
 meta/                          the format of the file. It does not know about commands
 ```
 
 1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `cli/gitter.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
-2. Add `cli/processor/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `meta/mod.rs`.
+2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `meta/mod.rs`.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
 
@@ -398,7 +399,7 @@ Prefer the first. The others are in the help of every command, and each command 
 ## Errors
 
 - **Outside `cli`**, code must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
-- **Who may exit:** only processors, the parsing in `cli/gitter`, and `println!` if it cannot print. Use status 1 for the work and 2 for the command line.
+- **Who may exit:** only the commands, `cli/find` and `cli/execute`, the parsing in `cli/gitter`, and `println!` if it cannot print. Use status 1 for the work and 2 for the command line.
 - **A problem with one repository** is a row with `Mark::Failed`, not the end.
 - **Do not swallow** an error that changes the result. A metafile that cannot be read is an error, not an empty one.
 - **Odd repositories** are normal: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these.

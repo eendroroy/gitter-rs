@@ -1,4 +1,4 @@
-use super::script_file::read_script;
+use super::file::read_script;
 use crate::STYLE;
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;

@@ -8,9 +8,6 @@ mod man;
 mod meta;
 mod run;
 mod script;
-mod script_file;
-mod script_processed;
-mod script_raw;
 mod tidy;
 
 pub use bash::bash;

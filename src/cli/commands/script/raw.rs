@@ -1,4 +1,4 @@
-use super::script_file::find_script;
+use super::file::find_script;
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};

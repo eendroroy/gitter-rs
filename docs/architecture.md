@@ -13,7 +13,7 @@ cli/gitter                 read the configuration files and the command line,
    │                       put in a saved command and the defaults,
    │                       refuse options that the command does not use
    ▼
-main.rs                    choose the function in cli/processor
+main.rs                    choose the function in cli/commands
    ▼
 cli/find: find_repos       one search for each command, in this order:
    │  check                the sort order, the directory and the filter
@@ -26,7 +26,7 @@ cli/find: find_repos       one search for each command, in this order:
    │  read the rest        only what the command and the templates use
    │  sort, measure        the widths of the columns
    ▼
-the command
+cli/commands: the command
    ├─ list                 print lines, a tree, details or JSON with cli/print
    ├─ tidy, meta           print rows and totals with cli/print/report.rs
    └─ git, exec, bash, script
@@ -75,7 +75,7 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | --- | --- |
 | `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
 | `cli/find` | Finds the repositories for a command, with `find_repos`. `fetch.rs` is for `--fetch`, and `or_exit.rs` stops a command if other code returns an error, such as an invalid filter. Outside `cli`, only `println!` exits, if it cannot print. |
-| `cli/processor` | The commands. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
+| `cli/commands` | The commands, one file or directory for each. `script` runs a file as it is with `raw.rs`, or with its placeholders filled in with `processed.rs`. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
 | `cli/execute` | Runs a command in each repository, with `run_per_repo`, for `git`, `exec`, `bash` and `script`. `render_args.rs` and `shell_code.rs` help to build the command, and `show_text.rs` and `show_json.rs` show the results. |
 | `cli/print` | What commands print: lines, a tree, details or JSON about repositories, and in `report.rs` the rows and totals of `tidy`, `meta` and of failures. |
 | `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/gitter/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/gitter/check.rs` looks for mistakes in it for `gitter run --check`. `cli/gitter/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |

@@ -14,11 +14,9 @@ mod repository;
 mod style;
 mod workspace;
 
+use crate::cli::commands::{bash, completion, exec, git, help, list, man, meta, run, script, tidy};
 use crate::cli::gitter::{
     GitArgs, GitterCommand, HowArgs, command as command_line, parse_args, reject_mistyped,
-};
-use crate::cli::processor::{
-    bash, completion, exec, git, help, list, man, meta, run, script, tidy,
 };
 use crate::style::Palette;
 use clap::error::ErrorKind;
