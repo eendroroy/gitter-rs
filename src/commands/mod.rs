@@ -13,7 +13,7 @@ mod run;
 mod script;
 mod tidy;
 
-use crate::cli::GitterCommand;
+use crate::cli::args::GitterCommand;
 use crate::contract::{Outcome, Plan, Search, Stop, View};
 use bash::bash;
 use completion::completion;

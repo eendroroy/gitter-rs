@@ -1,6 +1,6 @@
 use super::{load, matching, no_rows};
 use crate::STYLE;
-use crate::cli::MetaListArgs;
+use crate::cli::args::MetaListArgs;
 use crate::contract::{Outcome, Search, Stop, View};
 use crate::print::Columns;
 use crate::repository::properties::or_missing;

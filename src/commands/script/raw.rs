@@ -1,5 +1,5 @@
 use super::file::find_script;
-use crate::cli::{ScriptArgs, resolve_shell, shell_bin};
+use crate::cli::args::{ScriptArgs, resolve_shell, shell_bin};
 use crate::contract::{Plan, Search, Stop, View};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::render_args::render_template_args;

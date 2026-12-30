@@ -9,7 +9,7 @@ mod status;
 mod sync;
 
 use crate::address::without_password;
-use crate::cli::{MetaArgs, MetaCommand, MetaStatusArgs};
+use crate::cli::args::{MetaArgs, MetaCommand, MetaStatusArgs};
 use crate::contract::{Plan, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::meta::{MetaFile, Metadata, normalize_path, store};

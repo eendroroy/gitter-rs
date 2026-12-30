@@ -1,5 +1,5 @@
 use super::{find_recorded, load, matching, no_rows, write};
-use crate::cli::MetaLabelArgs;
+use crate::cli::args::MetaLabelArgs;
 use crate::contract::{Outcome, Search, Stop, View};
 use crate::meta::Metadata;
 use crate::print::{Columns, Mark, Report};

@@ -1,6 +1,6 @@
 use super::{find_recorded, load, write};
 use crate::STYLE;
-use crate::cli::MetaRemoveArgs;
+use crate::cli::args::MetaRemoveArgs;
 use crate::contract::{Outcome, Stop, View};
 use crate::print::{Columns, Mark, Report};
 use std::path::Path;

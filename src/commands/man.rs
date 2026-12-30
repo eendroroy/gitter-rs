@@ -1,4 +1,5 @@
-use crate::cli::{ManArgs, command_without_config};
+use crate::cli::args::ManArgs;
+use crate::cli::command_without_config;
 use crate::contract::{Outcome, Stop, View};
 use crate::print::{Columns, Mark, Report};
 use crate::style::{reason, tip};

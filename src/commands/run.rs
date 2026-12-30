@@ -1,5 +1,6 @@
 use crate::STYLE;
-use crate::cli::{RunArgs, check_saved, command_without_config, config as current_config, expand};
+use crate::cli::args::RunArgs;
+use crate::cli::{check_saved, command_without_config, config as current_config, expand};
 use crate::config::{self, LOCAL_PATH};
 use crate::contract::{Outcome, Stop};
 use crate::style::{

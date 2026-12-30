@@ -1,4 +1,4 @@
-use crate::cli::TidyArgs;
+use crate::cli::args::TidyArgs;
 use crate::contract::{Fetch, Found, Outcome, Plan, Search, View};
 use crate::crash::or_crashed;
 use crate::eprintln;

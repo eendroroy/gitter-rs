@@ -1,4 +1,5 @@
-use super::{Gitter, GitterCommand, command};
+use super::args::GitterCommand;
+use super::{Gitter, command};
 use crate::print_error;
 use crate::style::tip;
 use clap::ArgMatches;

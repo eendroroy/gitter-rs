@@ -6,7 +6,8 @@ mod print_filter_help;
 mod print_gitterignore_help;
 mod print_placeholder_help;
 
-use crate::cli::{HelpArgs, HelpTopic, command};
+use crate::cli::args::{HelpArgs, HelpTopic};
+use crate::cli::command;
 use clap::ValueEnum;
 use clap::error::ErrorKind;
 use print_completion_help::print_completion_help;

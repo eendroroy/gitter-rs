@@ -1,4 +1,4 @@
-use crate::cli::GitArgs;
+use crate::cli::args::GitArgs;
 use crate::contract::{Plan, Search, View};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::render_args::render_template_args;

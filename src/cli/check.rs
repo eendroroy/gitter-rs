@@ -1,8 +1,9 @@
+use super::Gitter;
+use super::args::RepoArgs;
 use super::attached_values::expand_attached_values;
 use super::command::command_without_config;
 use super::saved::expand;
 use super::unused::{merge_how, reject_unused};
-use super::{Gitter, RepoArgs};
 use crate::config::{Saved, check_template, first_line};
 use crate::workspace::filter::check_filter;
 use clap::FromArgMatches;

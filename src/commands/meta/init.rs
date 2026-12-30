@@ -1,5 +1,5 @@
 use super::write;
-use crate::cli::MetaInitArgs;
+use crate::cli::args::MetaInitArgs;
 use crate::contract::{Outcome, Stop, View};
 use crate::meta::MetaFile;
 use crate::print::{Columns, Mark, Report};

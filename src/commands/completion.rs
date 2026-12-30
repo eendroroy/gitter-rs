@@ -1,4 +1,5 @@
-use crate::cli::{Completion, CompletionArgs, Shell, command, config, resolve_shell};
+use crate::cli::args::{Completion, CompletionArgs, Shell, resolve_shell};
+use crate::cli::{command, config};
 use crate::macros::cannot_print;
 use crate::println;
 use clap::{Arg, Command, value_parser};

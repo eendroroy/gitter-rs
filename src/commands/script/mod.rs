@@ -4,7 +4,7 @@ mod file;
 mod processed;
 mod raw;
 
-use crate::cli::ScriptArgs;
+use crate::cli::args::ScriptArgs;
 use crate::contract::{Plan, Search, Stop, View};
 use processed::script_processed;
 use raw::script_raw;

@@ -96,7 +96,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | Macros that print | `macros` |
 | Topics of `gitter help` | `commands/help` |
 
-**Dependencies must point one way:** `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print` and `contract.rs`, and the others use none of these. A stage does not use another one: only `flow.rs` calls them. Of `cli`, `validate` and `contract.rs` may use only the options in `cli/args`. Pass in what they need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, or if clap is used outside `cli`, `commands` and `config`. Add a new module there.
+**Dependencies must point one way:** `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print` and `contract.rs`, and the others use none of these. A stage must not use another one: only `flow.rs` calls them. All it may use of `cli` are the options in `cli/args`. Only `completion`, `help`, `man` and `run` may use more, as the command line is their topic. Pass in what the others need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, if a stage uses another, if something ends the program that [may not](#errors), or if clap is used outside `cli`, `commands` and `config`. Add a new module there.
 
 A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and which outcome that is.
 
@@ -237,7 +237,7 @@ The line that is shown is built without passwords, but the command needs the rea
 A command that works on repositories goes through this, in this order. The [diagram](architecture.md#from-the-command-line-to-the-output) shows what `find_repos` and `run_per_repo` do.
 
 1. Before it starts, `validate` refuses a wrong filter or sort order, and options that do not go together. The command gets a `Search` with the checked filter.
-2. The function sets what it needs in the `Search`, and returns a `Plan`. Nothing is printed or changed yet.
+2. The function sets what it needs in the `Search`, and returns a `Plan`. Nothing is changed yet.
 3. The flow calls `find_repos`: search, filter, read, sort and measure. With a `fetch` in the `Search`, it also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Set `needed` to only the details you use: `Needed::REMOTE`, not `Needed::ALL`.
 4. The closure of the plan gets a `Found`, with the repositories and the `Search`. It starts with `warn_all_undecided`, which names those for which the filter cannot be checked.
 5. With `--json`, print and return, without notes or totals.
@@ -263,7 +263,7 @@ pub struct RemotesArgs {
 }
 ```
 
-**2. Name:** add `mod remotes_args;` and `pub use remotes_args::RemotesArgs;` to `args/mod.rs` there. In `src/cli/mod.rs`, add `RemotesArgs` to `pub use args::{...}`. In `GitterCommand`, which is in `args/mod.rs` too, add:
+**2. Name:** add `mod remotes_args;` and `pub use remotes_args::RemotesArgs;` to `args/mod.rs` there. In `GitterCommand`, which is in the same file, add:
 
 ```rust
     /// Show the remote of each repository
@@ -274,7 +274,7 @@ pub struct RemotesArgs {
 
 ```rust
 use crate::address::without_password;
-use crate::cli::RemotesArgs;
+use crate::cli::args::RemotesArgs;
 use crate::contract::{Found, Outcome, Plan, Search, View};
 use crate::print::{Columns, Mark, Report, note_if_none, warn_all_undecided};
 use crate::repository::needed::Needed;
@@ -355,7 +355,7 @@ commands/meta/<name>.rs              <name>()      what it does
 meta/                                the format of the file. It does not know about commands
 ```
 
-1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs` and `cli/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
+1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
 2. Add `commands/meta/<name>.rs`, with a function that takes `(search, view, file, args)`, or only the directory in place of `search` if it does not use the filter. Add it to the `match` in `mod.rs` there, in a `Plan::direct` unless it searches, and to the one in `validate/mod.rs`.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).

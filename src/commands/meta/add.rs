@@ -2,7 +2,7 @@ use super::clone::{check_target, clone};
 use super::{warn, warn_passwords, write};
 use crate::STYLE;
 use crate::address::{may_hide_password, without_password};
-use crate::cli::MetaAddArgs;
+use crate::cli::args::MetaAddArgs;
 use crate::contract::{Outcome, Stop, View};
 use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
 use crate::print::{Columns, Mark, Report};

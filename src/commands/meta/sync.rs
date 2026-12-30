@@ -1,7 +1,7 @@
 use super::clone::{Smaller, clone};
 use super::{load, matching, no_rows, wrong_remote};
 use crate::STYLE;
-use crate::cli::MetaSyncArgs;
+use crate::cli::args::MetaSyncArgs;
 use crate::contract::{Outcome, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};

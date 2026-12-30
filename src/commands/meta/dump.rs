@@ -1,6 +1,6 @@
 use super::write;
 use crate::STYLE;
-use crate::cli::MetaDumpArgs;
+use crate::cli::args::MetaDumpArgs;
 use crate::contract::{Found, Outcome, Plan, Search, Stop, View};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::print::{Columns, Mark, Report};

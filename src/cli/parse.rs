@@ -1,10 +1,11 @@
+use super::args::{ColorChoice, GitArgs, GitterCommand, HowArgs};
 use super::attached_values::{Next, expand_attached_values, read};
 use super::command::{command_without_config, config};
 use super::defaults::with_defaults;
 use super::mistyped::reject_mistyped;
 use super::saved::saved_command_line;
 use super::unused::{merge_how, reject_unused};
-use super::{ColorChoice, GitArgs, Gitter, GitterCommand, HowArgs, command};
+use super::{Gitter, command};
 use crate::config::ignore_defaults;
 use crate::contract::Request;
 use crate::print_error;

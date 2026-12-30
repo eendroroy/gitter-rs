@@ -1,5 +1,5 @@
 use crate::STYLE;
-use crate::cli::ListArgs;
+use crate::cli::args::ListArgs;
 use crate::contract::{Fetch, Found, Outcome, Plan, Search, View};
 use crate::placeholder::processor::needed_for;
 use crate::print::{

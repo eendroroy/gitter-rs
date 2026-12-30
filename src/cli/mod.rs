@@ -10,12 +10,7 @@ mod parse;
 mod saved;
 mod unused;
 
-pub use args::{
-    BashArgs, ColorChoice, Completion, CompletionArgs, ExecArgs, GitArgs, GitterCommand, HelpArgs,
-    HelpTopic, HowArgs, ListArgs, ManArgs, MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs,
-    MetaInitArgs, MetaLabelArgs, MetaListArgs, MetaRemoveArgs, MetaStatusArgs, MetaSyncArgs,
-    OutputArgs, RepoArgs, RunArgs, ScriptArgs, Shell, TidyArgs, resolve_shell, shell_bin,
-};
+use args::{GitterCommand, HowArgs, OutputArgs, RepoArgs};
 pub use check::check_saved;
 use clap::Parser;
 use clap::builder::Styles;

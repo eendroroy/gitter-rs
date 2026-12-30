@@ -1,6 +1,6 @@
 use super::{load, matching, no_rows, wrong_remote};
 use crate::address::without_password;
-use crate::cli::MetaStatusArgs;
+use crate::cli::args::MetaStatusArgs;
 use crate::contract::{Fetch, Outcome, Plan, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};

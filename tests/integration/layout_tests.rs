@@ -29,6 +29,14 @@ const PARTS: [&str; 21] = [
     "style",
 ];
 
+/// The steps of the flow. Only `flow` may use them, and none of them uses another. `cli::args` is not
+/// one of them, as it has only types.
+const STAGES: [&str; 5] = ["cli", "validate", "commands", "find", "execute"];
+
+/// The commands that may use `cli`, as the command line is their topic.
+const ABOUT_CLI: [&str; 4] =
+    ["commands::completion", "commands::help", "commands::man", "commands::run"];
+
 /// What `main.rs` and the macros offer to everybody, by its name right after `crate::`.
 const FOR_ALL: [&str; 8] = [
     "STYLE",
@@ -77,15 +85,17 @@ fn module(file: &Path) -> String {
     names.collect::<Vec<_>>().join("::")
 }
 
+/// Whether `path` is the module `outer`, or something in it.
+fn is_in(path: &str, outer: &str) -> bool {
+    path.strip_prefix(outer)
+        .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
+}
+
 /// The place in `PARTS` of the part that a path such as `find::fetch` is in. If one part is in
 /// another, the inner one counts.
 fn part(path: &str) -> Option<usize> {
-    let has = |part: &str| {
-        path.strip_prefix(part)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
-    };
     (0..PARTS.len())
-        .filter(|&index| has(PARTS[index]))
+        .filter(|&index| is_in(path, PARTS[index]))
         .max_by_key(|&index| PARTS[index].len())
 }
 
@@ -118,32 +128,38 @@ fn uses_module_print(code: &str) -> bool {
         .is_match(code)
 }
 
+/// Why `module` must not use `path`, if it must not.
+fn mistake(module: &str, path: &str) -> Option<String> {
+    let Some(own) = part(module) else {
+        return Some("add its module to PARTS".to_string());
+    };
+    let Some(other) = part(path) else {
+        return Some(format!("`{path}` is in no part"));
+    };
+    let (own_name, other_name) = (PARTS[own], PARTS[other]);
+    let is_stage = |name| STAGES.contains(&name);
+    let is_allowed = other_name == "cli" && ABOUT_CLI.iter().any(|about| is_in(module, about));
+    if own != other && is_stage(own_name) && is_stage(other_name) && !is_allowed {
+        return Some(format!("`{own_name}` must not use `{path}`: both are stages"));
+    }
+    (other < own).then(|| format!("`{own_name}` must not use `{path}`, which is above it"))
+}
+
 #[test]
-fn each_part_only_uses_those_below_it() {
+fn each_part_only_uses_those_below_it_and_no_stage_uses_another() {
     let mut problems = Vec::new();
     for (file, code) in sources() {
         let module = module(&file);
         if module == "main" {
             continue; // It only lists the parts, and calls the flow.
         }
-        let Some(own) = part(&module) else {
-            problems.push(format!("src/{}: add its module to PARTS", file.display()));
-            continue;
-        };
         for path in used(&code, &module) {
             let is_module = path == "print" && uses_module_print(&code);
             if FOR_ALL.contains(&path.as_str()) && !is_module {
                 continue;
             }
-            match part(&path) {
-                Some(other) if other >= own => {}
-                Some(other) => problems.push(format!(
-                    "src/{}: `{}` must not use `{}`, which is above it",
-                    file.display(),
-                    PARTS[own],
-                    PARTS[other]
-                )),
-                None => problems.push(format!("src/{}: `{path}` is in no part", file.display())),
+            if let Some(mistake) = mistake(&module, &path) {
+                problems.push(format!("src/{}: {mistake}", file.display()));
             }
         }
     }
@@ -173,6 +189,29 @@ fn only_the_first_stages_know_the_common_options() {
     assert!(problems.is_empty(), "use a type of `contract`:\n{}", problems.join("\n"));
 }
 
+/// Everything else returns an `Outcome` or a `Stop`. `help` lets clap print its texts and exit.
+#[test]
+fn only_main_the_command_line_and_the_macros_end_the_program() {
+    let mut problems = Vec::new();
+    for (file, code) in sources() {
+        let module = module(&file);
+        let is_in = |parts: &[&str]| parts.iter().any(|part| is_in(&module, part));
+        if is_in(&["main", "cli", "macros"]) {
+            continue;
+        }
+        let ends = ends_the_program(&code).into_iter();
+        let ends = ends.filter(|end| *end != ".exit()" || !is_in(&["commands::help"]));
+        problems.extend(ends.map(|end| format!("src/{}: {end}", file.display())));
+    }
+    assert!(problems.is_empty(), "return a `Stop`:\n{}", problems.join("\n"));
+}
+
+/// Where `code` ends the program by itself, or lets clap do it.
+fn ends_the_program(code: &str) -> Vec<&str> {
+    let end = r"\bprocess::(exit|abort)\b|\bprocess::\{[^}]*\b(exit|abort)\b|\.exit\(\)";
+    Regex::new(end).unwrap().find_iter(code).map(|found| found.as_str()).collect()
+}
+
 /// Others only need the names of the shells, which clap_complete has as an enum.
 #[test]
 fn only_the_command_line_the_commands_and_the_configuration_use_clap() {
@@ -192,6 +231,39 @@ fn only_the_command_line_the_commands_and_the_configuration_use_clap() {
         "clap outside `cli`, `commands` and `config`:\n{}",
         problems.join("\n")
     );
+}
+
+#[test]
+fn a_stage_may_not_use_another() {
+    for (module, path, is_wrong) in [
+        ("commands::git", "find::find_repos", true),
+        ("commands::git", "execute::run_per_repo", true),
+        ("commands::git", "cli::command", true),
+        ("commands::git", "flow::run", true),
+        ("find::fetch", "execute::run_per_repo", true),
+        ("validate", "cli::receive", true),
+        ("workspace::sort", "print::Mark", true),
+        ("commands::git", "cli::args::GitArgs", false),
+        ("commands::help::print_filter_help", "cli::CLAP_STYLE", false),
+        ("commands::script::raw", "commands::script::file::find_script", false),
+        ("find::fetch", "contract::Fetch", false),
+        ("flow", "find::find_repos", false),
+    ] {
+        assert_eq!(mistake(module, path).is_some(), is_wrong, "{module} uses {path}");
+    }
+}
+
+#[test]
+fn each_way_to_end_the_program_is_found() {
+    for (code, count) in [
+        ("std::process::exit(1)", 1),
+        ("use std::process::{self, exit};", 1),
+        ("error.exit()", 1),
+        ("std::process::abort()", 1),
+        ("use std::process::{Command, ExitCode, ExitStatus};", 0),
+    ] {
+        assert_eq!(ends_the_program(code).len(), count, "{code}");
+    }
 }
 
 #[test]
