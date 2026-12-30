@@ -1,4 +1,5 @@
-//! Refuses what the request alone shows to be wrong, before anything is read or done.
+//! Refuses what the request alone shows to be wrong, before a repository, a metafile or a script is
+//! read, and before anything is done.
 
 mod meta;
 mod selection;

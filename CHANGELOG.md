@@ -18,6 +18,7 @@ What changed in each version of `gitter`, newest first.
 
 - **Breaking:** a metafile with control characters in a `path`, `url` or `branch` is refused. They could clear your screen or hide text, and no real address needs them.
 - **Breaking:** `gitter meta label` and `unlabel` without projects, or with both projects and `--filter`, exit with status 2 instead of 1, like other wrong options. So does `gitter meta add -` with `--name` or `--clone`.
+- **Breaking:** a wrong `--filter` or `--sort` is reported before other problems, such as a directory, script or metafile that cannot be read. If there are two such problems, `gitter` exits with status 2 instead of 1. Nothing changes if these options are right.
 - **Breaking:** `gitter man` writes pages only with `--write`: use `gitter man --write ~/.local/share/man/man1` instead of `gitter man ~/.local/share/man/man1`. It lists what it writes, and `--dry-run` shows it before. It replaces pages that differ, such as those of an older version, only with `--force`. See [how](docs/getting-started.md#man-pages).
 - **Breaking:** addresses in `gitter list --json`, `gitter meta --json` and `gitter meta list --json`, and the `command` in the results of `--json`, no longer have passwords. For `https`, they do not have the name before the `@` either.
 - `gitter meta list --json` also has `clone`, which is `null` unless the metafile sets it.

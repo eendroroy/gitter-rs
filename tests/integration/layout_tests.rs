@@ -110,6 +110,14 @@ fn used(code: &str, module: &str) -> Vec<String> {
     used
 }
 
+/// `use crate::print` can be for the macro or for the module of the same name. It is for the module
+/// if the code has a path that starts with it, or gives it another name.
+fn uses_module_print(code: &str) -> bool {
+    Regex::new(r"(^|[^:\w])print(::|\s+as\s)|::print\s+as\s")
+        .unwrap()
+        .is_match(code)
+}
+
 #[test]
 fn each_part_only_uses_those_below_it() {
     let mut problems = Vec::new();
@@ -123,8 +131,8 @@ fn each_part_only_uses_those_below_it() {
             continue;
         };
         for path in used(&code, &module) {
-            // Only the macro, not what is in the module `print`.
-            if FOR_ALL.contains(&path.as_str()) {
+            let is_module = path == "print" && uses_module_print(&code);
+            if FOR_ALL.contains(&path.as_str()) && !is_module {
                 continue;
             }
             match part(&path) {
@@ -184,6 +192,19 @@ fn only_the_command_line_the_commands_and_the_configuration_use_clap() {
         "clap outside `cli`, `commands` and `config`:\n{}",
         problems.join("\n")
     );
+}
+
+#[test]
+fn the_module_print_is_not_taken_for_the_macro() {
+    for (code, is_module) in [
+        ("use crate::print;\nprint!(\"{x}\");", false),
+        ("$crate::print!(\"{x}\");", false),
+        ("use crate::print;\nfn f(_: &print::Mark) {}", true),
+        ("use crate::print as p;\nfn f(_: &p::Mark) {}", true),
+        ("use crate::{\n    print as p, style,\n};", true),
+    ] {
+        assert_eq!(uses_module_print(code), is_module, "{code}");
+    }
 }
 
 #[test]

@@ -12,8 +12,7 @@ use std::process::{Command, ExitStatus, Stdio};
 /// command as it is shown, and the one to run. `show` prints the results.
 ///
 /// A failure stops the others only with `--fail-fast`. If there is one, the outcome is `Problems`.
-/// Repositories that are `unreadable` count as failed, also in a dry run, but
-/// do not stop the others.
+/// Repositories that are `unreadable` count as failed, also in a dry run, but do not stop the others.
 pub fn run_per_repo(
     search: &Search,
     how: &HowToRun,
