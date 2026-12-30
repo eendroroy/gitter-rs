@@ -583,6 +583,29 @@ fn meta_never_saves_a_password() {
 }
 
 #[test]
+fn meta_add_refuses_what_may_be_a_password() {
+    let root = temp_dir("ambiguous-password");
+    for url in ["https://user:12/ab@example.com/x.git", "https://user:p@12/ab@example.com/x.git"] {
+        let add = |args: &[&str]| outcome(gitter_command(&root).args(["meta", "add"]).args(args));
+        let (status, out, err) = add(&[url]);
+        assert_eq!((status, out.as_str()), (1, ""));
+        assert!(err.contains("may have a password") && !err.contains("12"), "{err}");
+
+        let mut command = gitter_command(&root);
+        command.args(["meta", "add", "-"]).stdin(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(url.as_bytes()).unwrap();
+        let output = child.wait_with_output().unwrap();
+        let err = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        assert!(err.contains("line 1: the url may have a password"), "{err}");
+        assert!(!err.contains("12"), "{err}");
+        assert!(!metafile(&root).exists());
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn a_password_in_the_metafile_is_hidden_and_dump_removes_it() {
     let root = password_workspace("password-metafile");
     write_metafile(&root, &[("one", WITH_PASSWORD)]);

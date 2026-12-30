@@ -22,6 +22,16 @@ pub fn without_password(url: &str) -> String {
     }
 }
 
+/// Whether nobody can tell if the address has a password with a `/` that is not encoded, or a port and
+/// a path with an `@`. `without_password` then takes it for the path.
+pub fn may_hide_password(url: &str) -> bool {
+    let Some((_, rest)) = url.split_once("://") else {
+        return false;
+    };
+    let (host, path) = rest.split_at(end_of_host(rest));
+    path.contains('@') && host.contains(':') && !host.ends_with(']')
+}
+
 /// Where the path starts in an address without its scheme. A password can have a `/`, `?` or `#` that
 /// is not encoded. Git cannot use such an address, but it can be saved and shown.
 fn end_of_host(rest: &str) -> usize {
@@ -45,7 +55,7 @@ fn end_of_host(rest: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::without_password;
+    use super::{may_hide_password, without_password};
 
     #[test]
     fn only_secrets_are_left_out() {
@@ -84,6 +94,29 @@ mod tests {
             "",
         ] {
             assert_eq!(without_password(same), same);
+        }
+    }
+
+    #[test]
+    fn a_password_that_looks_like_a_path_is_noticed() {
+        for url in [
+            "https://user:12/ab@host/x.git",
+            "https://user:p@ss/word@host/x.git",
+            "https://host:8080/a@b",
+        ] {
+            assert!(may_hide_password(url), "{url}");
+        }
+        for url in [
+            "https://user:p%40ss%2Fword@host/x.git",
+            "https://user:sec/ret@host/x.git",
+            "https://host:8080/a%40b",
+            "https://host/~a@b/x",
+            "https://[::1]/a@b",
+            "ssh://git@host/a@b",
+            "git@host:a@b.git",
+            "file:///srv/a:b@c",
+        ] {
+            assert!(!may_hide_password(url), "{url}");
         }
     }
 }

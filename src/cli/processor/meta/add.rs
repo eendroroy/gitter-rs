@@ -1,7 +1,7 @@
 use super::clone::{check_target, clone};
 use super::{fail, refuse, warn, warn_passwords, write_or_fail};
 use crate::STYLE;
-use crate::address::without_password;
+use crate::address::{may_hide_password, without_password};
 use crate::cli::gitter::{MetaAddArgs, RepoArgs};
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
@@ -160,6 +160,12 @@ fn name_in(url: &str) -> &str {
 
 /// The checked entry for a repository at `path` in the directory of `--path`.
 fn entry(args: &MetaAddArgs, url: &str, path: &str) -> Result<Metadata, String> {
+    if may_hide_password(url) {
+        // Without the address, as nobody knows which part of it is the password.
+        let tip =
+            tip("write %2F for a `/` in a password, and %40 for an `@` in a password or path");
+        return Err(format!("the url may have a password that cannot be told from its path{tip}"));
+    }
     let path = normalize_path(&format!("{}/{path}", args.path.to_string_lossy()));
     let mut meta = Metadata::new(&path, url, args.branch.clone());
     meta.labels = args.labels.clone();

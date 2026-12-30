@@ -278,6 +278,7 @@ An address can have a password or token in it, such as `https://user:token@examp
 
 - For `http` and `https`, they leave out the name too, as it can be the token. `ssh://git@example.com` keeps the name.
 - `add` then prints a warning. `add --clone` still clones with the address that you gave.
+- `add` refuses an address if it cannot tell a password from the path, such as `https://user:12/ab@example.com/api.git`. Write `%2F` for a `/` in a password, and `%40` for an `@` in a password or path.
 - The repositories themselves do not change. `status` and `sync` do not compare names and passwords, so a repository that has them is `ok`.
 
 **To clone private repositories**, let Git sign in without a question, as several clones run at once. Use one of these:
