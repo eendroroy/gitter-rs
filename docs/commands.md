@@ -1,194 +1,97 @@
 [Usage guide](README.md)
 
-# All commands
+# Commands and options
 
-Every command of `gitter`, with each of its forms. A form with `--dry-run` only shows what would happen.
+Everything on one page, to look it up. The links lead to the explanations. `gitter help <COMMAND>` shows the same in the terminal, and only the options that the command accepts.
 
-| Command | Short | What it is for |
+## Commands
+
+| Command | What it does | Its own options |
 | --- | --- | --- |
-| [`list`](#list) | `ls`, `l` | See your repositories |
-| [`git`](#git) | `g`, or nothing | Run a Git command in each |
-| [`exec`](#exec) | `e` | Run a program in each |
-| [`bash`](#bash) | `b` | Run a line of Bash in each |
-| [`script`](#script) | `s` | Run a script file in each |
-| [`run`](#run) | | Use saved commands, and set up the configuration |
-| [`tidy`](#tidy) | | Delete branches that are merged |
-| [`meta`](#meta) | | Record, clone, compare and label repositories |
-| [`completion`](#completion) | | Set up the Tab key |
-| [`man`](#man) | | Create man pages |
-| [`help`](#help) | | Explain a command or a topic |
+| [`list`](listing.md), `ls`, `l` | Lists the repositories | `--long` (`-l`), `--tree`, `--json`, `--fetch` |
+| [`git <ARGS>`](running.md#git-commands), `g`, or only `<ARGS>` | Runs a Git command in each | [How commands run](#how-commands-run) |
+| [`exec <PROGRAM> [ARGS]`](running.md#other-programs), `e` | Runs a program in each | [How commands run](#how-commands-run) |
+| [`bash '<CODE>'`](running.md#a-line-of-bash), `b` | Runs a line of Bash in each | [How commands run](#how-commands-run) |
+| [`script <PATH> [-- ARGS]`](running.md#a-script-file), `s` | Runs a script file in each | `--shell` (`-S`), `--placeholder` (`-P`), and [how commands run](#how-commands-run) |
+| [`run`](configuration.md#saved-commands) | Lists your saved commands | `--verbose` (`-v`) |
+| [`run <NAME> [-- ARGS]`](configuration.md#saved-commands) | Runs a saved command | `--verbose` (`-v`), and [how commands run](#how-commands-run) |
+| [`run --init`](configuration.md#create-the-files) | Creates a configuration file | `--local`, `--dry-run` |
+| [`run --check`](configuration.md#check-your-files) | Looks for mistakes in the configuration files | |
+| [`tidy`](running.md#delete-finished-branches) | Shows branches that are merged | `--delete`, `--fetch` |
+| [`completion [SHELL]`](getting-started.md#the-tab-key) | Prints the completions for `bash`, `elvish`, `fish`, `powershell` or `zsh`. Without a name, for the one in `$SHELL`, or else Bash | |
+| [`man`](getting-started.md#man-pages) | Prints a man page, or writes all of them | `--write <DIRECTORY>`, `--force`, `--dry-run` |
+| `help [COMMAND]` | Explains a command, such as `help meta sync`, or a topic: `filters`, `placeholders`, `config`, `gitterignore` or `completions` | |
 
-The tables have the options that belong to one command. Options such as `--filter`, `--max-depth` and `--sort` work with many: see [all options](options.md).
+These are for [the metafile](metafile.md). All of them take `--file <FILE>`, and those that change something `--dry-run`:
 
-## list
-
-Changes nothing. [More about it](listing.md)
-
-| Command | What it does |
-| --- | --- |
-| `gitter list` | Lists the repositories, one on each line |
-| `gitter list --long`, `-l` | Shows all details of each repository |
-| `gitter list --tree` | Shows them as a tree of directories |
-| `gitter list --json` | Prints all details as JSON |
-| `gitter list --fetch` | Runs `git fetch` first. Goes together with the others |
-
-## git
-
-Changes what the Git command changes. [More about it](running.md#git-commands)
-
-| Command | What it does |
-| --- | --- |
-| `gitter <ARGS>` | Runs a Git command in each repository, such as `gitter pull` |
-| `gitter git <ARGS>` | The same |
-| `gitter -- <ARGS>` | The same, and all that follows goes to Git, also options that `gitter` has too |
-| `gitter --dry-run <ARGS>` | Shows the commands without running them |
-
-## exec
-
-Changes what the program changes. [More about it](running.md#other-programs)
-
-| Command | What it does |
-| --- | --- |
-| `gitter exec <PROGRAM> [ARGS]` | Runs a program in each repository |
-| `gitter exec --dry-run <PROGRAM> [ARGS]` | Shows the commands without running them |
-
-## bash
-
-Changes what the code changes. [More about it](running.md#a-line-of-bash)
-
-| Command | What it does |
-| --- | --- |
-| `gitter bash '<CODE>'` | Runs a line of Bash code in each repository |
-| `gitter bash --dry-run '<CODE>'` | Shows the commands without running them |
-
-## script
-
-Changes what the script changes. [More about it](running.md#a-script-file)
-
-| Command | What it does |
-| --- | --- |
-| `gitter script <PATH>` | Runs a script file in each repository |
-| `gitter script <PATH> -- <ARGS>` | Gives arguments to the script |
-| `gitter script <PATH> --shell <SHELL>`, `-S` | Runs it with `bash`, `elvish`, `fish`, `powershell` or `zsh` |
-| `gitter script <PATH> --placeholder`, `-P` | Fills in placeholders such as `{_name_}` in the file first |
-| `gitter script <PATH> --dry-run` | Shows the commands without running them |
-
-`git`, `exec`, `bash` and `script` also share options such as `--jobs`, `--timeout`, `--fail-fast`, `--plain` and `--json`: see [how commands run](options.md#how-commands-run).
-
-## run
-
-[Saved commands](configuration.md#saved-commands):
-
-| Command | What it does | What it changes |
+| Command | What it does | Its own options |
 | --- | --- | --- |
-| `gitter run` | Lists your saved commands | Nothing |
-| `gitter run --verbose`, `-v` | Lists them with the full command behind each | Nothing |
-| `gitter run <NAME>` | Runs a saved command | What the command changes |
-| `gitter run <NAME> -- <ARGS>` | Runs it with more arguments at the end | What the command changes |
-| `gitter run <NAME> --verbose` | Shows the full command, and runs it | What the command changes |
-| `gitter run <NAME> --dry-run` | Shows what it would do | Nothing |
+| [`meta`, `meta status`](metafile.md#compare-status) | Compares the metafile with the repositories on disk | `--fetch`, `--json` |
+| [`meta list`](metafile.md#show-list), `ls` | Lists what is recorded | `--json` |
+| [`meta init`](metafile.md#start-init) | Creates an empty metafile | `--force` |
+| [`meta dump`](metafile.md#record-what-is-here-dump) | Records the repositories on disk | `--prune`, `--replace` |
+| [`meta add <URL>`](metafile.md#add-one-or-many-add) | Records an address, or with `-` a list of them | `--path` (`-p`), `--name` (`-N`), `--branch` (`-b`), `--label`, `--clone` |
+| [`meta remove <REPO>...`](metafile.md#forget-remove), `rm` | Forgets repositories, but leaves them on disk | |
+| [`meta label`, `meta unlabel`](metafile.md#labels) `<LABELS> [REPO]...` | Gives or takes away labels | |
+| [`meta sync`](metafile.md#clone-what-is-missing-sync) | Clones what is missing | `--jobs` (`-j`), `--no-checkout`, `--filter-blobs`, `--depth <N>` |
 
-The [configuration files](configuration.md):
+`-h` prints a short help, `--help` a longer one, and `-V` or `--version` the version.
 
-| Command | What it does | What it changes |
+## Which repositories
+
+| Option | What it does | Default |
 | --- | --- | --- |
-| `gitter run --init` | Creates your global file | That file, if it does not exist |
-| `gitter run --init --local` | Creates one for the current directory | That file, if it does not exist |
-| `gitter run --init --dry-run` | Shows what it would write. Works with `--local` too | Nothing |
-| `gitter run --check` | Looks for mistakes in both files | Nothing |
+| `-C`, `--pwd <DIRECTORY>` | Use this directory as the workspace | The current one |
+| `-d`, `--max-depth <N>` | How deep to look: `0` takes only the workspace itself, `1` also repositories directly in it, `2` also those one directory further down, and so on. Repositories inside others are found too | `2` |
+| `-f`, `--filter <EXPRESSION>` | Only those that match a [filter](filters.md) | All |
+| `--failed` | Only those in which [the last command failed](running.md#run-again-where-it-failed) or was skipped. Not for `meta` | |
+| `--worktrees` | Also [linked worktrees](listing.md#linked-worktrees). Not for `meta` and `tidy` | |
 
-## tidy
+## How they are shown
 
-[More about it](running.md#delete-finished-branches)
-
-| Command | What it does | What it changes |
+| Option | What it does | Default |
 | --- | --- | --- |
-| `gitter tidy` | Shows branches that are merged and can go | Nothing |
-| `gitter tidy --delete` | Deletes them | Local branches |
-| `gitter tidy --fetch` | Runs `git fetch` first. Works with `--delete` too | What was fetched |
+| `-s`, `--sort <ORDER>` | [Sort](listing.md#sort) by a detail, such as `time` or `size`, or by a template | `path` |
+| `-r`, `--reverse` | Turn the order around | |
+| `-t`, `--info-template <TEMPLATE>` | [Change the line](listing.md#change-the-line) about each repository | `{_repo_}  {_dirty_}  {_branch:n_}  {_hash:8_}  {_time:r_}  {_author:n_}` |
+| `-a`, `--align <WHEN>` | Align the columns: `always` or `never` | `always` |
+| `--color <WHEN>` | Colors in what `gitter` itself prints: `auto`, `always` or `never` | `auto` |
 
-## meta
+`--color auto` colors standard output and standard error only if they go to a terminal, each on its own. It follows `NO_COLOR` and `CLICOLOR_FORCE`. Commands that `gitter` runs decide on their own colors.
 
-These use [the metafile](metafile.md), the list of your repositories. All of them take `--file <FILE>`, to use another one.
+## How commands run
 
-**Look at it.** These change nothing:
+For `git`, `exec`, `bash`, `script` and `run <NAME>`:
 
-| Command | What it does |
-| --- | --- |
-| `gitter meta` | The same as `gitter meta status` |
-| [`gitter meta status`](metafile.md#compare-status) | Compares the metafile with the repositories on disk |
-| `gitter meta status --fetch` | Runs `git fetch` first |
-| `gitter meta status --json` | Prints the result as JSON |
-| [`gitter meta list`](metafile.md#show-list), `ls` | Lists the recorded repositories |
-| `gitter meta list --json` | Prints them as JSON |
-
-**Change it.** These change only the metafile, except `--clone`:
-
-| Command | What it does |
-| --- | --- |
-| [`gitter meta init`](metafile.md#start-init) | Creates an empty metafile |
-| `gitter meta init --force` | Overwrites one that exists |
-| [`gitter meta dump`](metafile.md#record-what-is-here-dump) | Records the repositories that are on disk |
-| `gitter meta dump --prune` | Also removes entries whose directory no longer exists |
-| `gitter meta dump --replace` | Also removes every entry that it does not find |
-| [`gitter meta add <URL>`](metafile.md#add-one-or-many-add) | Records a repository |
-| `gitter meta add <URL> --path <DIRECTORY>`, `-p` | Puts it in this directory |
-| `gitter meta add <URL> --name <NAME>`, `-N` | Gives its directory another name |
-| `gitter meta add <URL> --branch <BRANCH>`, `-b` | Records a branch too |
-| `gitter meta add <URL> --label <LABELS>` | Gives it labels |
-| `gitter meta add <URL> --clone` | Also clones it now |
-| [`gitter meta add -`](metafile.md#add-many-repositories) | Records many, from a list on standard input |
-| [`gitter meta remove <REPO>...`](metafile.md#forget-remove), `rm` | Forgets repositories, but leaves them on disk |
-| [`gitter meta label <LABELS> <REPO>...`](metafile.md#labels) | Gives repositories labels |
-| `gitter meta label <LABELS> --filter <EXPRESSION>` | Gives them to all that match a filter |
-| `gitter meta unlabel <LABELS> <REPO>...` | Takes labels away. Works with `--filter` too |
-
-**Clone from it.** This changes the workspace:
-
-| Command | What it does |
-| --- | --- |
-| [`gitter meta sync`](metafile.md#clone-what-is-missing-sync) | Clones the recorded repositories that are missing |
-| `gitter meta sync --jobs <N>`, `-j` | Clones `N` at once, instead of 4 |
-| `gitter meta sync --no-checkout` | Does not check out the recorded branch |
-| `gitter meta sync --filter-blobs` | Gets the contents of old files [only when needed](metafile.md#smaller-clones) |
-| `gitter meta sync --depth <N>` | Gets only the last `N` commits |
-
-`--dry-run` works with `init`, `dump`, `add`, `remove`, `label`, `unlabel` and `sync`: `gitter meta sync --dry-run`.
-
-## completion
-
-Changes nothing. [More about it](getting-started.md#the-tab-key)
-
-| Command | What it does |
-| --- | --- |
-| `gitter completion` | Prints the completions for the shell in `$SHELL` |
-| `gitter completion <SHELL>` | Prints them for `bash`, `elvish`, `fish`, `powershell` or `zsh` |
-
-## man
-
-[More about it](getting-started.md#man-pages)
-
-| Command | What it does | What it changes |
+| Option | What it does | Also for |
 | --- | --- | --- |
-| `gitter man` | Prints the man page of `gitter` | Nothing |
-| `gitter man --write <DIRECTORY>` | Writes the pages of all commands | That directory |
-| `gitter man --write <DIRECTORY> --force` | Also replaces pages that differ | That directory |
-| `gitter man --write <DIRECTORY> --dry-run` | Shows what it would write | Nothing |
+| `-n`, `--dry-run` | Show what would run, without running it | Commands that write a file, and `meta sync`. Before `tidy`, it stops `--delete` |
+| `-j`, `--jobs <N>` | Run in [`N` repositories at once](running.md#run-in-several-at-once), instead of 1 | `meta sync`, which clones 4 at once without it, and `--fetch`, which fetches in 8 |
+| `--timeout <TIME>` | [Stop a command](running.md#set-a-time-limit) that takes longer, such as `30s` or `5mi` | `--fetch` |
+| `--fail-fast` | Skip the rest [after a failure](running.md#if-a-command-fails) | |
+| `--plain` | [Print only](running.md#choose-what-is-printed) what the commands print | |
+| `--json` | Print the [results as JSON](running.md#get-the-results-as-json) | `list`, `meta status` and `meta list` |
+| `-i`, `--show-info <WHEN>` | Show the line about each repository: `always` or `never` | |
+| `-c`, `--show-command <WHEN>` | Show the command: `always` or `never` | |
+| `-q`, `--quiet` | Hide what the commands print to standard output | |
 
-## help
+`--no-defaults` ignores the [defaults](configuration.md#without-defaults) from the configuration files, for example in scripts.
 
-Changes nothing.
+## Where options go
 
-| Command | What it does |
-| --- | --- |
-| `gitter help`, `gitter --help` | Explains `gitter`, with all common options |
-| `gitter help <COMMAND>`, `gitter <COMMAND> --help` | Explains a command, such as `gitter help meta sync` |
-| `gitter -h`, `gitter <COMMAND> -h` | The same, but shorter |
-| `gitter help filters` | Explains [filters](filters.md) |
-| `gitter help placeholders` | Lists the [placeholders](placeholders.md) |
-| `gitter help config` | Shows where the [configuration files](configuration.md) are, and what they can have |
-| `gitter help gitterignore` | Explains [`.gitterignore`](filters.md#ignore-repositories) |
-| `gitter help completions` | Explains how to set up [the Tab key](getting-started.md#the-tab-key) |
-| `gitter --version`, `-V` | Prints the version |
+Most options can go before or after the name of the command: `gitter -d 3 ls` and `gitter ls -d 3` are the same. A value can follow its short option directly: `-d3`.
 
-The help of a command leaves out the common options that it does not accept.
+But what follows a Git command or a program belongs to it. So write options of `gitter` before the Git command, or right after `git`, `exec`, `bash` or `script`:
+
+```sh
+gitter --dry-run pull
+gitter exec --dry-run cargo test
+gitter -j4 fetch     # gitter: four repositories at once
+gitter fetch -j4     # Git gets -j4
+```
+
+- `--fetch` goes after `list`, `tidy` or `meta status`. `-j` and `--timeout` for it go before: `gitter -j4 ls --fetch`.
+- With `meta`, `--dry-run` can go anywhere. `--jobs` goes before `meta` or after `sync`.
+- If a value is also the name of a command, write it with `=`: `gitter --pwd=script list` for a directory called `script`.
+
+**An option that a command does not use is an error**, such as `--filter` for `meta remove`. Only `--pwd`, `--color` and `--no-defaults` are accepted everywhere.

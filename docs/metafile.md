@@ -18,18 +18,7 @@ gitter meta sync   # elsewhere, with a copy of the metafile: clone them
 gitter meta        # compare the metafile with what is there
 ```
 
-| Command | What it does |
-| --- | --- |
-| [`init`](#start-init) | Creates an empty metafile |
-| [`dump`](#record-what-is-here-dump) | Records what is on disk |
-| [`add`](#add-one-or-many-add) | Records an address, or [a list of them](#add-many-repositories) |
-| [`remove`](#forget-remove) | Forgets a repository |
-| [`label`, `unlabel`](#labels) | Groups repositories |
-| [`sync`](#clone-what-is-missing-sync) | Clones what is missing |
-| [`status`](#compare-status) | Compares the metafile with what is on disk. `gitter meta` alone does this too |
-| [`list`](#show-list) | Shows what is recorded |
-
-Those that change something have `--dry-run`, which shows what would happen.
+Commands that change something have `--dry-run`, which shows what would happen. [Commands and options](commands.md#commands) lists all of them.
 
 ## The file
 
@@ -59,9 +48,9 @@ labels = ["backend", "daily"]
 
 Control characters, such as line breaks, are not possible: `gitter` then refuses the whole file.
 
-**Another file:** `--file <FILE>` names another metafile, before or after the word such as `sync`. It is relative to the current directory. To always use another name, set `file` below [`[defaults.meta]`](configuration.md#defaults-for-one-command) in your global configuration file: that one is in the workspace. `-C` chooses the workspace.
+**Another file:** `--file <FILE>` names another metafile, relative to the current directory. To always use another name, set `file` below [`[defaults.meta]`](configuration.md#defaults-for-one-command) in your global configuration file, relative to the workspace. Only `gitter meta` uses these: with other commands, the filter `label:` reads `.gitter.meta.toml` in the workspace.
 
-**Version:** `gitter` sets `version` to the oldest one that can hold what is recorded. A file with labels has 2, which `gitter` before 0.6.0 refuses to read. One with `clone` has 3, which 0.6.1 and older refuse. So they cannot lose these settings.
+**Version:** `gitter` sets `version` to the oldest one that can hold what is recorded: 2 for a file with labels, which needs `gitter` 0.6.0, and 3 for one with `clone`, which needs a version after 0.6.1. Older ones refuse to read it.
 
 ## Fill it
 
@@ -71,7 +60,7 @@ Control characters, such as line breaks, are not possible: `gitter` then refuses
 gitter meta init
 ```
 
-This creates an empty metafile. `--force` overwrites one that exists. You do not need it if you use `dump` or `add`, which create the file too.
+This creates an empty metafile. `--force` overwrites one that exists. `dump` and `add` create the file too.
 
 ### Record what is here: dump
 
@@ -148,10 +137,9 @@ Labels group repositories that do not share a directory or a name:
 
 ```sh
 gitter meta label backend libs/api apps/server   # by path or name
-gitter meta label backend,daily libs/api         # several labels at once
+gitter meta label backend,daily libs/api         # several at once, without a space
 gitter meta label libs -f 'path:libs/'           # all that match a filter
 gitter meta unlabel daily libs/api               # take one away
-gitter meta list                                 # which has which?
 ```
 
 Then use them in a [filter](filters.md), or show them:
@@ -161,10 +149,9 @@ gitter -f 'label:backend && !dirty:' pull
 gitter ls -t '{_repo_}  {_labels_}'
 ```
 
-- A label has letters, digits and any of `-_./`, and starts with a letter or digit. Do not put spaces after the commas.
+- A label has letters, digits and any of `-_./`, and starts with a letter or digit.
 - New labels are added to those that a repository already has.
 - Name the repositories, or use `--filter`. With none or both, nothing happens, and the [exit status](running.md#exit-status) is 2.
-- `label:` reads `.gitter.meta.toml` in the workspace. Only `gitter meta` reads the file from `--file`.
 
 ## Use it
 
@@ -180,7 +167,7 @@ This clones the recorded repositories that are missing, and checks out their bra
 
 | Option | Meaning |
 | --- | --- |
-| `-j`, `--jobs <N>` | How many to clone at once, at least 1. Without it, 4, or [your own default](configuration.md#defaults-for-one-command). It can also go before `meta`: `gitter -j8 meta sync` |
+| `-j`, `--jobs <N>` | How many to clone at once, instead of 4 |
 | `--no-checkout` | Do not check out the recorded branch |
 | `--filter-blobs`, `--depth <N>` | Make [smaller clones](#smaller-clones) |
 
@@ -212,11 +199,11 @@ gitter meta list
 ./tools/cli  -     https://example.com/team/cli.git  -
 ```
 
-The last column has the labels. It is only there if any repository has one. `ls` is short for `list`.
+The last column has the labels. It is only there if any repository has one.
 
 ### What the rows mean
 
-Each row has what happened, the path, the recorded branch (`-` if there is none), and details. The rows go to standard output, and the totals to standard error, always in the same order. `--align never` turns off the padding. A dry run says `clone` where a real one says `cloned`.
+Each row has a word, the path, the recorded branch (`-` if there is none), and details. A dry run says `clone` where a real one says `cloned`. The last column here says which command exits with status 1 because of the row.
 
 | Word | Meaning | Status 1 |
 | --- | --- | --- |
@@ -227,8 +214,6 @@ Each row has what happened, the path, the recorded branch (`-` if there is none)
 | `failed` | `gitter` cannot open or clone it | `status`, `sync` |
 | `dirty` | Has uncommitted changes | |
 | `untracked` | On disk, but not in the metafile | |
-
-The last column says which command exits with status 1 because of it.
 
 ### Filters
 
@@ -261,16 +246,7 @@ Large repositories take less time and space if `sync` leaves something out:
 
 If you work in a repository, `--filter-blobs` is usually the better choice, as its history is complete.
 
-The options are for all repositories that `sync` clones, and win over the metafile. In the metafile, you choose for each repository:
-
-```toml
-[[repos]]
-path = "libs/large"
-url = "https://example.com/team/large.git"
-clone = "blobless"
-```
-
-Other words are an error. Repositories that are already cloned do not change. Git ignores all this if the address is a local path instead of a URL, and `--filter-blobs` if the server does not support it.
+The options are for all repositories that `sync` clones, and win over the metafile, in which you choose for each. Repositories that are already cloned do not change. Git ignores all this if the address is a local path instead of a URL, and `--filter-blobs` if the server does not support it.
 
 ## Passwords
 

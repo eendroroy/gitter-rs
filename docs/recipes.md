@@ -6,15 +6,6 @@ Commands for common tasks, to copy and change. Try the ones that change somethin
 
 To keep one of them, [save it under a name](configuration.md#saved-commands).
 
-| Every day | Now and then | In scripts |
-| --- | --- | --- |
-| [See what needs attention](#see-what-needs-attention) | [Find old or large repositories](#find-old-or-large-repositories) | [Use the results in scripts](#use-the-results-in-scripts) |
-| [Update everything](#update-everything) | [Change the address of a server](#change-the-address-of-a-server) | |
-| [Work with a group of repositories](#work-with-a-group-of-repositories) | [Use another email for some repositories](#use-another-email-for-some-repositories) | |
-| [Start a branch in several repositories](#start-a-branch-in-several-repositories) | [Move your workspace to another computer](#move-your-workspace-to-another-computer) | |
-| [Search the code of all repositories](#search-the-code-of-all-repositories) | [Clone all repositories of an organization](#clone-all-repositories-of-an-organization) | |
-| [List your commits of the last week](#list-your-commits-of-the-last-week) | | |
-
 ## See what needs attention
 
 ```sh
@@ -122,7 +113,7 @@ gitter meta sync --dry-run    # there, with a copy of .gitter.meta.toml: what wo
 gitter meta sync
 ```
 
-`dump` records addresses and branches, not your work. Push your commits first: see [what needs attention](#see-what-needs-attention). Repositories without a remote are skipped. Passwords in addresses are left out, so on the other computer, Git needs [a way to sign in](metafile.md#passwords) for private repositories. See [the metafile](metafile.md) for more.
+[`dump`](metafile.md#record-what-is-here-dump) records addresses and branches, not your work. So push your commits first: see [what needs attention](#see-what-needs-attention). Repositories without a remote are skipped. For private repositories, Git needs [a way to sign in](metafile.md#passwords) on the other computer.
 
 ## Clone all repositories of an organization
 
@@ -145,20 +136,14 @@ Run the first command again later to add new repositories; those that you have s
 
 ## Use the results in scripts
 
-Add `--no-defaults` in a script, so that the [configuration file](configuration.md#without-defaults) of whoever runs it makes no difference:
+Add `--no-defaults` in a script, so that the [configuration file](configuration.md#without-defaults) of whoever runs it makes no difference. With `--json` and [jq](https://jqlang.org), it does not depend on the text output either:
 
 ```sh
-gitter --no-defaults ls --json
+gitter --no-defaults ls --json | jq -r '.[] | select(.dirty) | .path'
+gitter --no-defaults ls --json | jq -r '.[] | [.path, .commit_count, .size_bytes] | @tsv'
 ```
 
-`gitter list --json` does not change with the layout of the text output. With [jq](https://jqlang.org):
-
-```sh
-gitter ls --json | jq -r '.[] | select(.dirty) | .path'
-gitter ls --json | jq -r '.[] | [.path, .commit_count, .size_bytes] | @tsv'
-```
-
-`--json` before any other command gives its results. This lists the repositories in which the tests fail:
+`--json` before any other command gives [its results](running.md#get-the-results-as-json). This lists the repositories in which the tests fail:
 
 ```sh
 gitter --json -j4 exec cargo test | jq -r '.[] | select(.status != 0) | .path'
@@ -170,7 +155,7 @@ For a plain list of directories, use a template:
 gitter ls --align never -t '{_path:a_}{_name_}'
 ```
 
-`gitter meta` exits with status 1 if a recorded repository is missing, or has another remote or branch than the recorded one. So a script can stop there:
+`gitter meta` exits with status 1 if a recorded repository [is missing or differs](metafile.md#what-the-rows-mean). So a script can stop there:
 
 ```sh
 gitter meta || exit 1

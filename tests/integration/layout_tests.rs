@@ -1,4 +1,4 @@
-//! Which part of the code may use which other: see "Where code belongs" in `docs/code-guide.md`.
+//! Which part of the code may use which other: see "Modules" in `docs/architecture.md`.
 
 use regex::Regex;
 use std::fs;

@@ -14,78 +14,62 @@ You can use them in:
 
 - the arguments of Git commands and programs, and the code of `bash`
 - the arguments of a script, and the script itself with [`--placeholder`](running.md#a-script-file)
-- the [line about each repository](options.md#change-the-line), and the [order](options.md#sort)
+- the [line about each repository](listing.md#change-the-line), and the [order](listing.md#sort)
 
-`gitter help placeholders` shows the same list. A placeholder that `gitter` does not know is left as it is. In a line or an order, there is also a warning.
+A placeholder that `gitter` does not know is left as it is. In a line or an order, there is also a warning. `gitter help placeholders` shows the same list.
 
 ## Name and place
 
 | Placeholder | Value |
 | --- | --- |
-| `{_repo_}` | Path and name of the repository, relative to the workspace. An info line shows `./libs/api`, everything else gets `libs/api` |
-| `{_name_}` | Repository directory name |
-| `{_path:r_}` | Directory that contains the repository, relative to the workspace, ending in `/` (empty at the top) |
-| `{_path:a_}` | Absolute path of the directory that contains the repository, ending in `/` |
+| `{_repo_}` | Path and name of the repository, relative to the workspace. The line about a repository shows `./libs/api`, everything else gets `libs/api` |
+| `{_name_}` | Name of its directory |
+| `{_path:r_}` | Directory that contains it, relative to the workspace, ending in `/`. Empty at the top |
+| `{_path:a_}` | The same as an absolute path. That of the repository itself is `{_path:a_}{_name_}` |
 | `{_nesting_}` | Number of directories between the workspace and the repository |
 | `{_labels_}` | [Labels](metafile.md#labels) from the metafile, separated by commas |
-| `{_worktree_}` | Name of the main repository of a [linked worktree](options.md#linked-worktrees), empty for others |
-
-The absolute path of the repository itself is `{_path:a_}{_name_}`.
+| `{_worktree_}` | Name of the main repository of a [linked worktree](listing.md#linked-worktrees), empty for others |
 
 ## Branch and upstream
 
 | Placeholder | Value |
 | --- | --- |
-| `{_branch:n_}` | Current branch name |
-| `{_upstream_}` | Upstream tracking branch (empty if none) |
-| `{_ahead_}` | Commits ahead of upstream |
-| `{_behind_}` | Commits behind upstream |
-| `{_unpushed_}` | Commits of all local branches that are on no remote (empty for a mirror) |
-| `{_state_}` | In-progress operation (merge, rebase, cherry-pick, ...) |
+| `{_branch:n_}` | Current branch |
+| `{_upstream_}` | Its upstream, empty if there is none |
+| `{_ahead_}`, `{_behind_}` | Commits ahead of and behind the upstream, empty if there is none |
+| `{_unpushed_}` | Commits of all local branches that are on no remote, empty for a mirror |
+| `{_state_}` | Operation in progress: `merge`, `rebase`, `cherry-pick`, `revert`, `bisect` or `mailbox` |
 
 ## Latest commit
 
 | Placeholder | Value |
 | --- | --- |
-| `{_hash:f_}` | Full commit hash |
-| `{_hash:N_}` | Commit hash truncated to `N` characters, e.g. `{_hash:8_}` |
-| `{_commit:s_}` | Latest commit summary |
-| `{_author:n_}` | Latest commit author's name |
-| `{_author:e_}` | Latest commit author's email |
-| `{_time:r_}` | Age of the latest commit in one unit, e.g. `2 h` |
-| `{_time:rc_}` | Age of the latest commit in more than one unit, e.g. `6 y 2 mo` |
-| `{_time:a_}` | Absolute commit date and time |
+| `{_hash:f_}` | Full hash |
+| `{_hash:8_}` | The first 8 characters of it, or any other number |
+| `{_commit:s_}` | First line of the message |
+| `{_author:n_}`, `{_author:e_}` | Name and email of the author |
+| `{_time:r_}` | Age in one unit, such as `2 h` |
+| `{_time:rc_}` | Age in more than one unit, such as `6 y 2 mo` |
+| `{_time:a_}` | Date and time |
 
 ## Remote and user
 
 | Placeholder | Value |
 | --- | --- |
-| `{_remote:n_}` | Remote name |
-| `{_remote:f_}` | Fetch URL. A password in it is only for commands: output leaves it out |
-| `{_remote:p_}` | Push URL, also without a password in output |
-| `{_user:n_}` | Configured `user.name` |
-| `{_user:e_}` | Configured `user.email` |
+| `{_remote:n_}` | Name of the remote. If there are several, the first by name |
+| `{_remote:f_}`, `{_remote:p_}` | Its fetch and push URL. A password in it is only for commands: output leaves it out |
+| `{_user:n_}`, `{_user:e_}` | Configured `user.name` and `user.email` |
 
-## Contents
+## Contents and numbers
 
 | Placeholder | Value |
 | --- | --- |
 | `{_dirty_}` | `dirty` if there are uncommitted changes, including new files |
-| `{_language_}` | Detected top language |
-| `{_size_}` | Repository size |
-| `{_bare_}` | `bare` for a bare repository |
-| `{_shallow_}` | `shallow` for a shallow clone |
-
-## Numbers
-
-| Placeholder | Value |
-| --- | --- |
-| `{_commit:c_}` | Commit count |
-| `{_branch:c_}` | Number of branches |
-| `{_tag:c_}` | Number of tags |
-| `{_stash:c_}` | Number of stash entries |
-| `{_remote:c_}` | Number of remotes |
-| `{_worktree:c_}` | Number of linked worktrees |
+| `{_bare_}`, `{_shallow_}` | `bare` for a bare repository, `shallow` for a shallow clone |
+| `{_language_}` | Language with the most lines of code |
+| `{_size_}` | Size of what Git stores, without the files in the working tree |
+| `{_commit:c_}` | Number of commits in the current branch |
+| `{_branch:c_}`, `{_tag:c_}`, `{_stash:c_}`, `{_remote:c_}`, `{_worktree:c_}` | Number of branches, tags, stash entries, remotes and linked worktrees |
 
 ## If there is no value
 
@@ -96,8 +80,8 @@ The absolute path of the repository itself is `{_path:a_}{_name_}`.
 
 ## Placeholders in shell code
 
-In `bash` snippets and `script --placeholder`, values are passed to the shell as `GITTER_PH_<n>` environment variables rather than pasted into the code, so repository content such as commit messages is not executed. Only plain numbers, such as a commit count, are pasted, so they can be used in arithmetic. Avoid feeding text values back into `eval`, a nested shell or an arithmetic expression.
+Branch names and commit messages come from other people, so they must not run as code. In `bash` and `script --placeholder`, and in code given to a shell as in `gitter exec sh -c 'echo {_name_}'`, the shell gets the values as environment variables (`GITTER_PH_<n>`). Only plain numbers, such as a commit count, are pasted, so you can calculate with them.
 
-`exec` does the same for the code given to a shell, as in `gitter exec sh -c 'echo {_name_}'`. The arguments of any other program, and of Git, get the plain values, so do not use a placeholder in an argument that is run as code, as in `env sh -c`, `ssh`, `python -c` or `git submodule foreach`.
-
-A placeholder can be written bare, inside either kind of quotes, or in a heredoc. In PowerShell, a command whose path contains one needs the call operator and quotes: `& "./{_name_}/run.sh"`.
+- You can write a placeholder bare, inside either kind of quotes, or in a heredoc. In PowerShell, a command whose path contains one needs the call operator and quotes: `& "./{_name_}/run.sh"`.
+- Do not pass the values on to `eval`, another shell or an arithmetic expression.
+- Git and all other programs get the plain values. So do not use a placeholder in an argument that they run as code, as in `env sh -c`, `ssh`, `python -c` or `git submodule foreach`.

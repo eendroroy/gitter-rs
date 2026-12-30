@@ -1,24 +1,22 @@
 [Usage guide](README.md)
 
-# Develop a new command
+# Extend gitter
 
-How to add a command to `gitter`, step by step, and which logic goes into which module. The [code guide](code-guide.md) has the rules behind it, and [architecture](architecture.md) shows how the parts work together.
+The steps to add something to `gitter`. [Architecture](architecture.md) shows how the parts work together, and the [code guide](code-guide.md) has the rules.
 
-1. [Decide what it is](#1-decide-what-it-is)
-2. [Decide where the logic goes](#2-decide-where-the-logic-goes)
-3. [Add the options and the name](#3-add-the-options-and-the-name)
-4. [Say what to validate](#4-say-what-to-validate)
-5. [Write the command](#5-write-the-command)
-6. [Connect it](#6-connect-it)
-7. [Register it](#7-register-it)
-8. [Test it](#8-test-it)
-9. [Describe it](#9-describe-it)
+- [Add a command](#add-a-command)
+- [Add a subcommand](#add-a-subcommand)
+- [Add an option](#add-an-option)
+- [Add a placeholder](#add-a-placeholder)
+- [Add a filter](#add-a-filter)
+
+## Add a command
 
 The example is `gitter remotes`, which shows the remote of each repository. It is not part of `gitter`, but its code works as it is here.
 
-## 1. Decide what it is
+### 1. Decide what it is
 
-**Is it a new command?** `gitter pull` already runs any Git command, and `gitter exec` any program. A combination of these can be a [saved command](configuration.md#saved-commands). If it does a little more than an existing command, prefer an option there. If it is about the metafile, it is a [subcommand of `meta`](code-guide.md#add-a-subcommand).
+**Is it a new command?** `gitter pull` already runs any Git command, and `gitter exec` any program. A combination of these can be a [saved command](configuration.md#saved-commands). If it does a little more than an existing command, prefer an option there. If it is about the metafile, it is a [subcommand of `meta`](#add-a-subcommand).
 
 **What is it called?** One short word that is not a Git command, as it would hide that one. See [names](code-guide.md#names).
 
@@ -32,55 +30,24 @@ The example is `gitter remotes`, which shows the remote of each repository. It i
 
 `gitter remotes` shows something for each repository, so it is a `Plan::search`.
 
-## 2. Decide where the logic goes
+### 2. Decide where the logic goes
 
-Go through what your command has to do, and ask these questions in this order. The first "yes" decides:
+A command file is short. It says **what it needs**, **decides** what the facts mean, and **chooses** the rows and the outcome. For everything else, go through these questions in this order. The first "yes" decides:
 
 | Question | It goes into | In the example |
 | --- | --- | --- |
-| Can it be written on the command line? | `cli/args` | `--missing` |
-| Can the arguments alone show that it is wrong? | clap in `cli/args`, or else `validate` | The filter, which `validate` checks for all commands |
+| Can it be written on the command line? | `cli/args`, which has only types | `--missing` |
+| Can the arguments alone show that it is wrong? | clap in `cli/args`, or else `validate`, which reads no files | The filter, which `validate` checks for all commands |
 | Does it choose, filter or sort repositories? | Nothing to write: `find` does it | |
 | Does it run a program in each repository, or handle `--jobs`, `--timeout` or failures of it? | Nothing to write: `execute` does it for `Plan::each` | |
-| Is it a fact about one repository? | `repository/helper` if it is a detail such as the branch, or a file in `repository` if it is a longer question | The remotes, which `Properties` already has |
-| Is it about reading or writing one kind of file? | `meta` for the metafile, `config` for the configuration | |
-| Does it fill in `{_name_}` and the others? | `placeholder` | |
-| Does it start or stop a program? | `program` | |
-| Is it how output looks, and could another command use it? | `print`: rows and totals in `report.rs`, notes in `notes.rs` | `Report`, `Columns`, `note_if_none` |
-| Is it a color, a width or the look of a message? | `style` | |
-| Is it none of these, but what makes this command different? | `commands/<command>.rs` | Which rows there are, and that a missing remote is a problem |
+| Is it a fact about one repository? | `repository`, which returns it and does not print. So it can be rows, JSON or a filter | The remotes, which `Properties` already has |
+| Is it how output looks, and could another command use it? | `print` | `Report`, `Columns`, `note_if_none` |
+| Is it about something else than this command, such as a file format, a placeholder or a color? | The [module](architecture.md#modules) for that | |
+| Is it none of these? | `commands/<command>.rs` | Which rows there are, and that a missing remote is a problem |
 
-So a command file is short. It says **what it needs**, **decides** what the facts mean, and **chooses** the rows and the outcome. If it does more, look at the table again.
+`gitter tidy` is a good model. `repository/finished.rs` finds out which branches are merged. `commands/tidy.rs` decides that these are rows `delete`, and deletes them.
 
-### What does not belong there
-
-| Not here | But there | Why |
-| --- | --- | --- |
-| Logic in `cli/args` | `validate` or the command | These are only types |
-| Reading files or repositories in `validate` | `find` or the command | It checks only what the request alone can tell |
-| `find_repos` or `run_per_repo` in a command | A `Plan` | Only `flow.rs` calls the stages |
-| `git2` for a longer question in a command | `repository` | It can be tested and used without a command line |
-| `println!` in `repository`, `workspace` or `meta` | Return the result, and print it in the command | The same facts can be rows, JSON or a filter |
-| `process::exit` anywhere | Return `Stop::failed` | Only `main.rs` ends the program |
-| Something about one command in `flow.rs` | The command | It has only the order of the steps |
-
-`tests/integration/layout_tests.rs` checks who uses whom and who ends the program. The rest is up to you and the review.
-
-### An existing command as a model
-
-`gitter tidy` deletes merged branches. Its logic is split like this:
-
-| Logic | Where |
-| --- | --- |
-| `--delete` and `--fetch` | `cli/args/tidy_args.rs` |
-| `--dry-run` before the name turns off `--delete` | `cli/unused.rs`, in `merge_how` |
-| Finding the repositories, and fetching first | `find` |
-| Which branches are merged | `repository/finished.rs` |
-| That a merged branch is a row `delete`, and one with other commits `keep` | `commands/tidy.rs` |
-| Deleting a branch with `git` | `commands/tidy.rs`, started with `start` of `program` |
-| How a row and the totals look | `print/report.rs` |
-
-## 3. Add the options and the name
+### 3. Add the options and the name
 
 Create `src/cli/args/remotes_args.rs`. The comments with `///` are the text of `--help` and of the man page:
 
@@ -112,11 +79,11 @@ In the same file, add the name to `GitterCommand`:
 - Options such as `--filter`, `--sort` and `--pwd` are there already. Do not add your own for these.
 - If the command deletes or overwrites something, it only shows it by default, and needs an option to do it.
 - For a `Plan::each`, add `#[command(flatten)] pub how: HowArgs`, as `BashArgs` does. This gives it `--dry-run`, `--jobs`, `--timeout`, `--json` and others after its name.
-- [Add an option](code-guide.md#add-an-option) has more, such as checks by clap and values for the Tab key.
+- [Add an option](#add-an-option) has more, such as checks by clap and values for the Tab key.
 
 **Check:** `cargo build` now fails twice, in `validate/mod.rs` and in `commands/mod.rs`. These are the next steps.
 
-## 4. Say what to validate
+### 4. Say what to validate
 
 Add the command to the `match` in `check` in `src/validate/mod.rs`, next to those that need the same:
 
@@ -134,7 +101,7 @@ Add the command to the `match` in `check` in `src/validate/mod.rs`, next to thos
 
 If options do not go together and clap cannot say so with `conflicts_with` or `requires`, add a function that returns `Stop::refused`, as `check_add` in `validate/meta.rs` does.
 
-## 5. Write the command
+### 5. Write the command
 
 Create `src/commands/remotes.rs`, with one public function that has the name of the command:
 
@@ -206,10 +173,12 @@ Some more to know:
 - **`needed`** has only the details that you use, as some are slow to read. Those for the filter and the sort order are added for you.
 - **To read something before the search**, such as a file that decides what to search for, do it in the first part, and return `Result<Plan, Stop>`. `Stop::failed` ends it with a message and status 1. `script` does this.
 - **For your own work in a repository**, use `or_crashed`, as `tidy` does, so that a crash in one does not stop the others.
-- **For `Plan::each`**, the closure returns the command as it is shown and the one to run, for one repository. Printing, `--dry-run`, `--jobs` and the outcome are not your concern. [How a command is built](code-guide.md#how-a-command-is-built) explains `git` as an example.
-- **For `Plan::direct`**, the function does all the work, and returns the outcome.
+- **For `Plan::each`**, the closure returns the command as it is shown and the one to run, for one repository. Printing, `--dry-run`, `--jobs` and the outcome are not your concern. Build the shown one from `status.without_passwords()`, as `commands/git.rs` does. Arguments must stay a list, as joining and splitting breaks those with spaces.
+- **For `Plan::direct`**, the function does all the work, and returns the outcome. If it must also work with a mistake in the configuration file, use `command_without_config`, as `completion` does.
+- **The arguments** of the function are only what it needs of `search`, `view` and `args`, in this order. The plan borrows `view` and `args`, so nothing has to be cloned.
+- **Before work that can take long** without any output, print a note to standard error, but not with `--json`.
 
-## 6. Connect it
+### 6. Connect it
 
 In `src/commands/mod.rs`, list the file and import its function:
 
@@ -234,7 +203,7 @@ ok       ./two  https://example.com/two.git
 1 ok, 1 missing
 ```
 
-## 7. Register it
+### 7. Register it
 
 The compiler does not remind you of these. Each command needs the first two:
 
@@ -270,7 +239,7 @@ Some commands need more:
 
 **Check:** `cargo run -- help remotes` shows only options that the command uses, and `cargo run -- remotes --quiet` is refused with status 2.
 
-## 8. Test it
+### 8. Test it
 
 Create `tests/integration/remotes_tests.rs`. Tests run the real program in repositories of their own:
 
@@ -308,33 +277,77 @@ List the file in `tests/main.rs`, and add the command to the lists in these file
 | `help_tests.rs` | The common options in the help of each command | Nothing tells you |
 | `man_tests.rs` | The man pages | Nothing tells you |
 
-| Test | Why |
-| --- | --- |
-| The exit status, standard output and standard error | Scripts rely on them |
-| What must not happen: nothing deleted or written without the option, or in a dry run | It would do damage |
-| Odd repositories: no commits, no remote, bare, one that cannot be opened | They are normal in a workspace |
-| `--filter`, and an option that it does not use | They must work, or be refused |
-
-A function in `repository` or `print` with many cases can have unit tests in its own file.
+Also test `--filter`, what must not happen, such as something written in a dry run, and [odd repositories](code-guide.md#tests).
 
 **Check:** `cargo xtask check` passes. While you work, `cargo xtask test remotes` runs only the tests with this name.
 
-## 9. Describe it
+### 9. Describe it
 
-- [All commands](commands.md), with each form of the command
+- [Commands and options](commands.md)
 - The page of the usage guide that fits best, and a link to it in the [usage guide](README.md). Only add a page if none fits
 - [Defaults for one command](configuration.md#defaults-for-one-command), if it has some
 - The [changelog](../CHANGELOG.md), below "Unreleased". Also say there that it hides a Git alias of the same name
 
 Then go through the [checklist](code-guide.md#checklist), and open a [pull request](../CONTRIBUTING.md#making-a-change).
 
-## When the command grows
+## Add a subcommand
 
-| You want to | Change |
+Use one if several actions work on the same thing, as those of `meta` do on the metafile. Otherwise prefer a command with an option. Do not go deeper than one level. Without a subcommand, a command must do something harmless: `gitter meta` shows the status.
+
+`meta` is the pattern:
+
+```text
+cli/args/meta_args.rs                MetaArgs      options for all of them, such as --file
+                                     MetaCommand   an enum with their names and help
+                                     Meta<Name>Args  options for each
+commands/meta/mod.rs                 meta()        chooses, and holds what they share
+commands/meta/<name>.rs              <name>()      what it does
+meta/                                the format of the file. It does not know about commands
+```
+
+1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
+2. Add `commands/meta/<name>.rs`, with a function that takes `(search, view, file, args)`, or only the directory in place of `search` if it does not use the filter. Add it to the `match` in `mod.rs` there, in a `Plan::direct` unless it searches, and to the one in `validate/mod.rs`.
+3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
+4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [the metafile](metafile.md) and [commands and options](commands.md).
+
+The function goes in this order: load, check everything, change the data in memory, write unless it is a dry run, report. `label.rs` is a good one to copy. `mod.rs` offers:
+
+| Function | For |
 | --- | --- |
-| Show another detail | `needed` in the command. If `Properties` does not have it yet, [add it](architecture.md#common-changes) first |
-| Print JSON | An option `--json` in its struct, and the output at step 2 of [its order](#5-write-the-command) |
-| Fetch first | `FetchArgs` in its struct, and `fetch` in the `Search`, as in `tidy` |
-| Add a state to the rows | A `Mark` in `print/report.rs` |
-| Use a part of it in another command | Move that to `repository` if it is a fact, or to `print` if it is output. Commands do not use each other |
-| Split a file that became long | A directory with `mod.rs`, as `script` has. See [files and modules](code-guide.md#files-and-modules) |
+| `load`, `write` | The metafile |
+| `matching`, `find_recorded` | `--filter`, and paths and names |
+| `warn`, `no_rows` | Messages |
+
+Options that do not fit together are refused in `validate/meta.rs`. If the function cannot go on, it returns `Stop::failed`.
+
+## Add an option
+
+| It is about | It belongs in | Position |
+| --- | --- | --- |
+| One command | Its own struct | After the command |
+| Which repositories, and how they are listed | `RepoArgs`, and from there in `Search` or `View` | Anywhere, `global = true` |
+| What is printed around commands | `OutputArgs`, and from there in `View` | Anywhere, `global = true` |
+| How commands are run | `HowArgs`, and from there in `HowToRun` | Before the command or right after it, as later ones belong to the program |
+
+Prefer the first. `validate/mod.rs` passes the others on, as only the command line, `contract.rs` and `validate` know these structs. The others are in the help of every command, and each command has to use them or refuse them.
+
+- **Help:** the doc comment. Its first paragraph is one line without a period at the end, for `-h`. More paragraphs are full sentences, for `--help`. Man pages use the same text. Notes for developers are `//` comments, which stay out of it.
+- **Switches:** a `bool` that is off by default. If people may want to turn off something that is on, use `BoolChoice` with `always` and `never`.
+- **Checks:** leave them to clap, with `value_parser` for ranges and formats, `ValueEnum` for fixed words, and `conflicts_with` and `requires` for combinations.
+- **Tab key:** set `value_hint`, so that it offers files only where they make sense. For free text it is `ValueHint::Other`.
+- **Was it given?** If that matters, use `Option<T>`. This way, `--plain` leaves `--show-info` alone.
+- **Defaults from the configuration:** add it to `COMMAND_DEFAULTS` in `config/defaults.rs`, and to [defaults for one command](configuration.md#defaults-for-one-command). Leave out options that choose repositories, or that delete or overwrite something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.
+- **Docs:** [commands and options](commands.md), and for a common one also [saved commands](configuration.md#options). `--json`, `--dry-run` and `--fetch` need [more steps](#7-register-it).
+
+## Add a placeholder
+
+1. Add a field to `Properties` in `repository/properties.rs`, and fill it in `fill`, with a function in `repository/helper`. If the column can be aligned, add its width to `PropertyLengths` in `property_lengths.rs`.
+2. Add an entry to the table in `placeholder/holder.rs`. `gitter help placeholders` lists it from there.
+3. If it needs work to read, add its tag to `Needed::for_tag` in `repository/needed.rs`. Without that, the value stays empty.
+4. Add it to [placeholders](placeholders.md), to `tests/scripts/print_placeholders.sh`, and to `tests/integration/placeholders_tests.rs`. A test fails if the script lacks one.
+
+## Add a filter
+
+1. Add it to `FilterType` in `workspace/filter/clause.rs`, and follow the compiler to where it is parsed there, and compared in `matching.rs`.
+2. Name the details it reads, so that they are there when the filter runs. If `git fetch` can never change them, they may go into `SAME_AFTER_FETCH` in `needed.rs`, and into the list in [fetch first](listing.md#fetch-first).
+3. Add it to `commands/help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`.

@@ -1,4 +1,4 @@
-# Short names for the tasks of this project. README.md explains them.
+# Short names for the tasks of this project. CONTRIBUTING.md explains them.
 [alias]
 xtask = "run --quiet --package xtask --"
 check-all = "xtask check"

@@ -2,20 +2,9 @@
 
 # Code guide
 
-The rules for new code in `gitter`, and for reviews. Read [architecture](architecture.md) first: it explains how the parts work together. [Contributing](../CONTRIBUTING.md) explains the setup, the checks and pull requests.
+The rules for new code in `gitter`, and for reviews. [Architecture](architecture.md) explains how the parts work together and where code belongs, and [extend gitter](extending.md) the steps to add something.
 
 **Must** means that a pull request needs a reason to do otherwise. **Prefer** leaves room for judgment. If the code and this guide disagree, fix one of them in the same pull request.
-
-| Design | Build | Write |
-| --- | --- | --- |
-| [The command line](#the-command-line) | [How a command is built](#how-a-command-is-built) | [Output and messages](#output-and-messages) |
-| [Where code belongs](#where-code-belongs) | [Add a command](#add-a-command) | [Errors](#errors) |
-| [Files and modules](#files-and-modules) | [Add a subcommand](#add-a-subcommand) | [Several things at once](#several-things-at-once) |
-| | [Add an option](#add-an-option) | [Safety](#safety) |
-| | [Tests](#tests) | [Rust style](#rust-style) |
-| | [Checklist](#checklist) | [Dependencies](#dependencies) |
-
-[Where the rules come from](#where-the-rules-come-from) has more to read.
 
 ## The command line
 
@@ -69,248 +58,53 @@ People have scripts that rely on these:
 
 Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. It is allowed while the version is `0.y.z`, but needs a reason, and `**Breaking:**` in the [changelog](../CHANGELOG.md) with what to do instead. Text for people may change at any time.
 
-## Where code belongs
-
-| You write | It belongs in |
-| --- | --- |
-| Options and commands | `cli` |
-| Mistakes that the command line alone shows, if clap cannot check it | `validate` |
-| The order of the steps, from the arguments to the outcome. Not what a single command does | `flow.rs` |
-| What a command does, step by step | `commands/<command>.rs` |
-| How commands find their repositories | `find` |
-| How commands run something in each repository | `execute` |
-| How the details of a repository look | `print` |
-| Rows with a state and totals | `print/report.rs` |
-| Notes and warnings that several commands print | `print/notes.rs` |
-| Starting and stopping other programs | `program` |
-| Finding, filtering and sorting repositories | `workspace` |
-| Facts about one repository, read with `git2` | `repository/helper` |
-| Longer questions about one repository | A file in `repository`, such as `finished.rs` for `tidy` |
-| The metafile: format, checks, reading, writing | `meta` |
-| The configuration files | `config` |
-| What may be shown of an address | `address.rs` |
-| Replacing a file in one step | `replace.rs` |
-| What these exchange, and how a command ends | `contract.rs` |
-| Placeholders, and their quoting in shells | `placeholder` |
-| Colors, widths, the look of messages | `style` |
-| Macros that print | `macros` |
-| Topics of `gitter help` | `commands/help` |
-
-**Dependencies must point one way:** `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print` and `contract.rs`, and the others use none of these. A stage must not use another one: only `flow.rs` calls them. All it may use of `cli` are the options in `cli/args`. Only `completion`, `help`, `man` and `run` may use more, as the command line is their topic. Pass in what the others need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, if a stage uses another, if something ends the program that [may not](#errors), or if clap is used outside `cli`, `commands` and `config`. Add a new module there.
-
-For the logic of a new command, [this table](new-command.md#2-decide-where-the-logic-goes) asks the right questions.
-
-A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and which outcome that is.
-
 ## Files and modules
 
 A file has one topic, and a module hides how it works. People should find a file by its name, and understand it without reading the others.
 
-### Design a module
+**Before you write a module**, answer these:
 
-Answer these before you write the code:
-
-1. **What is it for?** One sentence without "and", or it is two modules. It becomes the `//!` line at the top: `//! Finds branches that are no longer needed, for gitter tidy.`
-2. **What do others need from it?** Prefer one or two functions, and the types that they return. `finished.rs` offers `finished_branches` and its result, and hides how it finds them.
+1. **What is it for?** One sentence without "and", or it is two modules. It becomes the `//!` line at the top, if the file name does not say it all.
+2. **What do others need from it?** Prefer one or two functions, and the types that they return.
 3. **What does it need?** Pass it in. With a `&Repository` or `&Path`, it can be used and tested anywhere, with a `&Search` only by what is above `contract.rs`.
-4. **What may it depend on?** See [where code belongs](#where-code-belongs). If two modules need each other, move what both need to a third, or make them one.
+4. **What may it depend on?** See [who may use whom](architecture.md#who-may-use-whom). If two modules need each other, move what both need to a third, or make them one.
 
-Keep code that decides apart from code that reads or prints. `State` in `finished.rs` says what a branch is, and `tidy.rs` turns it into a row.
+Keep code that decides apart from code that reads or prints: `State` in `repository/finished.rs` says what a branch is, and `commands/tidy.rs` turns it into a row.
 
-### Where to put it
+**Where to put it:**
 
 | What you have | Where it goes |
 | --- | --- |
-| A command | `commands/<command>.rs`, with one public function of the same name |
-| Its options | `cli/args/<command>_args.rs`, one struct with a name that ends in `Args`. `run_args.rs` and `meta_args.rs` hold several that belong together |
-| A command with subcommands | A directory: `mod.rs` chooses, and each subcommand has a file |
-| A command with several parts | A directory too, such as `script` and `help` |
-| A detail of a repository | `repository/helper/get_<detail>.rs`, and its function starts with `get_` too. Closely related ones may share a file |
+| A command | `commands/<command>.rs`, with one public function of the same name. With subcommands or several parts, a directory |
+| Its options | `cli/args/<command>_args.rs`, one struct with a name that ends in `Args` |
+| A detail of a repository | `repository/helper/get_<detail>.rs`, with a function that starts with `get_` too |
 | A function that only one file uses | In that file, private |
-| A function that a second file in the directory needs | Where its topic is, or in a file named after what it does |
-| Something with another topic than its file | A new file, also if it is short |
-| A file with several topics that belong together | A directory |
+| A function that a second file needs | Where its topic is, or in a file named after what it does |
 
-- Name a file after its topic or main function: `finished.rs`, `find_repos.rs`. Do not make a `utils.rs`, `common.rs` or `types.rs`: everything fits in there, and nobody finds it again. Types belong next to the code that uses them.
-- Prefer files below 250 lines. In a longer one, look for a second topic instead of cutting it in half. A table such as `holder.rs` may be long.
-- Do not split so far that one has to read five files to follow one thing.
+- Name a file after its topic or main function: `finished.rs`, `find_repos.rs`. Do not make a `utils.rs`, `common.rs` or `types.rs`: everything fits in there, and nobody finds it again.
+- Prefer files below 250 lines. In a longer one, look for a second topic instead of cutting it in half. A table such as `holder.rs` may be long. Do not split so far that one has to read five files to follow one thing.
+- Make a directory if a topic has parts of its own, as `workspace/filter` has. Others only see its `mod.rs`, which lists the files, re-exports, and may have what the parts share. Use `<name>/mod.rs`, not `<name>.rs` next to a directory, and do not go deeper than three directories below `src`.
 
-### Directories
+**What others can see:**
 
-Make one if a topic has parts of its own, like the filter:
+- Start private. Use `pub(super)` for the files of the same module, and `pub` for others.
+- List files with `mod`, and offer single names with `pub use`. Use `pub mod` if others need many names, or if the file name makes the call clearer, as in `store::load`. Each name has one path.
+- Write out names instead of `use module::*`. Only unit tests use `super::*`.
+- Fields are `pub` in a struct that only holds data. If some values would be wrong, keep them private and offer a function that checks, as for `Filter`.
 
-```text
-workspace/filter/
-  mod.rs        Filter and check_filter: all that others can use
-  parser.rs     reads clauses, `&&`, `||`, `!` and parentheses
-  clause.rs     one clause, such as `!name:api+`
-  matching.rs   whether a repository matches, and what must be known for that
-```
+**Inside a file**, from top to bottom: `//!`, the list of files in `mod.rs`, imports in one block, constants and types that the public functions use, public functions with the most important first, private functions in the order of their use, unit tests. Code for one system stays in one place, with the same functions for all, as in `program/stop.rs`.
 
-- Each file is a step or a part, not "the rest". They can use each other, but others only see `mod.rs`.
-- `mod.rs` has the `//!` text for the whole, lists the files, and re-exports. It may also have what the parts share, as in `commands/meta/mod.rs`, or a small type that is the face of the module, such as `Filter`.
-- Use `<name>/mod.rs`, not `<name>.rs` next to a directory. The Rust book prefers the second, but one way is easier to follow. The directory next to `completion.rs` has only scripts.
-- Do not go deeper than three directories below `src`.
-
-### What others can see
-
-- Start private. Use `pub(super)` for the files of the same module, as in `config`, and `pub` for others.
-- List files with `mod`, and offer single names with `pub use`. Use `pub mod` if others need many names, or if the file name makes the call clearer, as in `store::load`.
-- Each name has one path: do not re-export it twice, and prefer not to re-export names of a library.
-- Write out names instead of `use module::*`, so that everybody sees where they come from. Only unit tests use `super::*`.
-- Fields are `pub` in a struct that only holds data, such as `Properties`. If some values would be wrong, keep them private and offer a function that checks, as for `Filter`.
-
-### Inside a file
-
-From top to bottom:
-
-1. `//!`, if the file name does not say it all
-2. In `mod.rs`: the list of files
-3. Imports, in one block without empty lines
-4. Constants, and the types that the public functions use
-5. Public functions, the most important first
-6. Private functions, in the order in which they are used
-7. Unit tests, in `mod tests`
-
-A constant or type for only one function may stand right before it. Code for one system stays in one place, with the same functions for all: `program/stop.rs` has a `system` module for Unix and one for the others, and its users need not know.
-
-### Move or split code
-
-- Do it in a `refactor:` commit of its own, which does not change what the code does.
-- Unit tests move along. Tests in `tests/integration` must pass without a change.
-- Prefer to change all uses at once instead of keeping the old path, as nothing outside this project uses it.
-- Update the [table of modules](architecture.md#modules) if a directory is new, or does something else now.
-
-## How a command is built
-
-Every command has three parts:
-
-```text
-cli/args/tidy_args.rs                TidyArgs       what can be written on the command line
-cli/args/mod.rs                      GitterCommand  the name of the command, and its line in the help
-commands/tidy.rs                     tidy()         what it does
-```
-
-The function does not search or run anything in the repositories. It returns a `Plan`, which says what it needs, and `flow.rs` does it. `plan` in `commands/mod.rs` connects the command to its function.
-
-It takes only what it needs of these, always in this order: `Search` says where to look for repositories, and `View` how the output looks. It takes `Search` by value to add what it needs itself: the details to read, and what to fetch. If something can go wrong before the search, such as reading a script, it returns `Result<Plan, Stop>`. The plan borrows the options and the `View`, so nothing has to be cloned.
-
-```rust
-// Works on what the search finds.
-pub fn list<'a>(search: Search, view: &'a View, args: &'a ListArgs) -> Plan<'a>
-// Runs something in each.
-pub fn git<'a>(search: Search, view: &View, args: &'a GitArgs) -> Plan<'a>
-// A subcommand of meta, which reads the metafile before the search.
-pub fn dump<'a>(search: Search, view: &'a View, file: PathBuf, args: &'a MetaDumpArgs) -> Result<Plan<'a>, Stop>
-```
-
-The work of a command ends with `Result<Outcome, Stop>`: `Good` or `Problems` if it did its work, and a `Stop` if it cannot go on.
-
-### Three kinds of command
-
-**`Plan::each`: it runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to the flow and `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the outcome. Do not write another loop that runs commands. How the results look is in `show_text.rs` and `show_json.rs`: they must not decide what runs or what counts as failed.
-
-```rust
-pub fn git<'a>(search: Search, view: &View, args: &'a GitArgs) -> Plan<'a> {
-    let args_template = args.args.join(" ");
-    let search = Search {
-        needed: needed_for_info(view) | needed_for(&args_template),
-        ..search
-    };
-    Plan::each(search, move |status| {
-        let shown = render_template_args(&args.args, &status.without_passwords());
-        let shown = command_line("git", &shown);
-        let args = render_template_args(&args.args, status);
-        let command = command("git", &args, &status.repo_path);
-
-        (shown, command)
-    })
-}
-```
-
-The line that is shown is built without passwords, but the command needs the real address. The joined text only serves to find placeholders. The arguments must stay a list, as joining and splitting breaks those with spaces.
-
-**`Plan::search`: it shows or changes something for each repository**, like `list`, `tidy`, `meta status` and `meta dump`. Except for `list`, they print rows with `Report`. The [guide for a new command](new-command.md#5-write-the-command) builds one.
-
-**`Plan::direct`: it does not look for repositories**, like `completion`, `man`, `help` and most subcommands of `meta`. Its function does the work and returns the outcome, and `plan` wraps it. Only make it `async` if it awaits something, as `meta sync` does. `completion`, `man` and `help` must also work if the configuration file has a mistake, so they use `command_without_config`.
-
-### The steps
-
-A command that works on repositories goes through this, in this order. The [diagram](architecture.md#from-the-command-line-to-the-output) shows what `find_repos` and `run_per_repo` do.
-
-1. Before it starts, `validate` refuses a wrong filter or sort order, and options that do not go together. The command gets a `Search` with the checked filter.
-2. The function sets what it needs in the `Search`, and returns a `Plan`. Nothing is changed yet.
-3. The flow calls `find_repos`: search, filter, read, sort and measure. With a `fetch` in the `Search`, it also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Set `needed` to only the details you use: `Needed::REMOTE`, not `Needed::ALL`.
-4. The closure of the plan gets a `Found`, with the repositories and the `Search`. It starts with `warn_all_undecided`, which names those for which the filter cannot be checked.
-5. With `--json`, print and return, without notes or totals.
-6. `note_if_none`, which says why there is nothing.
-7. Do the work, and collect failures.
-8. Print the rows, then the totals with `summary`.
-9. Return `Outcome::of(report.has_problems())`.
-
-## Add a command
-
-[Develop a new command](new-command.md) goes through it step by step, with an example that works, and says which logic goes into which module.
-
-## Add a subcommand
-
-Use one if several actions work on the same thing, as those of `meta` do on the metafile. Otherwise prefer a command with an option. Do not go deeper than one level. Without a subcommand, a command must do something harmless: `gitter meta` shows the status.
-
-`meta` is the pattern:
-
-```text
-cli/args/meta_args.rs                MetaArgs      options for all of them, such as --file
-                                     MetaCommand   an enum with their names and help
-                                     Meta<Name>Args  options for each
-commands/meta/mod.rs                 meta()        chooses, and holds what they share
-commands/meta/<name>.rs              <name>()      what it does
-meta/                                the format of the file. It does not know about commands
-```
-
-1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
-2. Add `commands/meta/<name>.rs`, with a function that takes `(search, view, file, args)`, or only the directory in place of `search` if it does not use the filter. Add it to the `match` in `mod.rs` there, in a `Plan::direct` unless it searches, and to the one in `validate/mod.rs`.
-3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
-4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
-
-The function goes in this order: load, check everything, change the data in memory, write unless it is a dry run, report. `label.rs` is a good one to copy. `mod.rs` offers:
-
-| Function | For |
-| --- | --- |
-| `load`, `write` | The metafile |
-| `matching`, `find_recorded` | `--filter`, and paths and names |
-| `warn`, `no_rows` | Messages |
-
-Options that do not fit together are refused in `validate/meta.rs`. If the function cannot go on, it returns `Stop::failed`.
-
-## Add an option
-
-| It is about | It belongs in | Position |
-| --- | --- | --- |
-| One command | Its own struct | After the command |
-| Which repositories, and how they are listed | `RepoArgs`, and from there in `Search` or `View` | Anywhere, `global = true` |
-| What is printed around commands | `OutputArgs`, and from there in `View` | Anywhere, `global = true` |
-| How commands are run | `HowArgs`, and from there in `HowToRun` | Before the command or right after it, as later ones belong to the program |
-
-Prefer the first. `validate/mod.rs` passes the others on, as only the command line, `contract.rs` and `validate` know these structs. The others are in the help of every command, and each command has to use them or refuse them.
-
-- **Help:** the doc comment. Its first paragraph is one line without a period at the end, for `-h`. More paragraphs are full sentences, for `--help`. Man pages use the same text. Notes for developers are `//` comments, which stay out of it.
-- **Switches:** a `bool` that is off by default. If people may want to turn off something that is on, use `BoolChoice` with `always` and `never`.
-- **Checks:** leave them to clap, with `value_parser` for ranges and formats, `ValueEnum` for fixed words, and `conflicts_with` and `requires` for combinations.
-- **Tab key:** set `value_hint`, so that it offers files only where they make sense. For free text it is `ValueHint::Other`.
-- **Was it given?** If that matters, use `Option<T>`. This way, `--plain` leaves `--show-info` alone.
-- **Defaults from the configuration:** add it to `COMMAND_DEFAULTS`, unless it chooses repositories, or deletes or overwrites something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.
-
-[Architecture](architecture.md#common-changes) lists the steps for placeholders and filters.
+**To move or split code**, make a `refactor:` commit of its own, which does not change what the code does. Tests in `tests/integration` must pass without a change. Change all uses at once instead of keeping the old path.
 
 ## Output and messages
 
-- **Printing:** use `println!` and `eprintln!` of this crate, and import `crate::println`. They take the color out where it is not wanted, so always build text with color, and never check for a terminal yourself. If standard output cannot be written, for example because the disk is full, `println!` ends the commands that still run, and exits with a message and status 1. Those of the standard library and of `anstream` panic.
+- **Printing:** use `println!` and `eprintln!` of this crate, and import `crate::println`. They take the color out where it is not wanted, so always build text with color, and never check for a terminal yourself. If the output cannot be written, `println!` ends `gitter` properly, while those of the standard library and of `anstream` panic.
 - **Colors** come from `STYLE`. Add a new one to `Palette`.
 - **Rows** about repositories go through `Report`. For a new state, add a `Mark` with its word, its color, and whether it is a problem.
 - **Columns:** align with `display_width` and `padding`, never with `len` or `{:<10}`. Follow `--align never`.
-- **Addresses** have no passwords when they are saved or printed, also in JSON: use `without_password`, `Properties::shown` or `Metadata::shown_url`. Only commands and filters get the real one.
+- **Addresses** have no passwords when they are saved or printed, also in JSON. Only commands and filters get the real one.
 - **Paths:** people see `./libs/api`, from `shown_repo` or `shown_path`. Commands and JSON get `libs/api`, from `repo` or `json_path`.
-- **Text of others**, from files or repositories, must not control the terminal. Print it with `show_controls`, or `one_line` if it must stay on one line. `Properties::shown` does that for the details of a repository.
+- **Text of others**, from files or repositories, must not control the terminal. [Real values and shown values](architecture.md#real-values-and-shown-values) lists what to use. `one_line` also keeps it on one line.
 - **JSON** is built with `serde_json`. An unknown value is `null`, not an empty text or a missing field. Nothing found is `[]`.
 
 ### Messages
@@ -355,7 +149,7 @@ Prefer the first. `validate/mod.rs` passes the others on, as only the command li
 
 `gitter` works with repositories, metafiles and configuration files that other people wrote. A change to any of these rules needs a test in `tests/integration/security_tests.rs`.
 
-- **A value must never become code.** Use `render_shell` or `render_shell_args` for text that a shell evaluates. [Architecture](architecture.md#values-never-become-code) explains how it works.
+- **A value must never become code.** Use `render_shell` or `render_shell_args` for text that a shell evaluates. See [how it works](architecture.md#values-never-become-code).
 - **Start programs with a list of arguments**, with `command` of `program`. Never build a line for `sh -c`.
 - **A value must not become an option.** A list alone does not help: `git fetch` reads `--upload-pack=...` as an option, and runs the program in it. Put `--` before values that could start with a hyphen, or refuse them, as `Metadata::validate` does. If a commit or branch must stand before the `--`, use `git2`, or refuse the hyphen.
 - **Never run something, or take a setting, from a repository that was found.** Read with `git2` instead of starting `git`: it is faster, and the configuration of a repository can name programs that `git` runs.
@@ -389,28 +183,14 @@ Each one runs with the rights of the user, and can break or be taken over. Prefe
 
 ## Tests
 
-Tests run the real program on real repositories, in `tests/integration`, with a file for each command or topic. Unit tests, in the file of the code, are only for pure functions with many cases, such as quoting or reading times. Only `layout_tests.rs` reads the code itself.
-
-```rust
-use crate::support::{gitter_command, init, outcome, temp_dir};
-
-#[test]
-fn remotes_reports_repositories_without_one() {
-    let root = temp_dir("remotes-missing");
-    init(&root.join("one"));
-
-    let (status, out, err) = outcome(gitter_command(&root).arg("remotes"));
-
-    assert_eq!((status, out.as_str()), (1, "missing  ./one  no remote\n"));
-    assert_eq!(err, "1 missing\n");
-}
-```
+Tests run the real program on real repositories, in `tests/integration`, with a file for each command or topic. Unit tests, in the file of the code, are only for pure functions with many cases, such as quoting or reading times. [Extend gitter](extending.md#8-test-it) has an example.
 
 - **Setup:** use the helpers of `tests/support`: `temp_dir`, `init`, `git`, `gitter_command`, `outcome`. They keep the settings of your computer out of the test. New tests make their own repositories in `temp_dir`, and do not depend on those in `.local`. Scripts that tests run are in `tests/scripts`.
 - **Name:** what is true, such as `tidy_deletes_only_what_is_merged_and_only_if_asked_to`.
 - **Check** the exit status, standard output and standard error, and the whole text where you can. Write down the result that you expect, and do not compute it the way the code does.
 - **Also test what must not happen:** nothing written in a dry run, nothing deleted without the option.
 - **A fix** comes with a test that fails without it. Try that once.
+- **Odd repositories** need tests too: no commits, no remote, bare, a detached `HEAD`, one that cannot be opened.
 - **Any computer:** a test must not need the network, or a time or name of this computer. Skip it if a shell is not installed.
 
 ## Checklist
@@ -420,10 +200,10 @@ For the author, before the pull request, and for the reviewer:
 - [ ] It follows the [ideas of the command line](#the-command-line): nothing is ignored, deleting is asked for, it never waits for an answer, it can be run again, and names match those that exist.
 - [ ] It breaks nothing that [must stay the same](#what-must-stay-the-same), or the changelog says so with `**Breaking:**`.
 - [ ] Results are on standard output, the rest on standard error, and the exit status is right.
-- [ ] Code is [where it belongs](#where-code-belongs), and uses only what is below it.
+- [ ] Code is [where it belongs](architecture.md#modules), and uses only what is below it.
 - [ ] Each new file has [one topic](#files-and-modules) and a name that says it, and only what others need is `pub`.
 - [ ] It returns a `Plan` instead of searching or running by itself, prints rows with `Report`, and reads only the needed details.
-- [ ] A new command or option is [registered](new-command.md#7-register-it) in the help, the hidden options and the defaults.
+- [ ] A new command or option is [registered](extending.md#7-register-it) in the help, the hidden options and the defaults.
 - [ ] Text from others cannot become code, an option or a control character.
 - [ ] It works for a repository without commits, without a remote, and with a detached `HEAD`.
 - [ ] No `unwrap`, and each `unsafe`, `expect` and `#[expect(...)]` says why.
@@ -435,12 +215,8 @@ For the author, before the pull request, and for the reviewer:
 
 Most rules come from this project. These are good to read if one is missing here. If they disagree with this guide, the guide counts.
 
-| About | Read |
-| --- | --- |
-| The command line | [Command Line Interface Guidelines](https://clig.dev/), [NO_COLOR](https://no-color.org/) |
-| Rust | [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/guidelines/checklist/), [Modules in files](https://doc.rust-lang.org/book/ch07-05-separating-modules-into-different-files.html), [To panic or not to panic](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html) |
-| Calling Git | [gitcli](https://git-scm.com/docs/gitcli), and the part about security in [git](https://git-scm.com/docs/git) |
-| Dependencies | [RustSec](https://rustsec.org/), [the Cargo book on dependencies](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html) |
-| Versions and changes | [Semantic Versioning](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) |
-
-Two rules differ from the first one on purpose. It advises against running unknown words as another command, but `gitter pull` is what `gitter` is for. It also suggests asking before something dangerous. `gitter` shows it, and needs an option.
+- **The command line:** [Command Line Interface Guidelines](https://clig.dev/), [NO_COLOR](https://no-color.org/). Two rules differ on purpose. `gitter pull` runs an unknown word as another command, as that is what `gitter` is for. And before something dangerous, `gitter` does not ask, but shows it and needs an option.
+- **Rust:** [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html), [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/guidelines/checklist/), [To panic or not to panic](https://doc.rust-lang.org/book/ch09-03-to-panic-or-not-to-panic.html)
+- **Calling Git:** [gitcli](https://git-scm.com/docs/gitcli), and the part about security in [git](https://git-scm.com/docs/git)
+- **Dependencies:** [RustSec](https://rustsec.org/), [the Cargo book](https://doc.rust-lang.org/cargo/reference/specifying-dependencies.html)
+- **Versions and changes:** [Semantic Versioning](https://semver.org/), [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
