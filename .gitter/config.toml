@@ -3,8 +3,11 @@
 #
 # Only `sync` and `publish` change something. `publish` is the only one that pushes.
 #
-# No [defaults] here: the tests run gitter in this directory, and expect the usual ones.
 # `max-depth = 0` is only this repository, without those that the tests create in `.local`.
+
+# The line about each repository: what is not pushed or pulled yet, and the last commit
+[defaults]
+info-template = "{_repo_}  {_hash:8_}  {_branch:n_}  ↑{_ahead_} ↓{_behind_}  {_dirty_}  {_time:r_}  {_commit:s_}"
 
 # Every day
 
