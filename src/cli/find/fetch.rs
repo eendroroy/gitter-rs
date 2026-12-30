@@ -1,4 +1,4 @@
-use crate::cli::gitter::FetchArgs;
+use crate::cli::command_line::FetchArgs;
 use crate::eprintln;
 use crate::print_warn;
 use crate::program::{command, problem, run_parallel};

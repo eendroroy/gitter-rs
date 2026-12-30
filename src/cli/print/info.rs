@@ -1,4 +1,4 @@
-use crate::cli::gitter::BoolChoice;
+use crate::cli::command_line::BoolChoice;
 use crate::placeholder::processor::{evaluate_placeholders_styled, replace_placeholders};
 use crate::println;
 use crate::repository::properties::Properties;

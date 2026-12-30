@@ -73,7 +73,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 
 | You write | It belongs in |
 | --- | --- |
-| Options and commands, and which fit together | `cli/gitter` |
+| Options and commands, and which fit together | `cli/command_line` |
 | What a command does, step by step | `cli/commands/<command>.rs` |
 | How commands find their repositories | `cli/find` |
 | How commands run something in each repository | `cli/execute` |
@@ -114,7 +114,7 @@ Keep code that decides apart from code that reads, prints or exits. `State` in `
 | What you have | Where it goes |
 | --- | --- |
 | A command | `cli/commands/<command>.rs`, with one public function of the same name |
-| Its options | `cli/gitter/<command>_args.rs`, one struct with a name that ends in `Args`. `run_args.rs` and `meta_args.rs` hold several that belong together |
+| Its options | `cli/command_line/args/<command>_args.rs`, one struct with a name that ends in `Args`. `run_args.rs` and `meta_args.rs` hold several that belong together |
 | A command with subcommands | A directory: `mod.rs` chooses, and each subcommand has a file |
 | A command with several parts | A directory too, such as `script` |
 | A detail of a repository | `repository/helper/get_<detail>.rs`, and its function starts with `get_` too. Closely related ones may share a file |
@@ -141,7 +141,7 @@ workspace/filter/
 
 - Each file is a step or a part, not "the rest". They can use each other, but others only see `mod.rs`.
 - `mod.rs` has the `//!` text for the whole, lists the files, and re-exports. It may also have what the parts share, as in `meta/mod.rs`, or a small type that is the face of the module, such as `Filter`.
-- Use `<name>/mod.rs`, not `<name>.rs` next to a directory. The Rust book prefers the second, but one way is easier to follow. The only exception is `cli/gitter.rs`. The directory next to `completion.rs` has only scripts.
+- Use `<name>/mod.rs`, not `<name>.rs` next to a directory. The Rust book prefers the second, but one way is easier to follow. The directory next to `completion.rs` has only scripts.
 - Do not go deeper than three directories below `src`.
 
 ### What others can see
@@ -178,9 +178,9 @@ A constant or type for only one function may stand right before it. Code for one
 Every command has three parts, and `main.rs` connects them without logic of its own:
 
 ```text
-cli/gitter/tidy_args.rs     TidyArgs       what can be written on the command line
-cli/gitter.rs               GitterCommand  the name of the command, and its line in the help
-cli/commands/tidy.rs        tidy()         what it does
+cli/command_line/args/tidy_args.rs   TidyArgs       what can be written on the command line
+cli/command_line/mod.rs              GitterCommand  the name of the command, and its line in the help
+cli/commands/tidy.rs                 tidy()         what it does
 ```
 
 The function takes the options that it needs by reference, always in this order. Only make it `async` if it awaits something, such as `find_repos`.
@@ -233,7 +233,7 @@ A command that works on repositories does this, in this order. The [diagram](arc
 
 The example is `gitter remotes`, which shows the remote of each repository. It is not part of `gitter`.
 
-**1. Options:** `src/cli/gitter/remotes_args.rs`
+**1. Options:** `src/cli/command_line/args/remotes_args.rs`
 
 ```rust
 use clap::Args;
@@ -246,7 +246,7 @@ pub struct RemotesArgs {
 }
 ```
 
-**2. Name:** `src/cli/gitter.rs`. Add `mod remotes_args;` and `pub use remotes_args::RemotesArgs;`, and in `GitterCommand`:
+**2. Name:** add `mod remotes_args;` and `pub use remotes_args::RemotesArgs;` to `args/mod.rs` there. In `src/cli/command_line/mod.rs`, add `RemotesArgs` to `pub use args::{...}`, and in `GitterCommand`:
 
 ```rust
     /// Show the remote of each repository
@@ -257,8 +257,8 @@ pub struct RemotesArgs {
 
 ```rust
 use crate::address::without_password;
+use crate::cli::command_line::{RemotesArgs, RepoArgs};
 use crate::cli::find::{find_repos, note_if_none};
-use crate::cli::gitter::{RemotesArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
 use crate::repository::needed::Needed;
 
@@ -309,12 +309,12 @@ ok       ./two  https://example.com/two.git
 
 | File | What to add |
 | --- | --- |
-| `cli/gitter/help_args.rs` | The command in `HelpTopic`, for `gitter help remotes` |
-| `cli/gitter/command.rs` | `hide` the common options that it does not use, here `OUTPUT`. This also refuses them |
+| `cli/command_line/args/help_args.rs` | The command in `HelpTopic`, for `gitter help remotes` |
+| `cli/command_line/command.rs` | `hide` the common options that it does not use, here `OUTPUT`. This also refuses them |
 | `config/defaults.rs` | Its options in `COMMAND_DEFAULTS`, if some [can have a default](#add-an-option) |
-| `cli/gitter/unused.rs` | Only if it takes `--jobs`, `--dry-run` or `--json` before its name: hand them over in `merge_how`, or they are refused |
-| `cli/gitter/defaults.rs` | Only if it has `--fetch`: its name in `FETCHING` |
-| `cli/gitter/attached_values.rs`, `cli/gitter/saved.rs` | Only if it does not look for repositories: its name in `Given::read` and `NOT_SAVED` |
+| `cli/command_line/unused.rs` | Only if it takes `--jobs`, `--dry-run` or `--json` before its name: hand them over in `merge_how`, or they are refused |
+| `cli/command_line/defaults.rs` | Only if it has `--fetch`: its name in `FETCHING` |
+| `cli/command_line/parse.rs`, `cli/command_line/saved.rs` | Only if it does not look for repositories: its name in `Given::read` and `NOT_SAVED` |
 
 **6. Test it.** Add `tests/integration/remotes_tests.rs`, listed in `tests/main.rs`, and the command to the lists in `help_tests.rs`, `completion_tests.rs` and `man_tests.rs`.
 
@@ -327,15 +327,15 @@ Use one if several actions work on the same thing, as those of `meta` do on the 
 `meta` is the pattern:
 
 ```text
-cli/gitter/meta_args.rs        MetaArgs      options for all of them, such as --file
-                               MetaCommand   an enum with their names and help
-                               Meta<Name>Args  options for each
-cli/commands/meta/mod.rs       meta()        chooses, and holds what they share
-cli/commands/meta/<name>.rs    <name>()      what it does
-meta/                          the format of the file. It does not know about commands
+cli/command_line/args/meta_args.rs   MetaArgs      options for all of them, such as --file
+                                     MetaCommand   an enum with their names and help
+                                     Meta<Name>Args  options for each
+cli/commands/meta/mod.rs             meta()        chooses, and holds what they share
+cli/commands/meta/<name>.rs          <name>()      what it does
+meta/                                the format of the file. It does not know about commands
 ```
 
-1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `cli/gitter.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
+1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs` and `cli/command_line/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
 2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `meta/mod.rs`.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
@@ -399,7 +399,7 @@ Prefer the first. The others are in the help of every command, and each command 
 ## Errors
 
 - **Outside `cli`**, code must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
-- **Who may exit:** only the commands, `cli/find` and `cli/execute`, the parsing in `cli/gitter`, and `println!` if it cannot print. Use status 1 for the work and 2 for the command line.
+- **Who may exit:** only the commands, `cli/find` and `cli/execute`, the parsing in `cli/command_line`, and `println!` if it cannot print. Use status 1 for the work and 2 for the command line.
 - **A problem with one repository** is a row with `Mark::Failed`, not the end.
 - **Do not swallow** an error that changes the result. A metafile that cannot be read is an error, not an empty one.
 - **Odd repositories** are normal: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these.

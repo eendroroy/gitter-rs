@@ -1,5 +1,5 @@
-use crate::cli::gitter::BoolChoice;
-use crate::cli::gitter::sort_parser::SortParser;
+use super::BoolChoice;
+use super::sort_parser::SortParser;
 use clap::{Args, ValueHint};
 use std::path::PathBuf;
 

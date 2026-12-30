@@ -1,6 +1,6 @@
+use crate::cli::command_line::{GitArgs, OutputArgs, RepoArgs};
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;
-use crate::cli::gitter::{GitArgs, OutputArgs, RepoArgs};
 use crate::placeholder::processor::needed_for;
 use crate::program::command;
 use crate::style::command_line;

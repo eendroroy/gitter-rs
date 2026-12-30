@@ -1,4 +1,4 @@
-use crate::cli::gitter::Shell;
+use super::Shell;
 use clap::builder::PossibleValue;
 use clap::{Args, ValueEnum};
 

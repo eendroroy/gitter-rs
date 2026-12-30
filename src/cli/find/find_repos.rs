@@ -2,7 +2,7 @@ use super::fetch::{Fetch, fetch};
 use super::or_exit::{
     directory_or_exit, filter_or_exit, last_failed_or_exit, repo_dirs_or_exit, sort_or_exit,
 };
-use crate::cli::gitter::RepoArgs;
+use crate::cli::command_line::RepoArgs;
 use crate::eprintln;
 use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};

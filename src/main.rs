@@ -14,12 +14,9 @@ mod repository;
 mod style;
 mod workspace;
 
+use crate::cli::command_line::{GitterCommand, chosen_command, parse_args};
 use crate::cli::commands::{bash, completion, exec, git, help, list, man, meta, run, script, tidy};
-use crate::cli::gitter::{
-    GitArgs, GitterCommand, HowArgs, command as command_line, parse_args, reject_mistyped,
-};
 use crate::style::Palette;
-use clap::error::ErrorKind;
 use std::sync::LazyLock;
 
 pub static STYLE: LazyLock<Palette> = LazyLock::new(Palette::default);
@@ -56,16 +53,7 @@ async fn main() {
     let cli = parse_args(std::env::args_os());
 
     let (repo, output) = (&cli.repo, &cli.output.with(&cli.how));
-    let command = match (cli.command, cli.git_args) {
-        (Some(command), _) => command,
-        (None, args) if !args.is_empty() => {
-            reject_mistyped(&args);
-            GitterCommand::Git(GitArgs { how: HowArgs::default(), args })
-        }
-        (None, _) => command_line()
-            .error(ErrorKind::MissingSubcommand, "a command or git arguments are required")
-            .exit(),
-    };
+    let command = chosen_command(cli.command, cli.git_args);
 
     match command {
         GitterCommand::List(args) => list(repo, &args).await,

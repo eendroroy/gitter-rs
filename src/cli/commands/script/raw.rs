@@ -1,7 +1,7 @@
 use super::file::find_script;
+use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;
-use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::placeholder::processor::needed_for;
 use crate::program::command;
 use crate::style::command_line;

@@ -1,4 +1,4 @@
-use crate::cli::gitter::{BoolChoice, ColorChoice, HowArgs};
+use super::{BoolChoice, ColorChoice, HowArgs};
 use crate::program::Limit;
 use clap::Args;
 

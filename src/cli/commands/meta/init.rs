@@ -1,5 +1,5 @@
 use super::{fail, write_or_fail};
-use crate::cli::gitter::{MetaInitArgs, RepoArgs};
+use crate::cli::command_line::{MetaInitArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
 use crate::meta::MetaFile;
 use crate::style::tip;

@@ -1,4 +1,4 @@
-use crate::cli::gitter::{HelpArgs, HelpTopic, command};
+use crate::cli::command_line::{HelpArgs, HelpTopic, command};
 use crate::help::{
     print_completion_help, print_config_help, print_filter_help, print_gitterignore_help,
     print_placeholder_help,

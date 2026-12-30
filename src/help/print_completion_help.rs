@@ -1,4 +1,4 @@
-use crate::cli::gitter::CLAP_STYLE;
+use crate::cli::command_line::CLAP_STYLE;
 use crate::print;
 
 macro_rules! completion_template {

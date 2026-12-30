@@ -1,4 +1,4 @@
-use crate::cli::gitter::HowArgs;
+use super::HowArgs;
 use clap::{Args, ValueHint};
 use std::ffi::OsString;
 

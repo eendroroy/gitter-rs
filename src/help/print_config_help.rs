@@ -1,4 +1,4 @@
-use crate::cli::gitter::{CLAP_STYLE, savable_options};
+use crate::cli::command_line::{CLAP_STYLE, savable_options};
 use crate::config::{self, LOCAL_PATH};
 use crate::print;
 use std::path::Path;

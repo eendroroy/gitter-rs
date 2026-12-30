@@ -1,7 +1,7 @@
 use super::{load_or_fail, matching, no_rows, wrong_remote};
 use crate::address::without_password;
+use crate::cli::command_line::{MetaStatusArgs, RepoArgs};
 use crate::cli::find::{Fetch, directory_or_exit, filter_or_exit, find_repos_with, warn_undecided};
-use crate::cli::gitter::{MetaStatusArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};

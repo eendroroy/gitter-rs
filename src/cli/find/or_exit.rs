@@ -1,6 +1,6 @@
 //! What code outside `cli` returns as an error, for commands that can only stop because of it.
 
-use crate::cli::gitter::RepoArgs;
+use crate::cli::command_line::RepoArgs;
 use crate::failed::{LastFailed, last_failed};
 use crate::print_error;
 use crate::style::{show_controls, tip};

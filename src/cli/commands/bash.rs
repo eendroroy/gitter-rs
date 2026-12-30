@@ -1,6 +1,6 @@
+use crate::cli::command_line::{BashArgs, OutputArgs, RepoArgs};
 use crate::cli::execute::run_per_repo;
 use crate::cli::find::find_repos;
-use crate::cli::gitter::{BashArgs, OutputArgs, RepoArgs};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::processor::render_placeholders;
 use crate::placeholder::shell::render_shell;

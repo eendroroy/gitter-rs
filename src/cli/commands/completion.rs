@@ -1,4 +1,4 @@
-use crate::cli::gitter::{Completion, CompletionArgs, Shell, command, config, resolve_shell};
+use crate::cli::command_line::{Completion, CompletionArgs, Shell, command, config, resolve_shell};
 use crate::macros::cannot_print;
 use crate::println;
 use clap::{Arg, Command, value_parser};

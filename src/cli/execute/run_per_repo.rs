@@ -1,7 +1,7 @@
 use super::show_json::ShowJson;
 use super::show_text::ShowText;
+use crate::cli::command_line::{OutputArgs, RepoArgs};
 use crate::cli::find::directory_or_exit;
-use crate::cli::gitter::{OutputArgs, RepoArgs};
 use crate::failed;
 use crate::print_warn;
 use crate::program::{Finished, problem, run_parallel, start};

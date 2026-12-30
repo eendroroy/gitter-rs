@@ -9,9 +9,10 @@ How the code of `gitter` is organized, for people who want to change it. For set
 ```text
 command line
    ▼
-cli/gitter                 read the configuration files and the command line,
+cli/command_line           read the configuration files and the command line,
    │                       put in a saved command and the defaults,
-   │                       refuse options that the command does not use
+   │                       refuse options that the command does not use,
+   │                       and without a command, take the arguments for git
    ▼
 main.rs                    choose the function in cli/commands
    ▼
@@ -57,7 +58,7 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 
 | Status | Where | Because of |
 | --- | --- | --- |
-| 2 | `cli/gitter` | A mistake in the command line or in a configuration file, or an unknown saved command |
+| 2 | `cli/command_line` | A mistake in the command line or in a configuration file, or an unknown saved command |
 | 2 | `find_repos`, `matching` | An invalid sort order or filter |
 | 2 | `meta` | Options that do not go together, if clap cannot check it |
 | 1 | `find_repos` | The directory cannot be opened, a `.gitterignore` file is invalid, `--failed` knows no failure, or the filter needs labels and the metafile cannot be read |
@@ -73,12 +74,12 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 
 | Directory in `src` | What it does |
 | --- | --- |
-| `cli/gitter` | The options and commands, defined with [clap](https://docs.rs/clap). `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
+| `cli/command_line` | The commands in `mod.rs` and their options in `args`, defined with [clap](https://docs.rs/clap). `parse.rs` is where the flow starts: it reads the arguments, if needed more than once, as a saved command or the defaults for one command change them. `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
 | `cli/find` | Finds the repositories for a command, with `find_repos`. `fetch.rs` is for `--fetch`, and `or_exit.rs` stops a command if other code returns an error, such as an invalid filter. Outside `cli`, only `println!` exits, if it cannot print. |
 | `cli/commands` | The commands, one file or directory for each. `script` runs a file as it is with `raw.rs`, or with its placeholders filled in with `processed.rs`. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
 | `cli/execute` | Runs a command in each repository, with `run_per_repo`, for `git`, `exec`, `bash` and `script`. `render_args.rs` and `shell_code.rs` help to build the command, and `show_text.rs` and `show_json.rs` show the results. |
 | `cli/print` | What commands print: lines, a tree, details or JSON about repositories, and in `report.rs` the rows and totals of `tidy`, `meta` and of failures. |
-| `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/gitter/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/gitter/check.rs` looks for mistakes in it for `gitter run --check`. `cli/gitter/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
+| `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/command_line/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/command_line/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/command_line/check.rs` looks for mistakes in it for `gitter run --check`. `cli/command_line/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
 | `failed.rs` | Remembers where the last command failed, for `--failed`. |
 | `workspace` | The repositories of a directory. `find_repo_dirs.rs` finds them, and `ignore.rs` reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. `Repositories` has the details of all of them, `filter` those that match, and `sort.rs` the sort orders. |
 | `repository` | One repository. `Properties` has its details. It does not print them: that is in `cli/print`. `helper` reads each detail with [git2](https://docs.rs/git2), and `units.rs` has sizes, ages and durations as text. |
@@ -152,7 +153,7 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 
 **Add an option**
 
-1. Add it to the arguments in `cli/gitter`. The text of its doc comment is its help.
+1. Add it to the arguments in `cli/command_line/args`. The text of its doc comment is its help.
 2. Common options appear in the help of every command. If yours makes no difference to some, hide it there in `command.rs`.
 3. Add a common one to [options](options.md) and [saved commands](configuration.md#options), and any other to the page of its command.
 4. If a command can have a default for it, add it to `COMMAND_DEFAULTS` in `config/defaults.rs` and to [defaults for one command](configuration.md#defaults-for-one-command). Leave out options that choose repositories, or that delete or overwrite something. If it could run a program or choose a file, refuse it in the local file, in `refuse_unsafe_defaults`.

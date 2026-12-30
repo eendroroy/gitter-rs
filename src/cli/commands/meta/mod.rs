@@ -9,8 +9,8 @@ mod status;
 mod sync;
 
 use crate::address::without_password;
+use crate::cli::command_line::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::cli::find::{directory_or_exit, filter_or_exit, warn_undecided};
-use crate::cli::gitter::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
 use crate::crash::or_crashed;
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
 use crate::repository::helper::Remote;

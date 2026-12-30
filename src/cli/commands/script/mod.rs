@@ -4,7 +4,7 @@ mod file;
 mod processed;
 mod raw;
 
-use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs};
+use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs};
 use processed::script_processed;
 use raw::script_raw;
 

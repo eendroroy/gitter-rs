@@ -1,5 +1,5 @@
+use crate::cli::command_line::{RepoArgs, TidyArgs};
 use crate::cli::find::{Fetch, fetch_and_find_repos, note_if_none};
-use crate::cli::gitter::{RepoArgs, TidyArgs};
 use crate::cli::print::{Columns, Mark, Report};
 use crate::crash::or_crashed;
 use crate::eprintln;

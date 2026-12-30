@@ -1,5 +1,5 @@
 use crate::STYLE;
-use crate::cli::gitter::{
+use crate::cli::command_line::{
     RunArgs, check_saved, command_without_config, config as current_config, expand,
 };
 use crate::config::{self, LOCAL_PATH};

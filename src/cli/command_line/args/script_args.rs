@@ -1,4 +1,4 @@
-use crate::cli::gitter::{HowArgs, Shell};
+use super::{HowArgs, Shell};
 use clap::{Args, ValueHint};
 use std::path::PathBuf;
 
