@@ -1,4 +1,5 @@
-use crate::cli::gitter::{BoolChoice, ColorChoice, HowArgs, Limit};
+use crate::cli::gitter::{BoolChoice, ColorChoice, HowArgs};
+use crate::program::Limit;
 use clap::Args;
 
 /// Controls what is printed around each command's output

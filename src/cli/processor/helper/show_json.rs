@@ -1,6 +1,6 @@
-use super::run_parallel::Finished;
 use super::run_per_repo::{Run, Show, State};
 use crate::println;
+use crate::program::Finished;
 use crate::repository::repositories::Repositories;
 use anstream::adapter::strip_str;
 use serde_json::{Value, json};

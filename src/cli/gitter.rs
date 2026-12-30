@@ -8,7 +8,6 @@ mod defaults;
 mod fetch_args;
 mod help_args;
 mod how_args;
-mod limit;
 mod list_args;
 mod man_args;
 mod meta_args;
@@ -37,7 +36,6 @@ pub use completion_args::{Completion, CompletionArgs};
 pub use fetch_args::FetchArgs;
 pub use help_args::{HelpArgs, HelpTopic};
 pub use how_args::HowArgs;
-pub use limit::Limit;
 pub use list_args::ListArgs;
 pub use man_args::ManArgs;
 pub use meta_args::{

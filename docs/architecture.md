@@ -79,13 +79,13 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | `directory` | Finds repositories, and reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. |
 | `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters and sort orders. It does not print them: that is in `cli/processor/print`. `helper` reads each detail with [git2](https://docs.rs/git2), and `units.rs` has sizes, ages and durations as text. |
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |
+| `program` | Starts other programs. `run_parallel.rs` runs several at once and captures their output, and `limit.rs` is the time limit of `--timeout`. `stop.rs` knows which programs run now, to stop them after the limit, or if `gitter` has to end. On Unix, it passes signals such as the one of `kill` on to them. |
 | `meta` | The metafile: its format, checks, reading and writing. It is replaced in one step, with `replace.rs`. |
 | `help` | The topics of `gitter help`. |
 | `style`, `macros` | Colors, column widths, how a command line is shown, and the macros that print: `println!`, `eprintln!`, `print_error!` and `print_warn!`. |
 | `crash.rs` | Turns a panic into the error of one repository. |
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it. For the metafile and `failed.rs`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
-| `stop.rs` | Starts commands and knows which of them run now, to stop them after a time limit, or if `gitter` has to end. On Unix, it passes signals such as the one of `kill` on to them. |
 
 The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The exceptions are `help`, which shows the options, and `placeholder` and `repository`, which need each other: placeholders show details of a repository, and a sort order can be a template.
 

@@ -1,8 +1,7 @@
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{
-    command, find_repos, find_script, render_template_args, run_per_repo,
-};
+use crate::cli::processor::helper::{find_repos, find_script, render_template_args, run_per_repo};
 use crate::placeholder::processor::needed_for;
+use crate::program::command;
 use crate::style::command_line;
 use std::ffi::OsStr;
 

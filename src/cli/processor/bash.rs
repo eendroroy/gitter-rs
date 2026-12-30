@@ -1,8 +1,9 @@
 use crate::cli::gitter::{BashArgs, OutputArgs, RepoArgs};
-use crate::cli::processor::helper::{command, find_repos, run_per_repo};
+use crate::cli::processor::helper::{find_repos, run_per_repo};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::processor::render_placeholders;
 use crate::placeholder::shell::render_shell;
+use crate::program::command;
 use crate::style::command_line;
 use clap_complete::Shell;
 

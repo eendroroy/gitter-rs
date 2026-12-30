@@ -9,9 +9,9 @@ mod failed;
 mod help;
 mod macros;
 mod meta;
+mod program;
 mod replace;
 mod repository;
-mod stop;
 mod style;
 
 use crate::cli::gitter::{

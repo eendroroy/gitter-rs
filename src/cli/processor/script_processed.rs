@@ -1,11 +1,10 @@
 use crate::STYLE;
 use crate::cli::gitter::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
-use crate::cli::processor::helper::{
-    command, find_repos, read_script, render_template_args, run_per_repo,
-};
+use crate::cli::processor::helper::{find_repos, read_script, render_template_args, run_per_repo};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::{quote_powershell, render_shell};
 use crate::print_error;
+use crate::program::command;
 use crate::style::command_line;
 
 /// Arguments that make the shell run the code in `script`, which was read from `path`, with `args`.

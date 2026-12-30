@@ -78,6 +78,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | Something that several commands do | `cli/processor/helper` |
 | How the details of a repository look | `cli/processor/print` |
 | Rows with a state and totals | `cli/processor/report.rs` |
+| Starting and stopping other programs | `program` |
 | Finding directories | `directory` |
 | Facts about one repository, read with `git2` | `repository/helper` |
 | Longer questions about a repository | A file in `repository`, such as `finished.rs` for `tidy` |
@@ -161,7 +162,7 @@ From top to bottom:
 6. Private functions, in the order in which they are used
 7. Unit tests, in `mod tests`
 
-A constant or type for only one function may stand right before it. Code for one system stays in one place, with the same functions for all: `stop.rs` has a `system` module for Unix and one for the others, and its users need not know.
+A constant or type for only one function may stand right before it. Code for one system stays in one place, with the same functions for all: `program/stop.rs` has a `system` module for Unix and one for the others, and its users need not know.
 
 ### Move or split code
 
@@ -412,14 +413,14 @@ Prefer the first. The others are in the help of every command, and each command 
 - **Only one place prints.** Work returns its result, and the caller prints it in the order of the repositories, the same with `--jobs 1` and `--jobs 8`. Only `meta sync` shows rows as clones finish.
 - **Locks** are held for a moment, never while a program runs or something is printed.
 - **No input:** several programs cannot share it. Prefer to turn off questions in those that `gitter` starts by itself, as `fetch` does with `GIT_TERMINAL_PROMPT`.
-- **Stopping:** start every program that can take a while with `run_parallel` or `stop::start`, so that it ends if `gitter` is stopped. Give it a process group of its own only with a time limit: it could not ask for a password then.
+- **Stopping:** start every program that can take a while with `run_parallel` or `start` of `program`, so that it ends if `gitter` is stopped. Give it a process group of its own only with a time limit: it could not ask for a password then.
 
 ## Safety
 
 `gitter` works with repositories, metafiles and configuration files that other people wrote. A change to any of these rules needs a test in `tests/integration/security_tests.rs`.
 
 - **A value must never become code.** Use `render_shell` or `render_shell_args` for text that a shell evaluates. [Architecture](architecture.md#values-never-become-code) explains how it works.
-- **Start programs with a list of arguments**, from `helper/command.rs`. Never build a line for `sh -c`.
+- **Start programs with a list of arguments**, with `command` of `program`. Never build a line for `sh -c`.
 - **A value must not become an option.** A list alone does not help: `git fetch` reads `--upload-pack=...` as an option, and runs the program in it. Put `--` before values that could start with a hyphen, or refuse them, as `Metadata::validate` does. If a commit or branch must stand before the `--`, use `git2`, or refuse the hyphen.
 - **Never run something, or take a setting, from a repository that was found.** Read with `git2` instead of starting `git`: it is faster, and the configuration of a repository can name programs that `git` runs.
 - **Paths from a metafile** must stay in the workspace.

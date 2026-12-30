@@ -1,5 +1,6 @@
-use crate::cli::gitter::Limit;
-use crate::stop::{start, stop};
+use super::limit::Limit;
+use super::stop::{start, stop};
+use crate::style::reason;
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::process::{Command, ExitStatus, Stdio};
@@ -53,6 +54,17 @@ impl Finished {
             }
         }
         Ok(())
+    }
+}
+
+/// Why a command counts as failed, or `None` if it does not.
+pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
+    match status {
+        Ok(status) if status.success() => None,
+        // `exit status: 1` or `signal: 9 (SIGKILL)`
+        Ok(status) => Some(status.to_string().replacen(": ", " ", 1)),
+        Err(e) if e.kind() == io::ErrorKind::TimedOut => Some(e.to_string()),
+        Err(e) => Some(format!("not started: {}", reason(e))),
     }
 }
 

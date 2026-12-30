@@ -1,14 +1,12 @@
 use super::directory_or_exit;
-use super::run_parallel::{Finished, run_parallel};
 use super::show_json::ShowJson;
 use super::show_text::ShowText;
 use crate::cli::gitter::{OutputArgs, RepoArgs};
 use crate::failed;
 use crate::print_warn;
+use crate::program::{Finished, problem, run_parallel, start};
 use crate::repository::properties::Properties;
 use crate::repository::repositories::Repositories;
-use crate::stop::start;
-use crate::style::reason;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
 
@@ -46,17 +44,6 @@ pub trait Show {
 
     /// Once, after all others, with a run for each repository that can be read.
     fn end(&mut self, runs: &[Run]);
-}
-
-/// Why a command counts as failed, or `None` if it does not.
-pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
-    match status {
-        Ok(status) if status.success() => None,
-        // `exit status: 1` or `signal: 9 (SIGKILL)`
-        Ok(status) => Some(status.to_string().replacen(": ", " ", 1)),
-        Err(e) if e.kind() == io::ErrorKind::TimedOut => Some(e.to_string()),
-        Err(e) => Some(format!("not started: {}", reason(e))),
-    }
 }
 
 /// Shared execution of commands that run once per discovered repository. `build` returns the

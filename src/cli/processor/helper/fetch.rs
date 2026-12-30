@@ -1,9 +1,7 @@
-use super::command;
-use super::run_parallel::run_parallel;
-use super::run_per_repo::problem;
 use crate::cli::gitter::FetchArgs;
 use crate::eprintln;
 use crate::print_warn;
+use crate::program::{command, problem, run_parallel};
 use crate::repository::properties::shown_path;
 use crate::style::show_controls;
 use std::collections::HashSet;

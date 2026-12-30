@@ -1,9 +1,8 @@
 use crate::cli::gitter::{ExecArgs, OutputArgs, RepoArgs, argv};
-use crate::cli::processor::helper::{
-    command, find_repos, render_template_args, run_per_repo, shell_code,
-};
+use crate::cli::processor::helper::{find_repos, render_template_args, run_per_repo, shell_code};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::render_shell_args;
+use crate::program::command;
 use crate::style::command_line;
 use std::ffi::OsString;
 

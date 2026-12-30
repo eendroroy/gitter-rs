@@ -1,4 +1,4 @@
-use crate::stop::end_all;
+use crate::program::end_all;
 use std::fmt::Arguments;
 use std::io::{self, Write};
 

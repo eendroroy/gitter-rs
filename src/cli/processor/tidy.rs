@@ -1,8 +1,9 @@
-use super::helper::{Fetch, command, fetch_and_find_repos, note_if_none};
+use super::helper::{Fetch, fetch_and_find_repos, note_if_none};
 use super::report::{Columns, Mark, Report};
 use crate::cli::gitter::{RepoArgs, TidyArgs};
 use crate::crash::or_crashed;
 use crate::eprintln;
+use crate::program::command;
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
 use crate::repository::needed::Needed;
 use crate::style::{one_line, reason, show_controls, tip};

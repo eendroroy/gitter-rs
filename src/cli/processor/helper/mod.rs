@@ -1,16 +1,13 @@
-mod command;
 mod fetch;
 mod find_repos;
 mod or_exit;
 mod render_args;
-mod run_parallel;
 mod run_per_repo;
 mod script_file;
 mod shell_code;
 mod show_json;
 mod show_text;
 
-pub use command::command;
 pub use fetch::Fetch;
 pub use find_repos::{
     fetch_and_find_repos, find_repos, find_repos_with, note_if_none, warn_undecided,

@@ -1,4 +1,4 @@
-use super::Limit;
+use crate::program::Limit;
 use clap::{Args, ValueHint};
 
 /// How `git`, `exec`, `bash` and `script` go through the repositories. Not a common option: these
