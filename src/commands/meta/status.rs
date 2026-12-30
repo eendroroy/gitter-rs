@@ -1,9 +1,8 @@
 use super::{load, matching, no_rows, wrong_remote};
 use crate::address::without_password;
 use crate::cli::MetaStatusArgs;
-use crate::contract::{Fetch, Outcome, Search, Stop, View};
+use crate::contract::{Fetch, Outcome, Plan, Search, Stop, View};
 use crate::crash::or_crashed;
-use crate::find::{directory, find};
 use crate::meta::{Metadata, same_url};
 use crate::print::{Columns, Mark, Report, warn_undecided};
 use crate::println;
@@ -11,21 +10,22 @@ use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
 use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
 use crate::style::one_line;
+use crate::workspace::find_repo_dirs::open_directory;
 use crate::workspace::repositories::{Repositories, Unreadable};
 use git2::Repository;
 use serde_json::json;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub async fn status(
+pub fn status<'a>(
     search: Search,
-    view: &View,
-    file: &Path,
+    view: &'a View,
+    file: PathBuf,
     args: &MetaStatusArgs,
-) -> Result<Outcome, Stop> {
-    let recorded = load(file)?.repos;
-    let base = directory(&search.directory)?;
-    // As in `find`: the filter chooses where to fetch, unless fetching can change it.
+) -> Result<Plan<'a>, Stop> {
+    let recorded = load(&file)?.repos;
+    let base = open_directory(&search.directory).map_err(Stop::failed)?;
+    // As in `find_repos`: the filter chooses where to fetch, unless fetching can change it.
     let filter_first = search.selection.filter.as_ref().is_none_or(|filter| filter.before_fetch());
     let chosen = if filter_first { Some(matching(&search, &recorded)?) } else { None };
     let to_fetch = chosen.as_ref().unwrap_or(&recorded);
@@ -35,33 +35,45 @@ pub async fn status(
         more: to_fetch.iter().map(|meta| base.join(&meta.path)).collect(),
     };
     let search = Search {
-        metafile: Some(file.to_path_buf()),
+        metafile: Some(file),
         fetch,
         ..search
     };
-    let found = find(&search).await?;
-    let repos = match chosen {
-        Some(chosen) => chosen,
-        None => matching(&search, &recorded)?,
-    };
-    let untracked = untracked(&found, &recorded, &base);
+    let json = args.json;
+    Ok(Plan::search(search, move |found| {
+        let repos = match chosen {
+            Some(chosen) => chosen,
+            None => matching(&found.search, &recorded)?,
+        };
+        let untracked = untracked(&found.repos, &recorded, &found.base);
+        Ok(if json {
+            print_json(&repos, &untracked, &found.base)
+        } else {
+            print_rows(view, &repos, &untracked, &found.base, recorded.len())
+        })
+    }))
+}
 
-    if args.json {
-        return Ok(print_json(&repos, &untracked, &base));
-    }
-
+/// `recorded` is how many repositories the metafile has, also those that the filter leaves out.
+fn print_rows(
+    view: &View,
+    repos: &[Metadata],
+    untracked: &[String],
+    base: &Path,
+    recorded: usize,
+) -> Outcome {
     let marks = [Mark::WrongBranch];
-    let mut report = Report::new(view, Columns::of(view, &repos), &marks, false);
-    for meta in &repos {
-        let state = inspect(meta, &base);
+    let mut report = Report::new(view, Columns::of(view, repos), &marks, false);
+    for meta in repos {
+        let state = inspect(meta, base);
         report.repo(state.mark, meta, &state.note(meta));
     }
     untracked
         .iter()
         .for_each(|path| report.path(Mark::Untracked, &shown_path(path), ""));
 
-    report.summary(&no_rows(recorded.len()));
-    Ok(Outcome::of(report.has_problems()))
+    report.summary(&no_rows(recorded));
+    Outcome::of(report.has_problems())
 }
 
 fn print_json(repos: &[Metadata], untracked: &[String], base: &Path) -> Outcome {

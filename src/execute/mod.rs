@@ -2,4 +2,4 @@
 
 mod run_per_repo;
 
-pub use run_per_repo::run_per_repo;
+pub use run_per_repo::{outcome, run_per_repo};

@@ -3,4 +3,4 @@
 mod fetch;
 mod find_repos;
 
-pub use find_repos::{directory, find, find_repos};
+pub use find_repos::find_repos;

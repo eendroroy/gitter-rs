@@ -17,9 +17,11 @@ cli                        read the configuration files and the command line,
 validate                   check the sort order, the filter and combinations of options,
    │                       and split the common options into Search, View and HowToRun
    ▼
-flow.rs                    choose the function in `commands`
+commands: plan             the command says what it needs, as one of three plans:
+   │                       read a script or the metafile, if it decides what to search for
+   ├─ Plan::Direct         no search: the command does its work. The end
    ▼
-find: find_repos           one search for each command, in this order:
+find: find_repos           for the other two plans, one search, in this order:
    │  search               follow .gitterignore, warn about what cannot be opened
    │  --failed             keep only those in which the last command failed
    │  labels               from the metafile, if they are needed
@@ -29,10 +31,10 @@ find: find_repos           one search for each command, in this order:
    │  read the rest        only what the command and the templates use
    │  sort, measure        the widths of the columns
    ▼
-commands: the command
-   ├─ list                 print lines, a tree, details or JSON with `print`
-   ├─ tidy, meta           print rows and totals with print/report.rs
-   └─ git, exec, bash, script
+   ├─ Plan::Search         the command goes on with what was found:
+   │                       list prints lines, a tree, details or JSON
+   │                       tidy, meta status and meta dump print rows and totals
+   └─ Plan::Each           git, exec, bash, script
          ▼
       execute: run_per_repo
          │                 one place that runs, for text and JSON:
@@ -40,21 +42,25 @@ commands: the command
          │  run            one by one on the terminal, or captured
          │                 with --jobs, --timeout or --json
          │  show           show_text: each result as soon as it is its turn
-         │                 show_json: one array at the end
-         │  remember       where it failed, for --failed
-         │  end            show_text: list the failures
+         ▼
+      flow: remember       where it failed, for --failed
+         ▼
+      print: end           show_text: list the failures
+         │                 show_json: one array with all results
          ▼
       exit status          1 if a command failed or a repository cannot be read
 ```
 
+`flow.rs` is the only place that calls these parts, and none of them calls another. A command never searches or runs something in each repository by itself: it returns a `Plan`, and the flow does the rest.
+
 Not every command takes all steps:
 
-- `git`, `exec`, `bash` and `script` differ only in the command they build. Each passes a closure to `run_per_repo`, which returns the command as it is shown and the one to run. With `--dry-run`, `run_per_repo` shows the commands, but does not run or remember anything.
+- `git`, `exec`, `bash` and `script` differ only in the command they build. Each returns a `Plan::Each` with a closure, which returns the command as it is shown and the one to run. With `--dry-run`, the commands are shown, but nothing is run or remembered.
 - `--fetch` is only for `list`, `tidy` and `meta status`. It prints a note before it starts, except with `--json`.
 - `meta` gets its repositories from the metafile, and filters them with `matching` in `commands/meta/mod.rs`. Only `meta status` and `meta dump` search too. `meta status` also fetches in recorded repositories that the search does not find, for example because they are too deep.
-- `run`, `completion`, `man` and `help` do not look for repositories.
+- `run`, `completion`, `man` and `help` do not look for repositories, and neither do the other subcommands of `meta`. Their plan is `Direct`.
 
-A repository that cannot be read does not stop the others. `find_repos` returns it separately, with the reason, and the command decides what to do: `list` warns, and `run_per_repo` counts it as failed.
+A repository that cannot be read does not stop the others. `find_repos` returns it separately, with the reason, and who gets it decides what to do: `list` warns, and `execute` counts it as failed.
 
 ### Where it can stop
 
@@ -79,15 +85,15 @@ After the command line is read, nothing else ends the program: a command returns
 
 | Directory in `src` | What it does |
 | --- | --- |
-| `flow.rs` | The way of a command through the program: receive the request, validate it, and call the command. `main.rs` only prepares the process, prints a `Stop` and sets the exit status. |
+| `flow.rs` | The way of a command through the program: receive the request, validate it, ask the command for its plan, and then search and run what it needs. It also remembers failures for `--failed`. `main.rs` only prepares the process, prints a `Stop` and sets the exit status. |
 | `validate` | Turns a `Request` into a `Checked`, or refuses it. `mod.rs` knows what each command uses, and makes `Search`, `View` and `HowToRun` from the common options, `selection.rs` checks the filter and the sort order, and `meta.rs` options that do not go together. |
 | `cli` | The commands in `mod.rs` and their options in `args`, defined with [clap](https://docs.rs/clap). `parse.rs` returns a `Request`: it reads the arguments, if needed more than once, as a saved command or the defaults for one command change them. `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
-| `find` | Finds the repositories for a command, with `find_repos`. `fetch.rs` is for `--fetch`. |
-| `commands` | The commands, one file or directory for each. `script` runs a file as it is with `raw.rs`, or with its placeholders filled in with `processed.rs`. `help` has the topics of `gitter help`. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). `exec/shell_code.rs` finds the code among the arguments of a shell. |
+| `find` | Finds the repositories for a command, with `find_repos`, which returns a `Found`. `fetch.rs` is for `--fetch`. |
+| `commands` | The commands, one file or directory for each. `plan` in `mod.rs` chooses one, and returns its `Plan`. `script` runs a file as it is with `raw.rs`, or with its placeholders filled in with `processed.rs`. `help` has the topics of `gitter help`. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). `exec/shell_code.rs` finds the code among the arguments of a shell. |
 | `execute` | Runs a command in each repository, with `run_per_repo`, for `git`, `exec`, `bash` and `script`. It tells a `Show` what happens, and prints nothing itself. |
 | `print` | What commands print: lines, a tree, details or JSON about repositories, and in `report.rs` the rows and totals of `tidy`, `meta` and of failures. `notes.rs` says why there is nothing to show, and `show_text.rs` and `show_json.rs` are the two kinds of `Show`, for the results of a command. |
 | `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/check.rs` looks for mistakes in it for `gitter run --check`. `cli/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
-| `contract.rs` | The types that these parts exchange: `Request` and `Checked`, and what is in it: `Search` says where to look for repositories and which to take, `View` how the output looks, and `HowToRun` how to run something in each. `Show` is how `execute` tells `print` what happens. Also how a command ends: `Outcome` if it did its work, and `Stop` if it cannot go on. |
+| `contract.rs` | The types that these parts exchange: `Request` and `Checked`, and what is in it: `Search` says where to look for repositories and which to take, `View` how the output looks, and `HowToRun` how to run something in each. `Plan` is what a command needs, and `Found` what the search found. `Show` is how `execute` tells `print` what happens. Also how a command ends: `Outcome` if it did its work, and `Stop` if it cannot go on. |
 | `failed.rs` | Remembers where the last command failed, for `--failed`. |
 | `workspace` | The repositories of a directory. `find_repo_dirs.rs` finds them, and `ignore.rs` reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. `Repositories` has the details of all of them, `filter` those that match, and `sort.rs` the sort orders. |
 | `repository` | One repository. `Properties` has its details. It does not print them: that is in `print`. `helper` reads each detail with [git2](https://docs.rs/git2), and `units.rs` has sizes, ages and durations as text. |
@@ -99,7 +105,7 @@ After the command line is read, nothing else ends the program: a command returns
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it. For the metafile and `failed.rs`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
 
-The parts depend on each other in one direction. `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print`, and then `contract.rs`. The others do not use any of these. Only a unit test in `config` does, to compare the example files with the options. Of `cli`, `validate` and `contract.rs` use only the options in `cli/args`, and `find`, `execute` and `print` do not use the command line at all. `execute` uses neither `find` nor `print`. Below that, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round: `tests/integration/layout_tests.rs` has the order of all parts, and checks it.
+The parts depend on each other in one direction. `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print`, and then `contract.rs`. The others do not use any of these. Only a unit test in `config` does, to compare the example files with the options. Of `cli`, `validate` and `contract.rs` use only the options in `cli/args`, and `find`, `execute` and `print` do not use the command line at all. No stage uses another: `commands`, `find` and `execute` only meet in `flow.rs`, and `execute` does not use `print` either. Below that, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round: `tests/integration/layout_tests.rs` has the order of all parts, and checks it.
 
 ## Things to know
 
@@ -117,7 +123,7 @@ If `gitter` or a library panics while it reads a repository, `or_crashed` in `cr
 
 Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout` or `--json`, `run_parallel` captures the output, and passes it on in the order of the repositories, as soon as all before it are done.
 
-Both ways are in `run_per_repo`, for text and for JSON. It decides what runs and what counts as failed, remembers that for `--failed`, and returns the outcome. What it looks like is in `show_text.rs` and `show_json.rs`, which get the results through the trait `Show`.
+Both ways are in `run_per_repo`, for text and for JSON. It decides what runs and what counts as failed, and returns the results. `flow.rs` remembers them for `--failed` before it prints the end, as with `| head`, printing can end the program. What it looks like is in `show_text.rs` and `show_json.rs`, which get the results through the trait `Show`.
 
 ### Values never become code
 

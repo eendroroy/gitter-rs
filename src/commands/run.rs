@@ -10,8 +10,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
-/// Lists the saved commands, or creates or checks a configuration file. With a name, `parse_args` has already
-/// put in what it stands for.
+/// Lists the saved commands, or creates or checks a configuration file. With a name, `cli` has
+/// already put in what it stands for.
 pub fn run(args: &RunArgs, dry_run: bool) -> Result<Outcome, Stop> {
     if args.init {
         return create(args.local, dry_run);

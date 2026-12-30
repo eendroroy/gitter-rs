@@ -1,36 +1,22 @@
 use super::fetch::fetch;
-use crate::contract::{Search, Selection, Stop};
+use crate::contract::{Found, Search, Selection, Stop};
 use crate::eprintln;
 use crate::failed::last_failed;
 use crate::meta::store;
 use crate::placeholder::processor::needed_for;
-use crate::print::{warn_undecided, warn_unknown_placeholders};
+use crate::print::warn_unknown_placeholders;
 use crate::print_warn;
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
 use crate::style::tip;
 use crate::workspace::find_repo_dirs::{Unopened, find_repo_dirs, open_directory};
-use crate::workspace::repositories::{Labels, Repositories, Unreadable};
+use crate::workspace::repositories::{Labels, Repositories};
 use std::path::{Path, PathBuf};
 
-/// Finds the repositories, and warns about each for which the filter cannot be checked.
-pub async fn find_repos(search: &Search) -> Result<Repositories, Stop> {
-    let repos = find(search).await?;
-    for Unreadable { props, reason } in &repos.undecided {
-        warn_undecided(&props.shown_repo(), reason);
-    }
-    Ok(repos)
-}
-
-/// The absolute path of the directory in which to search.
-pub fn directory(path: &Path) -> Result<PathBuf, Stop> {
-    open_directory(path).map_err(Stop::failed)
-}
-
-/// `find_repos` that leaves it to the caller to tell which repositories are `undecided`.
-pub async fn find(search: &Search) -> Result<Repositories, Stop> {
+/// Finds the repositories. It leaves it to the caller to tell which of them are `undecided`.
+pub async fn find_repos(search: Search) -> Result<Found, Stop> {
     let Selection { filter, sort, reverse } = &search.selection;
-    let base_path = directory(&search.directory)?;
+    let base_path = open_directory(&search.directory).map_err(Stop::failed)?;
     let found = find_repo_dirs(&base_path, search.max_depth, search.worktrees);
     let found = found.map_err(Stop::failed)?;
     warn_unopened(&found.unopened, &base_path);
@@ -56,7 +42,7 @@ pub async fn find(search: &Search) -> Result<Repositories, Stop> {
 
     repos.sort(sort, *reverse);
     repos.compute_lengths();
-    Ok(repos)
+    Ok(Found { base: base_path, repos, search })
 }
 
 /// Only a warning, as nobody knows whether there are repositories in them.

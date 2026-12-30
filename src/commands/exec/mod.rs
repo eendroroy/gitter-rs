@@ -3,13 +3,11 @@
 mod shell_code;
 
 use crate::cli::ExecArgs;
-use crate::contract::{HowToRun, Outcome, Search, Stop, View};
-use crate::execute::run_per_repo;
-use crate::find::find_repos;
+use crate::contract::{Plan, Search, View};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::render_args::render_template_args;
 use crate::placeholder::shell::render_shell_args;
-use crate::print::{needed_for_info, show};
+use crate::print::needed_for_info;
 use crate::program::command;
 use crate::style::command_line;
 use shell_code::shell_code;
@@ -23,13 +21,7 @@ fn program_args(command: &[String], escaped: bool) -> &[String] {
     }
 }
 
-pub async fn exec(
-    search: Search,
-    view: &View,
-    how: &HowToRun,
-    opts: &ExecArgs,
-    escaped: bool,
-) -> Result<Outcome, Stop> {
+pub fn exec<'a>(search: Search, view: &View, opts: &'a ExecArgs, escaped: bool) -> Plan<'a> {
     let bin = &opts.command[0];
     let program_args = program_args(&opts.command, escaped);
     let args_template = program_args.join(" ");
@@ -37,11 +29,9 @@ pub async fn exec(
         needed: needed_for_info(view) | needed_for(&args_template),
         ..search
     };
-    let repos = find_repos(&search).await?;
     let shell_code = shell_code(bin, program_args);
 
-    let mut show = show(&search, view, how, &repos);
-    run_per_repo(&search, how, &repos, show.as_mut(), |status| {
+    Plan::each(search, move |status| {
         let shown = render_template_args(program_args, &status.without_passwords());
         let shown = command_line(bin, &shown);
         let command = match &shell_code {

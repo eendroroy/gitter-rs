@@ -75,7 +75,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | --- | --- |
 | Options and commands | `cli` |
 | Mistakes that the command line alone shows, if clap cannot check it | `validate` |
-| The order of the steps, from the arguments to the outcome | `flow.rs` |
+| The order of the steps, from the arguments to the outcome. Not what a single command does | `flow.rs` |
 | What a command does, step by step | `commands/<command>.rs` |
 | How commands find their repositories | `find` |
 | How commands run something in each repository | `execute` |
@@ -96,7 +96,7 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | Macros that print | `macros` |
 | Topics of `gitter help` | `commands/help` |
 
-**Dependencies must point one way:** `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print` and `contract.rs`, and the others use none of these. Of `cli`, `validate` and `contract.rs` may use only the options in `cli/args`. Pass in what they need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, or if clap is used outside `cli`, `commands` and `config`. Add a new module there.
+**Dependencies must point one way:** `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print` and `contract.rs`, and the others use none of these. A stage does not use another one: only `flow.rs` calls them. Of `cli`, `validate` and `contract.rs` may use only the options in `cli/args`. Pass in what they need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, or if clap is used outside `cli`, `commands` and `config`. Add a new module there.
 
 A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and which outcome that is.
 
@@ -181,7 +181,7 @@ A constant or type for only one function may stand right before it. Code for one
 
 ## How a command is built
 
-Every command has three parts, and `flow.rs` connects them without logic of its own:
+Every command has three parts:
 
 ```text
 cli/args/tidy_args.rs                TidyArgs       what can be written on the command line
@@ -189,37 +189,33 @@ cli/args/mod.rs                      GitterCommand  the name of the command, and
 commands/tidy.rs                     tidy()         what it does
 ```
 
-The function takes only what it needs of these, always in this order: `Search` says where to look for repositories, `View` how the output looks, and `HowToRun` how to run something. It takes `Search` by value to add what it needs itself: the details to read, and what to fetch. A command that does not search gets the directory in place of it. Only make it `async` if it awaits something, such as `find_repos`. It returns `Result<Outcome, Stop>`: `Good` or `Problems` if it did its work, and a `Stop` if it cannot go on.
+The function does not search or run anything in the repositories. It returns a `Plan`, which says what it needs, and `flow.rs` does it. `plan` in `commands/mod.rs` connects the command to its function.
+
+It takes only what it needs of these, always in this order: `Search` says where to look for repositories, and `View` how the output looks. It takes `Search` by value to add what it needs itself: the details to read, and what to fetch. If something can go wrong before the search, such as reading a script, it returns `Result<Plan, Stop>`. The plan borrows the options and the `View`, so nothing has to be cloned.
 
 ```rust
-// Reads repositories.
-pub async fn list(search: Search, view: &View, args: &ListArgs)
+// Works on what the search finds.
+pub fn list<'a>(search: Search, view: &'a View, args: &'a ListArgs) -> Plan<'a>
 // Runs something in each.
-pub async fn git(search: Search, view: &View, how: &HowToRun, args: &GitArgs)
-// A subcommand of meta.
-pub async fn status(search: Search, view: &View, file: &Path, args: &MetaStatusArgs)
+pub fn git<'a>(search: Search, view: &View, args: &'a GitArgs) -> Plan<'a>
+// A subcommand of meta, which reads the metafile before the search.
+pub fn dump<'a>(search: Search, view: &'a View, file: PathBuf, args: &'a MetaDumpArgs) -> Result<Plan<'a>, Stop>
 ```
+
+The work of a command ends with `Result<Outcome, Stop>`: `Good` or `Problems` if it did its work, and a `Stop` if it cannot go on.
 
 ### Three kinds of command
 
-**It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the outcome. Do not write another loop that runs commands. How the results look is in `show_text.rs` and `show_json.rs`: they must not decide what runs or what counts as failed.
+**`Plan::each`: it runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to the flow and `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the outcome. Do not write another loop that runs commands. How the results look is in `show_text.rs` and `show_json.rs`: they must not decide what runs or what counts as failed.
 
 ```rust
-pub async fn git(
-    search: Search,
-    view: &View,
-    how: &HowToRun,
-    args: &GitArgs,
-) -> Result<Outcome, Stop> {
+pub fn git<'a>(search: Search, view: &View, args: &'a GitArgs) -> Plan<'a> {
     let args_template = args.args.join(" ");
     let search = Search {
         needed: needed_for_info(view) | needed_for(&args_template),
         ..search
     };
-    let repos = find_repos(&search).await?;
-
-    let mut show = show(&search, view, how, &repos);
-    run_per_repo(&search, how, &repos, show.as_mut(), |status| {
+    Plan::each(search, move |status| {
         let shown = render_template_args(&args.args, &status.without_passwords());
         let shown = command_line("git", &shown);
         let args = render_template_args(&args.args, status);
@@ -232,21 +228,23 @@ pub async fn git(
 
 The line that is shown is built without passwords, but the command needs the real address. The joined text only serves to find placeholders. The arguments must stay a list, as joining and splitting breaks those with spaces.
 
-**It shows or changes something for each repository**, like `tidy` and `meta`, and prints rows with `Report`. The [next part](#add-a-command) builds one.
+**`Plan::search`: it shows or changes something for each repository**, like `list`, `tidy`, `meta status` and `meta dump`. Except for `list`, they print rows with `Report`. The [next part](#add-a-command) builds one.
 
-**It does not look for repositories**, like `completion`, `man` and `help`. It must also work if the configuration file has a mistake, so it uses `command_without_config`.
+**`Plan::direct`: it does not look for repositories**, like `completion`, `man`, `help` and most subcommands of `meta`. Its function does the work and returns the outcome, and `plan` wraps it. Only make it `async` if it awaits something, as `meta sync` does. `completion`, `man` and `help` must also work if the configuration file has a mistake, so they use `command_without_config`.
 
 ### The steps
 
-A command that works on repositories does this, in this order. The [diagram](architecture.md#from-the-command-line-to-the-output) shows what `find_repos` and `run_per_repo` do.
+A command that works on repositories goes through this, in this order. The [diagram](architecture.md#from-the-command-line-to-the-output) shows what `find_repos` and `run_per_repo` do.
 
 1. Before it starts, `validate` refuses a wrong filter or sort order, and options that do not go together. The command gets a `Search` with the checked filter.
-2. `find_repos`: search, filter, read, sort and measure. With a `fetch` in the `Search`, it also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Set `needed` to only the details you use: `Needed::REMOTE`, not `Needed::ALL`.
-3. With `--json`, print and return, without notes or totals.
-4. `note_if_none`, which says why there is nothing.
-5. Do the work, and collect failures.
-6. Print the rows, then the totals with `summary`.
-7. Return `Outcome::of(report.has_problems())`.
+2. The function sets what it needs in the `Search`, and returns a `Plan`. Nothing is printed or changed yet.
+3. The flow calls `find_repos`: search, filter, read, sort and measure. With a `fetch` in the `Search`, it also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Set `needed` to only the details you use: `Needed::REMOTE`, not `Needed::ALL`.
+4. The closure of the plan gets a `Found`, with the repositories and the `Search`. It starts with `warn_all_undecided`, which names those for which the filter cannot be checked.
+5. With `--json`, print and return, without notes or totals.
+6. `note_if_none`, which says why there is nothing.
+7. Do the work, and collect failures.
+8. Print the rows, then the totals with `summary`.
+9. Return `Outcome::of(report.has_problems())`.
 
 ## Add a command
 
@@ -277,17 +275,20 @@ pub struct RemotesArgs {
 ```rust
 use crate::address::without_password;
 use crate::cli::RemotesArgs;
-use crate::contract::{Outcome, Search, Stop, View};
-use crate::find::find_repos;
-use crate::print::{Columns, Mark, Report, note_if_none};
+use crate::contract::{Found, Outcome, Plan, Search, View};
+use crate::print::{Columns, Mark, Report, note_if_none, warn_all_undecided};
 use crate::repository::needed::Needed;
 
-pub async fn remotes(search: Search, view: &View, args: &RemotesArgs) -> Result<Outcome, Stop> {
+pub fn remotes<'a>(search: Search, view: &'a View, args: &'a RemotesArgs) -> Plan<'a> {
     let search = Search { needed: Needed::REMOTE, ..search };
-    let repos = find_repos(&search).await?;
-    note_if_none(&search, &repos);
+    Plan::search(search, move |found| Ok(show_remotes(&found, view, args)))
+}
+
+fn show_remotes(Found { search, repos, .. }: &Found, view: &View, args: &RemotesArgs) -> Outcome {
+    warn_all_undecided(repos);
+    note_if_none(search, repos);
     if repos.props.is_empty() {
-        return Ok(Outcome::Good);
+        return Outcome::Good;
     }
 
     let rows: Vec<_> = repos
@@ -306,7 +307,7 @@ pub async fn remotes(search: Search, view: &View, args: &RemotesArgs) -> Result<
         }
     }
     report.summary("All repositories have a remote.");
-    Ok(Outcome::of(report.has_problems()))
+    Outcome::of(report.has_problems())
 }
 ```
 
@@ -318,10 +319,10 @@ ok       ./two  https://example.com/two.git
 1 ok, 1 missing
 ```
 
-**4. Connect it:** add `mod remotes;` and `pub use remotes::remotes;` to `src/commands/mod.rs`, and to the `match` in `src/flow.rs`. The one in `src/validate/mod.rs` needs it too: here `searched`, as the command looks for repositories.
+**4. Connect it:** add `mod remotes;` and `use remotes::remotes;` to `src/commands/mod.rs`, and the command to the `match` of `plan` there. `src/flow.rs` stays as it is. The `match` in `src/validate/mod.rs` needs it too: here `searched`, as the command looks for repositories.
 
 ```rust
-        GitterCommand::Remotes(args) => remotes(search, view, args).await,
+        GitterCommand::Remotes(args) => remotes(search, view, args),
 ```
 
 **5. Register it.** Neither the compiler nor most tests remind you of these. Only a missing or new `HelpTopic` makes one fail, in `completion_tests.rs`.
@@ -355,7 +356,7 @@ meta/                                the format of the file. It does not know ab
 ```
 
 1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs` and `cli/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
-2. Add `commands/meta/<name>.rs`, with a function that takes `(search, view, file, args)`, or only the directory in place of `search` if it does not use the filter. Add it to the `match` in `mod.rs` there, and to the one in `validate/mod.rs`.
+2. Add `commands/meta/<name>.rs`, with a function that takes `(search, view, file, args)`, or only the directory in place of `search` if it does not use the filter. Add it to the `match` in `mod.rs` there, in a `Plan::direct` unless it searches, and to the one in `validate/mod.rs`.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
 
@@ -509,7 +510,7 @@ For the author, before the pull request, and for the reviewer:
 - [ ] Results are on standard output, the rest on standard error, and the exit status is right.
 - [ ] Code is [where it belongs](#where-code-belongs), and uses only what is below it.
 - [ ] Each new file has [one topic](#files-and-modules) and a name that says it, and only what others need is `pub`.
-- [ ] It uses `find_repos`, `run_per_repo` and `Report` instead of its own versions, and reads only the needed details.
+- [ ] It returns a `Plan` instead of searching or running by itself, prints rows with `Report`, and reads only the needed details.
 - [ ] A new command or option is [registered](#add-a-command) in the help, the hidden options and the defaults.
 - [ ] Text from others cannot become code, an option or a control character.
 - [ ] It works for a repository without commits, without a remote, and with a detached `HEAD`.

@@ -3,12 +3,19 @@ use crate::eprintln;
 use crate::placeholder::processor::unknown_placeholders;
 use crate::print_warn;
 use crate::style::tip;
-use crate::workspace::repositories::Repositories;
+use crate::workspace::repositories::{Repositories, Unreadable};
 use std::path::Path;
 
 /// Nothing is done with a repository if it is not known whether the filter matches.
 pub fn warn_undecided(path: &str, reason: &str) {
     print_warn!("{path} {reason}, so the filter cannot be checked");
+}
+
+/// `warn_undecided` for all repositories that the search could not decide on.
+pub fn warn_all_undecided(repos: &Repositories) {
+    for Unreadable { props, reason } in &repos.undecided {
+        warn_undecided(&props.shown_repo(), reason);
+    }
 }
 
 /// Only for templates. In a command, such text may be meant as it is.

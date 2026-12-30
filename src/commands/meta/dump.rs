@@ -1,45 +1,56 @@
 use super::write;
 use crate::STYLE;
 use crate::cli::MetaDumpArgs;
-use crate::contract::{Outcome, Search, Stop, View};
-use crate::find::{directory, find};
+use crate::contract::{Found, Outcome, Plan, Search, Stop, View};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::print::{Columns, Mark, Report};
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
+use crate::workspace::find_repo_dirs::open_directory;
 use crate::workspace::repositories::Unreadable;
 use std::io::ErrorKind;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-pub async fn dump(
+pub fn dump<'a>(
     search: Search,
-    view: &View,
-    file: &Path,
-    args: &MetaDumpArgs,
-) -> Result<Outcome, Stop> {
-    let base = directory(&search.directory)?;
+    view: &'a View,
+    file: PathBuf,
+    args: &'a MetaDumpArgs,
+) -> Result<Plan<'a>, Stop> {
+    let base = open_directory(&search.directory).map_err(Stop::failed)?;
 
     let (old, mut data) = if args.replace {
         // About to be replaced, so an unreadable file only means that there is nothing to compare.
-        let old = store::load(file).map(|data| data.repos).unwrap_or_default();
+        let old = store::load(&file).map(|data| data.repos).unwrap_or_default();
         (old, MetaFile::default())
     } else {
-        let data = store::load_or_default(file).map_err(Stop::failed)?;
+        let data = store::load_or_default(&file).map_err(Stop::failed)?;
         (data.repos.clone(), data)
     };
     if args.prune {
         data.repos.retain(|meta| !is_gone(&base.join(&meta.path)));
     }
 
-    let mut skipped = Vec::new();
     let search = Search {
-        metafile: Some(file.to_path_buf()),
+        metafile: Some(file.clone()),
         needed: Needed::REMOTE | Needed::BRANCH,
         ..search
     };
-    let found = find(&search).await?;
+    Ok(Plan::search(search, move |found| record(&found, view, &file, args, &old, data)))
+}
+
+/// Adds what was `found` to `data`, and writes it. `old` is what the metafile had before.
+fn record(
+    Found { base, repos: found, .. }: &Found,
+    view: &View,
+    file: &Path,
+    args: &MetaDumpArgs,
+    old: &[Metadata],
+    mut data: MetaFile,
+) -> Result<Outcome, Stop> {
+    let mut skipped = Vec::new();
     for status in found.props.iter() {
-        let Ok(relative) = status.repo_path.strip_prefix(&base) else {
+        let Ok(relative) = status.repo_path.strip_prefix(base) else {
             continue;
         };
         let path = relative.to_string_lossy().to_string();
@@ -75,7 +86,7 @@ pub async fn dump(
         }
     }
     for Unreadable { props, reason } in found.unreadable.iter().chain(&found.undecided) {
-        let Ok(relative) = props.repo_path.strip_prefix(&base) else {
+        let Ok(relative) = props.repo_path.strip_prefix(base) else {
             continue;
         };
         let path = relative.to_string_lossy().to_string();
@@ -108,7 +119,7 @@ pub async fn dump(
         write(file, &data)?;
     }
 
-    let changes = diff(&old, &data.repos);
+    let changes = diff(old, &data.repos);
     let rows = changes
         .iter()
         .map(|(_, meta, _)| (shown_path(&meta.path), meta.branch.as_deref().unwrap_or("-")))

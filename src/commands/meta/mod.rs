@@ -10,9 +10,8 @@ mod sync;
 
 use crate::address::without_password;
 use crate::cli::{MetaArgs, MetaCommand, MetaStatusArgs};
-use crate::contract::{Outcome, Search, Stop, View};
+use crate::contract::{Plan, Search, Stop, View};
 use crate::crash::or_crashed;
-use crate::find;
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
 use crate::print::warn_undecided;
 use crate::print_warn;
@@ -20,34 +19,41 @@ use crate::repository::helper::Remote;
 use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
 use crate::style::{one_line, tip};
+use crate::workspace::find_repo_dirs::open_directory;
 use std::path::Path;
 
-pub async fn meta(search: Search, view: &View, args: &MetaArgs) -> Result<Outcome, Stop> {
-    let directory = &search.directory;
-    let file = &store::resolve(directory, &args.file);
-    match &args.command {
+pub fn meta<'a>(search: Search, view: &'a View, args: &'a MetaArgs) -> Result<Plan<'a>, Stop> {
+    let file = store::resolve(&search.directory, &args.file);
+    Ok(match &args.command {
         None => {
-            status::status(
-                search,
-                view,
-                file,
-                &MetaStatusArgs {
-                    json: args.json,
-                    fetch: args.fetch,
-                },
-            )
-            .await
+            let args = MetaStatusArgs {
+                json: args.json,
+                fetch: args.fetch,
+            };
+            status::status(search, view, file, &args)?
         }
-        Some(MetaCommand::Init(a)) => init::init(view, file, a),
-        Some(MetaCommand::Add(a)) => add::add(directory, view, file, a),
-        Some(MetaCommand::Remove(a)) => remove::remove(directory, view, file, a),
-        Some(MetaCommand::Label(a)) => label::label(&search, view, file, a, true),
-        Some(MetaCommand::Unlabel(a)) => label::label(&search, view, file, a, false),
-        Some(MetaCommand::Dump(a)) => dump::dump(search, view, file, a).await,
-        Some(MetaCommand::Sync(a)) => sync::sync(&search, view, file, a).await,
-        Some(MetaCommand::Status(a)) => status::status(search, view, file, a).await,
-        Some(MetaCommand::List(a)) => list::list(&search, view, file, a),
-    }
+        Some(MetaCommand::Status(a)) => status::status(search, view, file, a)?,
+        Some(MetaCommand::Dump(a)) => dump::dump(search, view, file, a)?,
+        Some(MetaCommand::Init(a)) => Plan::direct(async move { init::init(view, &file, a) }),
+        Some(MetaCommand::Add(a)) => {
+            Plan::direct(async move { add::add(&search.directory, view, &file, a) })
+        }
+        Some(MetaCommand::Remove(a)) => {
+            Plan::direct(async move { remove::remove(&search.directory, view, &file, a) })
+        }
+        Some(MetaCommand::Label(a)) => {
+            Plan::direct(async move { label::label(&search, view, &file, a, true) })
+        }
+        Some(MetaCommand::Unlabel(a)) => {
+            Plan::direct(async move { label::label(&search, view, &file, a, false) })
+        }
+        Some(MetaCommand::List(a)) => {
+            Plan::direct(async move { list::list(&search, view, &file, a) })
+        }
+        Some(MetaCommand::Sync(a)) => {
+            Plan::direct(async move { sync::sync(&search, view, &file, a).await })
+        }
+    })
 }
 
 fn warn(message: impl std::fmt::Display) {
@@ -85,7 +91,7 @@ fn matching(search: &Search, recorded: &[Metadata]) -> Result<Vec<Metadata>, Sto
     let Some(filter) = &search.selection.filter else {
         return Ok(recorded.to_vec());
     };
-    let base = find::directory(&search.directory)?;
+    let base = open_directory(&search.directory).map_err(Stop::failed)?;
     let matches = |meta: &&Metadata| {
         let path = base.join(&meta.path);
         let found = or_crashed(|| match open_if_there(&path)? {
@@ -142,7 +148,7 @@ fn find_recorded(
 /// An absolute path as the metafile has it, relative to the workspace. An error if it leads
 /// somewhere else. The repository does not have to exist.
 fn path_in_workspace(directory: &Path, target: &str) -> Result<String, Stop> {
-    let base = find::directory(directory)?;
+    let base = open_directory(directory).map_err(Stop::failed)?;
     let path = Path::new(target);
     // The workspace can be behind a symbolic link. A repository that is one itself keeps its name,
     // so only the part above it is resolved first.

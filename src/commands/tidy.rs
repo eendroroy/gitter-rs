@@ -1,25 +1,28 @@
 use crate::cli::TidyArgs;
-use crate::contract::{Fetch, Outcome, Search, Stop, View};
+use crate::contract::{Fetch, Found, Outcome, Plan, Search, View};
 use crate::crash::or_crashed;
 use crate::eprintln;
-use crate::find::find_repos;
-use crate::print::{Columns, Mark, Report, note_if_none};
+use crate::print::{Columns, Mark, Report, note_if_none, warn_all_undecided};
 use crate::program::command;
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
 use crate::style::{one_line, reason, show_controls, tip};
 use git2::Repository;
 use std::path::Path;
 
-pub async fn tidy(search: Search, view: &View, args: &TidyArgs) -> Result<Outcome, Stop> {
+pub fn tidy<'a>(search: Search, view: &'a View, args: &'a TidyArgs) -> Plan<'a> {
     let fetch = Fetch {
         args: args.fetch,
         ..Default::default()
     };
     let search = Search { fetch, ..search };
-    let repos = find_repos(&search).await?;
-    note_if_none(&search, &repos);
+    Plan::search(search, move |found| Ok(tidy_found(&found, view, args)))
+}
+
+fn tidy_found(Found { search, repos, .. }: &Found, view: &View, args: &TidyArgs) -> Outcome {
+    warn_all_undecided(repos);
+    note_if_none(search, repos);
     if repos.props.is_empty() && repos.unreadable.is_empty() {
-        return Ok(Outcome::Good);
+        return Outcome::Good;
     }
 
     let found: Vec<_> = repos
@@ -93,7 +96,7 @@ pub async fn tidy(search: Search, view: &View, args: &TidyArgs) -> Result<Outcom
     if to_delete && !args.delete {
         eprintln!("{}", tip("`gitter tidy --delete` deletes them").trim_start_matches('\n'));
     }
-    Ok(Outcome::of(report.has_problems()))
+    Outcome::of(report.has_problems())
 }
 
 /// Long enough to be the only one with this start, also in a large repository.

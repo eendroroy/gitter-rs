@@ -1,13 +1,11 @@
 use super::file::read_script;
 use crate::STYLE;
 use crate::cli::{ScriptArgs, resolve_shell, shell_bin};
-use crate::contract::{HowToRun, Outcome, Search, Stop, View};
-use crate::execute::run_per_repo;
-use crate::find::find_repos;
+use crate::contract::{Plan, Search, Stop, View};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::render_args::render_template_args;
 use crate::placeholder::shell::{quote_powershell, render_shell};
-use crate::print::{needed_for_info, show};
+use crate::print::needed_for_info;
 use crate::program::command;
 use crate::style::command_line;
 
@@ -37,12 +35,11 @@ fn shell_eval_args(bin: &str, script: &str, path: &str, args: &[String]) -> Vec<
     all
 }
 
-pub async fn script_processed(
+pub fn script_processed<'a>(
     search: Search,
     view: &View,
-    how: &HowToRun,
-    scpt: &ScriptArgs,
-) -> Result<Outcome, Stop> {
+    scpt: &'a ScriptArgs,
+) -> Result<Plan<'a>, Stop> {
     let shell = resolve_shell(scpt.shell);
     let bin = shell_bin(shell);
 
@@ -55,10 +52,8 @@ pub async fn script_processed(
         needed: needed_for_info(view) | needed_for(&original) | needed_for(&scpt.args.join(" ")),
         ..search
     };
-    let repos = find_repos(&search).await?;
 
-    let mut show = show(&search, view, how, &repos);
-    run_per_repo(&search, how, &repos, show.as_mut(), |status| {
+    Ok(Plan::each(search, move |status| {
         let (code, env) = render_shell(&original, shell, status);
         let path = script_path.to_string_lossy().into_owned();
         let args = render_template_args(&scpt.args, status);
@@ -74,5 +69,5 @@ pub async fn script_processed(
         env.export(&mut command);
 
         (shown, command)
-    })
+    }))
 }

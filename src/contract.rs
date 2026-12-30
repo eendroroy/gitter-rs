@@ -3,10 +3,13 @@
 use crate::cli::args::{FetchArgs, GitterCommand, HowArgs, OutputArgs, RepoArgs};
 use crate::program::{Finished, Limit};
 use crate::repository::needed::Needed;
+use crate::repository::properties::Properties;
 use crate::workspace::filter::Filter;
+use crate::workspace::repositories::Repositories;
 use std::fmt::Display;
 use std::path::PathBuf;
-use std::process::ExitCode;
+use std::pin::Pin;
+use std::process::{Command, ExitCode};
 
 /// What the user wants, as it was given.
 pub struct Request {
@@ -95,6 +98,49 @@ pub struct HowToRun {
     pub captured: bool,
 }
 
+/// What a command needs to do its work. It does not search or run anything in the repositories by
+/// itself: `flow` does that.
+pub enum Plan<'a> {
+    /// Needs no search.
+    Direct(Work<'a>),
+    /// Works on what the search finds.
+    Search(Search, Then<'a>),
+    /// Runs one command in each repository.
+    Each(Search, Build<'a>),
+}
+
+/// All that the command does. Nothing of it happens before the flow waits for it.
+pub type Work<'a> = Pin<Box<dyn Future<Output = Result<Outcome, Stop>> + 'a>>;
+
+/// What the command does after the search.
+pub type Then<'a> = Box<dyn FnOnce(Found) -> Result<Outcome, Stop> + 'a>;
+
+/// Returns the command for a repository as it is shown, and the one to run.
+pub type Build<'a> = Box<dyn FnMut(&Properties) -> (String, Command) + 'a>;
+
+impl<'a> Plan<'a> {
+    pub fn direct(work: impl Future<Output = Result<Outcome, Stop>> + 'a) -> Self {
+        Plan::Direct(Box::pin(work))
+    }
+
+    pub fn search(search: Search, then: impl FnOnce(Found) -> Result<Outcome, Stop> + 'a) -> Self {
+        Plan::Search(search, Box::new(then))
+    }
+
+    pub fn each(search: Search, build: impl FnMut(&Properties) -> (String, Command) + 'a) -> Self {
+        Plan::Each(search, Box::new(build))
+    }
+}
+
+/// What a search found.
+pub struct Found {
+    /// What it searched for.
+    pub search: Search,
+    /// The absolute path of the directory.
+    pub base: PathBuf,
+    pub repos: Repositories,
+}
+
 /// The command in one repository.
 pub struct Run {
     /// As people see it.
@@ -117,7 +163,7 @@ pub enum State {
 }
 
 /// How the results look. Whatever they look like, `execute` decides what runs, what counts as
-/// failed, and the outcome.
+/// failed, and the outcome. `flow` calls `end`, and `execute` the others.
 pub trait Show {
     /// Right before a command writes to the terminal, or before its `output`. In a dry run, for all
     /// commands.

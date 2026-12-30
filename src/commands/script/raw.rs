@@ -1,32 +1,27 @@
 use super::file::find_script;
 use crate::cli::{ScriptArgs, resolve_shell, shell_bin};
-use crate::contract::{HowToRun, Outcome, Search, Stop, View};
-use crate::execute::run_per_repo;
-use crate::find::find_repos;
+use crate::contract::{Plan, Search, Stop, View};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::render_args::render_template_args;
-use crate::print::{needed_for_info, show};
+use crate::print::needed_for_info;
 use crate::program::command;
 use crate::style::command_line;
 use std::ffi::OsStr;
 
-pub async fn script_raw(
+pub fn script_raw<'a>(
     search: Search,
     view: &View,
-    how: &HowToRun,
-    scripting: &ScriptArgs,
-) -> Result<Outcome, Stop> {
+    scripting: &'a ScriptArgs,
+) -> Result<Plan<'a>, Stop> {
     let script = find_script(&scripting.path)?;
     let search = Search {
         needed: needed_for_info(view) | needed_for(&scripting.args.join(" ")),
         ..search
     };
-    let repos = find_repos(&search).await?;
 
     let bin = shell_bin(resolve_shell(scripting.shell));
 
-    let mut show = show(&search, view, how, &repos);
-    run_per_repo(&search, how, &repos, show.as_mut(), |status| {
+    Ok(Plan::each(search, move |status| {
         let shown = render_template_args(&scripting.args, &status.without_passwords());
         let shown =
             command_line(bin, &[&[script.to_string_lossy().into_owned()], &shown[..]].concat());
@@ -40,5 +35,5 @@ pub async fn script_raw(
         let command = command(bin, args, &status.repo_path);
 
         (shown, command)
-    })
+    }))
 }
