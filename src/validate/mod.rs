@@ -3,9 +3,7 @@
 mod meta;
 mod selection;
 
-use crate::cli::command_line::args::{
-    BoolChoice, GitterCommand, HowArgs, MetaCommand, OutputArgs, RepoArgs,
-};
+use crate::cli::args::{BoolChoice, GitterCommand, HowArgs, MetaCommand, OutputArgs, RepoArgs};
 use crate::contract::{Checked, Fetch, HowToRun, Request, Search, Selection, Stop, View};
 use crate::repository::needed::Needed;
 use meta::{check_add, check_label};

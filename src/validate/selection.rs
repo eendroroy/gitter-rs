@@ -1,4 +1,4 @@
-use crate::cli::command_line::args::RepoArgs;
+use crate::cli::args::RepoArgs;
 use crate::contract::Stop;
 use crate::style::{show_controls, tip};
 use crate::workspace::filter::{Filter, check_filter};

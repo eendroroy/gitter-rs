@@ -14,7 +14,7 @@ pub fn local_example() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::cli::command_line::command_without_config;
+    use crate::cli::command_without_config;
     use crate::config::Config;
     use crate::config::defaults::{DEFAULTS, as_text, take_command_defaults};
     use toml::Value;

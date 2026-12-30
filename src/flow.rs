@@ -1,8 +1,9 @@
 //! The way of a command through the program, from the arguments to the outcome.
 
-use crate::cli::command_line::{GitterCommand, receive};
-use crate::cli::commands::{bash, completion, exec, git, help, list, man, meta, run as saved};
-use crate::cli::commands::{script, tidy};
+use crate::cli::{GitterCommand, receive};
+use crate::commands::{
+    bash, completion, exec, git, help, list, man, meta, run as saved, script, tidy,
+};
 use crate::contract::{Checked, Outcome, Stop};
 use crate::validate::validate;
 use std::ffi::OsString;

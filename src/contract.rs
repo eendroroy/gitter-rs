@@ -1,7 +1,7 @@
 //! The types that the parts of the flow exchange.
 
-use crate::cli::command_line::args::{FetchArgs, GitterCommand, HowArgs, OutputArgs, RepoArgs};
-use crate::program::Limit;
+use crate::cli::args::{FetchArgs, GitterCommand, HowArgs, OutputArgs, RepoArgs};
+use crate::program::{Finished, Limit};
 use crate::repository::needed::Needed;
 use crate::workspace::filter::Filter;
 use std::fmt::Display;
@@ -93,6 +93,42 @@ pub struct HowToRun {
     pub quiet: bool,
     /// Whether the output is collected first. Otherwise, commands use the terminal directly.
     pub captured: bool,
+}
+
+/// The command in one repository.
+pub struct Run {
+    /// As people see it.
+    pub shown: String,
+    pub state: State,
+}
+
+impl Run {
+    pub fn succeeded(&self) -> bool {
+        matches!(self.state, State::Ok)
+    }
+}
+
+pub enum State {
+    Ok,
+    /// With the reason.
+    Failed(String),
+    /// It did not run, because of `--fail-fast` or `--dry-run`.
+    Skipped,
+}
+
+/// How the results look. Whatever they look like, `execute` decides what runs, what counts as
+/// failed, and the outcome.
+pub trait Show {
+    /// Right before a command writes to the terminal, or before its `output`. In a dry run, for all
+    /// commands.
+    fn header(&mut self, index: usize, shown: &str);
+
+    /// What a command printed, if it did not write to the terminal. In the order of the
+    /// repositories.
+    fn output(&mut self, index: usize, finished: Finished);
+
+    /// Once, after all others, with a run for each repository that can be read.
+    fn end(&mut self, runs: &[Run]);
 }
 
 /// How a command ended that did its work.

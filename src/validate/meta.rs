@@ -1,6 +1,6 @@
 //! Options of `gitter meta` that do not fit together, where clap cannot check it.
 
-use crate::cli::command_line::args::{MetaAddArgs, MetaLabelArgs, RepoArgs};
+use crate::cli::args::{MetaAddArgs, MetaLabelArgs, RepoArgs};
 use crate::contract::Stop;
 use crate::style::tip;
 

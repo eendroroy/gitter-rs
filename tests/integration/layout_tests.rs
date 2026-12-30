@@ -7,14 +7,14 @@ use std::path::{Path, PathBuf};
 /// The parts of `src`, from top to bottom. Each may only use those below it.
 const PARTS: [&str; 21] = [
     "flow",
-    "cli::commands",
-    "cli::execute",
-    "cli::find",
-    "cli::print",
+    "commands",
+    "find",
+    "execute",
+    "print",
     "validate",
-    "cli::command_line",
+    "cli",
     "contract",
-    "cli::command_line::args",
+    "cli::args",
     "failed",
     "config",
     "workspace",
@@ -70,14 +70,14 @@ fn sources() -> Vec<(PathBuf, String)> {
         .collect()
 }
 
-/// The module of a file, such as `cli::find::fetch`.
+/// The module of a file, such as `find::fetch`.
 fn module(file: &Path) -> String {
     let names = file.with_extension("");
     let names = names.iter().map(|name| name.to_str().unwrap()).filter(|name| *name != "mod");
     names.collect::<Vec<_>>().join("::")
 }
 
-/// The place in `PARTS` of the part that a path such as `cli::find::fetch` is in. If one part is in
+/// The place in `PARTS` of the part that a path such as `find::fetch` is in. If one part is in
 /// another, the inner one counts.
 fn part(path: &str) -> Option<usize> {
     let has = |part: &str| {
@@ -90,7 +90,7 @@ fn part(path: &str) -> Option<usize> {
 }
 
 /// The paths in `code` that start with `crate` or `super`, from the root of the crate. Of a list,
-/// such as `crate::cli::{find, print}`, each entry counts.
+/// such as `crate::print::{Mark, Report}`, each entry counts.
 fn used(code: &str, module: &str) -> Vec<String> {
     let path =
         Regex::new(r"\b(crate|(?:super::)*super)::((?:\w+::)*)(?:(\w+)|\{([^}]*)\})").unwrap();
@@ -115,16 +115,16 @@ fn each_part_only_uses_those_below_it() {
     let mut problems = Vec::new();
     for (file, code) in sources() {
         let module = module(&file);
-        if ["main", "cli"].contains(&module.as_str()) {
-            continue; // They only list and connect the parts.
+        if module == "main" {
+            continue; // It only lists the parts, and calls the flow.
         }
         let Some(own) = part(&module) else {
             problems.push(format!("src/{}: add its module to PARTS", file.display()));
             continue;
         };
         for path in used(&code, &module) {
-            let first = path.split("::").next().unwrap_or_default();
-            if FOR_ALL.contains(&first) {
+            // Only the macro, not what is in the module `print`.
+            if FOR_ALL.contains(&path.as_str()) {
                 continue;
             }
             match part(&path) {
@@ -152,14 +152,13 @@ fn only_the_first_stages_know_the_common_options() {
     for (file, code) in sources() {
         let module = module(&file);
         let is_in = |parts: &[&str]| parts.iter().any(|name| part(&module) == part(name));
-        let knows_them =
-            is_in(&["validate", "contract", "cli::command_line", "cli::command_line::args"]);
+        let knows_them = is_in(&["validate", "contract", "cli", "cli::args"]);
         if !knows_them && let Some(found) = common.find(&code) {
             problems.push(format!("src/{}: {}", file.display(), found.as_str()));
         }
-        if is_in(&["cli::find", "cli::execute", "cli::print"]) {
+        if is_in(&["find", "execute", "print"]) {
             let paths = used(&code, &module).into_iter();
-            let paths = paths.filter(|path| path.starts_with("cli::command_line"));
+            let paths = paths.filter(|path| path.starts_with("cli::"));
             problems.extend(paths.map(|path| format!("src/{}: {path}", file.display())));
         }
     }
@@ -168,11 +167,11 @@ fn only_the_first_stages_know_the_common_options() {
 
 /// Others only need the names of the shells, which clap_complete has as an enum.
 #[test]
-fn only_the_command_line_and_the_configuration_use_clap() {
+fn only_the_command_line_the_commands_and_the_configuration_use_clap() {
     let clap = Regex::new(r"\bclap(_\w+)?::(\w+)").unwrap();
     let mut problems = Vec::new();
     for (file, code) in sources() {
-        if file.starts_with("cli") || file.starts_with("config") {
+        if ["cli", "commands", "config"].iter().any(|part| file.starts_with(part)) {
             continue;
         }
         let found = clap.find_iter(&code).map(|found| found.as_str());
@@ -180,24 +179,22 @@ fn only_the_command_line_and_the_configuration_use_clap() {
             problems.push(format!("src/{}: {name}", file.display()));
         }
     }
-    assert!(problems.is_empty(), "clap outside `cli` and `config`:\n{}", problems.join("\n"));
+    assert!(
+        problems.is_empty(),
+        "clap outside `cli`, `commands` and `config`:\n{}",
+        problems.join("\n")
+    );
 }
 
 #[test]
 fn paths_are_found_in_each_form() {
     let code = "use crate::style::tip;\nuse super::super::print::{Mark, Report};\n\
                 use crate::{\n    eprintln, println,\n};\nlet x = super::fetch::fetch();";
-    let expected = [
-        "style::tip",
-        "cli::print::Mark",
-        "cli::print::Report",
-        "eprintln",
-        "println",
-        "cli::find::fetch::fetch",
-    ];
-    assert_eq!(used(code, "cli::find::find_repos"), expected);
-    assert_eq!(part("cli::find::fetch"), part("cli::find"));
-    assert_eq!(part("cli::command_line::args::RepoArgs"), part("cli::command_line::args"));
-    assert_ne!(part("cli::command_line::args"), part("cli::command_line"));
+    let expected =
+        ["style::tip", "print::Mark", "print::Report", "eprintln", "println", "find::fetch::fetch"];
+    assert_eq!(used(code, "find::find_repos"), expected);
+    assert_eq!(part("find::fetch"), part("find"));
+    assert_eq!(part("cli::args::RepoArgs"), part("cli::args"));
+    assert_ne!(part("cli::args"), part("cli"));
     assert_eq!(part("metadata"), None);
 }

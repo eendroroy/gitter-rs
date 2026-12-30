@@ -2,13 +2,17 @@
 mod placeholder;
 mod address;
 mod cli;
+mod commands;
 mod config;
 mod contract;
 mod crash;
+mod execute;
 mod failed;
+mod find;
 mod flow;
 mod macros;
 mod meta;
+mod print;
 mod program;
 mod replace;
 mod repository;
