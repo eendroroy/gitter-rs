@@ -35,4 +35,5 @@ New here? Read [getting started](getting-started.md). It takes five minutes.
 
 - [Contributing](../CONTRIBUTING.md): the setup, the checks and pull requests
 - [Architecture](architecture.md): how the code is organized
-- [Code guide](code-guide.md): the rules for new code, and how to add a command
+- [Code guide](code-guide.md): the rules for new code
+- [Develop a new command](new-command.md): step by step, and which logic goes where

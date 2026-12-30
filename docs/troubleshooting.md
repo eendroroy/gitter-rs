@@ -5,7 +5,7 @@
 | About | Problems |
 | --- | --- |
 | Finding repositories | [One is not listed](#a-repository-is-not-listed), [none matches the filter](#no-repositories-match-the-filter), [`gitter ls` is slow](#gitter-ls-is-slow) |
-| Running commands | [An option does nothing](#an-option-does-nothing-or-git-complains-about-it), [`pull` fails](#pull-fails-in-some-repositories), [status 1](#the-exit-status-is-1-but-nothing-seems-wrong), [`--jobs`](#commands-behave-differently-with---jobs), [not started](#not-started-no-such-file-or-directory), [placeholders](#a-placeholder-stays-as-it-is) |
+| Running commands | [An option does nothing](#an-option-does-nothing-or-git-complains-about-it), [`pull` fails](#pull-fails-in-some-repositories), [status 1](#the-exit-status-is-1-but-nothing-seems-wrong), [`--jobs`](#commands-behave-differently-with---jobs), [Ctrl-C takes long](#gitter-does-not-end-at-once-after-ctrl-c), [not started](#not-started-no-such-file-or-directory), [placeholders](#a-placeholder-stays-as-it-is) |
 | Configuration | [A setting does nothing](#a-setting-in-the-configuration-file-does-nothing), [something I did not ask for](#a-command-does-something-that-i-did-not-ask-for), [`invalid configuration`](#every-command-says-invalid-configuration) |
 | The metafile | [It is not found](#gitter-meta-finds-no-metafile), [`sync` does not update](#sync-does-not-update-a-repository), [`sync` cannot sign in](#sync-cannot-sign-in) |
 | Shell | [The Tab key](#the-tab-key-completes-nothing-or-not-my-saved-commands), [`man`](#man-gitter-finds-no-page) |
@@ -72,6 +72,10 @@ See [exit status](running.md#exit-status).
 ### Commands behave differently with `--jobs`
 
 With `--jobs`, commands get no input and do not write to the terminal directly. So they cannot ask for a password, and most leave out colors and progress bars. Run them without `--jobs`, use an SSH agent or a Git credential helper, or turn on the colors of the program: `gitter -j8 -- -c color.ui=always status`.
+
+### `gitter` does not end at once after Ctrl-C
+
+`Waiting for 2 programs to end` means that commands are still cleaning up, or ignore Ctrl-C. `gitter` waits for them, so that nothing goes on without it. Press Ctrl-C again to stop them now. See [how long it waits](running.md#stop-gitter).
 
 ### `not started: No such file or directory`
 

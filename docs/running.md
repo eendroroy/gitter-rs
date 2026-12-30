@@ -181,6 +181,7 @@ Good to know:
 - **One failure is enough.** `git`, `exec`, `bash` and `script` run in all selected repositories, and exit with status 1 if the command failed or could not be started in any of them.
 - **A status can be an answer.** `grep` without a match and `git diff --quiet` with changes also end with status 1, and so count as failed. If that is fine, say so: `gitter bash 'grep -rn TODO src || true'`.
 - **No repositories is not a failure.** If none is found, or none matches the filter, `gitter` says so on standard error and exits with status 0.
+- **Wrong options come first.** If the filter is invalid and the script does not exist, `gitter` reports the filter, with status 2. It has not looked for the script yet.
 - **A dry run** does not run the command, so it reports no failures of commands.
 - **For `meta status` and `meta sync`**, see [what counts as a problem](metafile.md#what-the-rows-mean).
 

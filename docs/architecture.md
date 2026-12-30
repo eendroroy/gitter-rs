@@ -2,7 +2,7 @@
 
 # Architecture
 
-How the code of `gitter` is organized, for people who want to change it. For setting up and for the checks to run, see the [contributing guide](../CONTRIBUTING.md). For the rules to follow in new code, and how to add a command, see the [code guide](code-guide.md).
+How the code of `gitter` is organized, for people who want to change it. For setting up and for the checks to run, see the [contributing guide](../CONTRIBUTING.md). For the rules to follow in new code, see the [code guide](code-guide.md), and to add a command, [develop a new command](new-command.md).
 
 ## From the command line to the output
 
@@ -73,11 +73,12 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | 1 | `script` | The script cannot be read |
 | 1 | `run --init`, `man --write` | A file cannot be written |
 | 1 | `println!` | The output cannot be written |
+| The signal | `program/stop.rs` | Ctrl-C, `kill` and other signals, once all commands have ended |
 | 1 | The end of a command | Something failed in a repository, or `meta status` or `run --check` found a problem |
 
 `validate` checks what the request alone can tell, and only what the command uses. So a mistake in the command line is reported before one in a file, and before anything is done.
 
-After the command line is read, nothing else ends the program: a command returns a `Stop`, with the message and the status, or an `Outcome`. Both are in `contract.rs`. `main.rs` prints the message and ends with the status. The exceptions are `println!`, and `help`, for which clap prints and exits.
+After the command line is read, nothing else ends the program: a command returns a `Stop`, with the message and the status, or an `Outcome`. Both are in `contract.rs`. `main.rs` prints the message and ends with the status. The exceptions are `println!`, `help`, for which clap prints and exits, and a signal. `tests/integration/layout_tests.rs` checks that no other code calls `process::exit`.
 
 `find_repos` stops before it fetches or reads a repository, so a mistake costs no time. [Exit status](running.md#exit-status) explains it to users.
 

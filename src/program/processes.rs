@@ -47,7 +47,9 @@ fn parse_stat(text: &str) -> Option<Process> {
 }
 
 fn from_ps() -> Option<Vec<Process>> {
-    let mut ps = Command::new("ps");
+    // With its path: for each directory of `PATH` without it, macOS starts a copy of gitter that ends
+    // at once, and the next list could still have it.
+    let mut ps = Command::new("/bin/ps");
     for column in ["pid=", "ppid=", "pgid=", "stat=", "lstart="] {
         ps.args(["-o", column]);
     }

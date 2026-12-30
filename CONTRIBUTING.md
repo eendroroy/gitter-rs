@@ -23,7 +23,7 @@ git checkout development
 cargo build
 ```
 
-The program is then at `target/debug/gitter`. To find your way in the code, read about its [architecture](docs/architecture.md). The [code guide](docs/code-guide.md) has the rules for new code, and shows how to add a command.
+The program is then at `target/debug/gitter`. To find your way in the code, read about its [architecture](docs/architecture.md). The [code guide](docs/code-guide.md) has the rules for new code, and [develop a new command](docs/new-command.md) shows how to add one, step by step.
 
 ## Making a change
 
@@ -72,7 +72,7 @@ git ls-remote --tags --sort=-version:refname https://github.com/actions/checkout
 
 If a version is there twice, take the commit of the line that ends in `^{}`. Read what has changed, and then replace the commit and the version in the comment. `dtolnay/rust-toolchain` has no versions for this: take the newest commit of its `master` branch, as those of `stable` can be deleted.
 
-The man pages come from the same text as `--help`, in `src/cli`. To see them after a change, write them to `artifacts`, which Git ignores:
+The man pages come from the same text as `--help`: the comments of the options in `src/cli/args`. To see them after a change, write them to `artifacts`, which Git ignores:
 
 ```bash
 cargo run -- man --write artifacts/man/man1 --force

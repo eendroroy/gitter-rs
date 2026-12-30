@@ -98,6 +98,8 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 
 **Dependencies must point one way:** `flow.rs` is at the top. Below it are the stages `cli`, `validate`, `commands`, `find` and `execute`, then `print` and `contract.rs`, and the others use none of these. A stage must not use another one: only `flow.rs` calls them. All it may use of `cli` are the options in `cli/args`. Only `completion`, `help`, `man` and `run` may use more, as the command line is their topic. Pass in what the others need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, if a stage uses another, if something ends the program that [may not](#errors), or if clap is used outside `cli`, `commands` and `config`. Add a new module there.
 
+For the logic of a new command, [this table](new-command.md#2-decide-where-the-logic-goes) asks the right questions.
+
 A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and which outcome that is.
 
 ## Files and modules
@@ -228,7 +230,7 @@ pub fn git<'a>(search: Search, view: &View, args: &'a GitArgs) -> Plan<'a> {
 
 The line that is shown is built without passwords, but the command needs the real address. The joined text only serves to find placeholders. The arguments must stay a list, as joining and splitting breaks those with spaces.
 
-**`Plan::search`: it shows or changes something for each repository**, like `list`, `tidy`, `meta status` and `meta dump`. Except for `list`, they print rows with `Report`. The [next part](#add-a-command) builds one.
+**`Plan::search`: it shows or changes something for each repository**, like `list`, `tidy`, `meta status` and `meta dump`. Except for `list`, they print rows with `Report`. The [guide for a new command](new-command.md#5-write-the-command) builds one.
 
 **`Plan::direct`: it does not look for repositories**, like `completion`, `man`, `help` and most subcommands of `meta`. Its function does the work and returns the outcome, and `plan` wraps it. Only make it `async` if it awaits something, as `meta sync` does. `completion`, `man` and `help` must also work if the configuration file has a mistake, so they use `command_without_config`.
 
@@ -248,97 +250,7 @@ A command that works on repositories goes through this, in this order. The [diag
 
 ## Add a command
 
-The example is `gitter remotes`, which shows the remote of each repository. It is not part of `gitter`.
-
-**1. Options:** `src/cli/args/remotes_args.rs`
-
-```rust
-use clap::Args;
-
-#[derive(Args, Debug)]
-pub struct RemotesArgs {
-    /// Only the repositories that have no remote
-    #[arg(long)]
-    pub missing: bool,
-}
-```
-
-**2. Name:** add `mod remotes_args;` and `pub use remotes_args::RemotesArgs;` to `args/mod.rs` there. In `GitterCommand`, which is in the same file, add:
-
-```rust
-    /// Show the remote of each repository
-    Remotes(RemotesArgs),
-```
-
-**3. Work:** `src/commands/remotes.rs`
-
-```rust
-use crate::address::without_password;
-use crate::cli::args::RemotesArgs;
-use crate::contract::{Found, Outcome, Plan, Search, View};
-use crate::print::{Columns, Mark, Report, note_if_none, warn_all_undecided};
-use crate::repository::needed::Needed;
-
-pub fn remotes<'a>(search: Search, view: &'a View, args: &'a RemotesArgs) -> Plan<'a> {
-    let search = Search { needed: Needed::REMOTE, ..search };
-    Plan::search(search, move |found| Ok(show_remotes(&found, view, args)))
-}
-
-fn show_remotes(Found { search, repos, .. }: &Found, view: &View, args: &RemotesArgs) -> Outcome {
-    warn_all_undecided(repos);
-    note_if_none(search, repos);
-    if repos.props.is_empty() {
-        return Outcome::Good;
-    }
-
-    let rows: Vec<_> = repos
-        .props
-        .iter()
-        .map(|props| (props.shown_repo(), props.remotes.first()))
-        .filter(|(_, remote)| !args.missing || remote.is_none())
-        .collect();
-
-    let columns = Columns::new(view, rows.iter().map(|(path, _)| (path.as_str(), "")));
-    let mut report = Report::new(view, columns, &[Mark::Ok, Mark::Missing], false);
-    for (path, remote) in &rows {
-        match remote {
-            Some(remote) => report.path(Mark::Ok, path, &without_password(&remote.fetch_url)),
-            None => report.path(Mark::Missing, path, "no remote"),
-        }
-    }
-    report.summary("All repositories have a remote.");
-    Outcome::of(report.has_problems())
-}
-```
-
-It prints:
-
-```text
-missing  ./one  no remote
-ok       ./two  https://example.com/two.git
-1 ok, 1 missing
-```
-
-**4. Connect it:** add `mod remotes;` and `use remotes::remotes;` to `src/commands/mod.rs`, and the command to the `match` of `plan` there. `src/flow.rs` stays as it is. The `match` in `src/validate/mod.rs` needs it too: here `searched`, as the command looks for repositories.
-
-```rust
-        GitterCommand::Remotes(args) => remotes(search, view, args),
-```
-
-**5. Register it.** Neither the compiler nor most tests remind you of these. Only a missing or new `HelpTopic` makes one fail, in `completion_tests.rs`.
-
-| File | What to add |
-| --- | --- |
-| `cli/args/help_args.rs` | The command in `HelpTopic`, for `gitter help remotes` |
-| `cli/command.rs` | `hide` the common options that it does not use, here `OUTPUT`. This also refuses them |
-| `config/defaults.rs` | Its options in `COMMAND_DEFAULTS`, if some [can have a default](#add-an-option) |
-| `cli/unused.rs` | Only if it takes `--jobs`, `--dry-run` or `--json` before its name: hand them over in `merge_how`, or they are refused |
-| `cli/defaults.rs` | Only if it has `--fetch`: its name in `FETCHING` |
-| `cli/parse.rs`, `cli/saved.rs` | Only if it does not look for repositories: its name in `Given::read` and `NOT_SAVED` |
-
-**6. Test it.** Add `tests/integration/remotes_tests.rs`, listed in `tests/main.rs`, and the command to the lists in `help_tests.rs`, `completion_tests.rs` and `man_tests.rs`.
-
-**7. Describe it** on the page that fits best, and link it in the [usage guide](README.md). Add a new page only if none does. Add it to [all commands](commands.md) and to the [changelog](../CHANGELOG.md), which also says if it hides a Git alias.
+[Develop a new command](new-command.md) goes through it step by step, with an example that works, and says which logic goes into which module.
 
 ## Add a subcommand
 
@@ -421,7 +333,7 @@ Prefer the first. `validate/mod.rs` passes the others on, as only the command li
 
 - **Below `contract.rs`**, code must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
 - **In the stages**, code that cannot go on returns a `Stop`: `Stop::failed`, with status 1. `validate` returns `Stop::refused` for the command line, with status 2. Do not print the message, as `main.rs` does that.
-- **Who may exit:** only `main.rs`, the parsing in `cli`, `help` through clap, and `println!` if it cannot print.
+- **Who may exit:** only `main.rs`, the parsing in `cli`, `help` through clap, `println!` if it cannot print, and `program/stop.rs` after a signal.
 - **A problem with one repository** is a row with `Mark::Failed`, not the end.
 - **Do not swallow** an error that changes the result. A metafile that cannot be read is an error, not an empty one.
 - **Odd repositories** are normal: no commits, a detached `HEAD`, bare, no remote, names that are not UTF-8. Functions in `repository/helper` return an empty value for these.
@@ -437,7 +349,7 @@ Prefer the first. `validate/mod.rs` passes the others on, as only the command li
 - **Only one place prints.** Work returns its result, and the caller prints it in the order of the repositories, the same with `--jobs 1` and `--jobs 8`. Only `meta sync` shows rows as clones finish.
 - **Locks** are held for a moment, never while a program runs or something is printed.
 - **No input:** several programs cannot share it. Prefer to turn off questions in those that `gitter` starts by itself, as `fetch` does with `GIT_TERMINAL_PROMPT`.
-- **Stopping:** start every program that can take a while with `run_parallel` or `start` of `program`, so that it ends if `gitter` is stopped. Give it a process group of its own only with a time limit: it could not ask for a password then.
+- **Stopping:** start every program that can take a while with `run_parallel` or `start` of `program`, so that no other command starts and `gitter` waits for it once it is stopped. Keep what `start` returns until the program has ended. Give it a process group of its own only with a time limit: it could not ask for a password then.
 
 ## Safety
 
@@ -511,7 +423,7 @@ For the author, before the pull request, and for the reviewer:
 - [ ] Code is [where it belongs](#where-code-belongs), and uses only what is below it.
 - [ ] Each new file has [one topic](#files-and-modules) and a name that says it, and only what others need is `pub`.
 - [ ] It returns a `Plan` instead of searching or running by itself, prints rows with `Report`, and reads only the needed details.
-- [ ] A new command or option is [registered](#add-a-command) in the help, the hidden options and the defaults.
+- [ ] A new command or option is [registered](new-command.md#7-register-it) in the help, the hidden options and the defaults.
 - [ ] Text from others cannot become code, an option or a control character.
 - [ ] It works for a repository without commits, without a remote, and with a detached `HEAD`.
 - [ ] No `unwrap`, and each `unsafe`, `expect` and `#[expect(...)]` says why.
