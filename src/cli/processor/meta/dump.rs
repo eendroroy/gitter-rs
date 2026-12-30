@@ -6,7 +6,7 @@ use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
-use crate::repository::repositories::Unreadable;
+use crate::workspace::repositories::Unreadable;
 use std::io::ErrorKind;
 use std::path::Path;
 

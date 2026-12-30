@@ -7,8 +7,8 @@ use crate::cli::processor::print::{print_details, print_info_line, print_tree, t
 use crate::print_warn;
 use crate::println;
 use crate::repository::needed::Needed;
-use crate::repository::repositories::Unreadable;
 use crate::style::Palette;
+use crate::workspace::repositories::Unreadable;
 
 pub async fn list(repo: &RepoArgs, args: &ListArgs) {
     let needed = if args.json || args.long { Needed::ALL } else { Needed::NONE };

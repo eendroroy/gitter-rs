@@ -3,7 +3,7 @@
 use super::files::{LOCAL_PATH, path, read_all};
 use super::{Config, Saved};
 use crate::placeholder::processor::unknown_placeholders;
-use crate::repository::sort::check_sort;
+use crate::workspace::sort::check_sort;
 use clap::Command;
 use std::path::{Path, PathBuf};
 use toml::Value;

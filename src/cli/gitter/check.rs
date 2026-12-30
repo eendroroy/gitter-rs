@@ -4,7 +4,7 @@ use super::saved::expand;
 use super::unused::{merge_how, reject_unused};
 use super::{Gitter, RepoArgs};
 use crate::config::{Saved, check_template, first_line};
-use crate::repository::filter_repositories::check_filter;
+use crate::workspace::filter::check_filter;
 use clap::FromArgMatches;
 use clap::error::ErrorKind;
 use std::ffi::OsString;

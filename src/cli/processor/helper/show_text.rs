@@ -6,7 +6,7 @@ use crate::cli::processor::print::print_info_line;
 use crate::cli::processor::report::{Columns, Mark, Report};
 use crate::macros::cannot_print;
 use crate::program::Finished;
-use crate::repository::repositories::Repositories;
+use crate::workspace::repositories::Repositories;
 use crate::{eprintln, println};
 
 /// For people: a line about each repository and the command, then its output. Failures are listed at

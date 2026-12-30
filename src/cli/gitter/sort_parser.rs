@@ -1,4 +1,4 @@
-use crate::repository::sort::sort_names;
+use crate::workspace::sort::sort_names;
 use clap::builder::{PossibleValue, StringValueParser, TypedValueParser};
 use clap::{Arg, Command, Error};
 use std::ffi::OsStr;

@@ -6,7 +6,7 @@ use crate::failed;
 use crate::print_warn;
 use crate::program::{Finished, problem, run_parallel, start};
 use crate::repository::properties::Properties;
-use crate::repository::repositories::Repositories;
+use crate::workspace::repositories::Repositories;
 use std::io;
 use std::process::{Command, ExitStatus, Stdio};
 

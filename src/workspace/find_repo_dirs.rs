@@ -1,5 +1,5 @@
+use super::ignore::{ignore_rules, is_ignored};
 use crate::IGNORE_FILE;
-use crate::directory::ignore::{ignore_rules, is_ignored};
 use crate::repository::open::open_if_there;
 use crate::style::reason;
 use ignore::gitignore::Gitignore;

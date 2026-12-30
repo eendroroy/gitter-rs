@@ -4,7 +4,6 @@ mod address;
 mod cli;
 mod config;
 mod crash;
-mod directory;
 mod failed;
 mod help;
 mod macros;
@@ -13,6 +12,7 @@ mod program;
 mod replace;
 mod repository;
 mod style;
+mod workspace;
 
 use crate::cli::gitter::{
     GitArgs, GitterCommand, HowArgs, command as command_line, parse_args, reject_mistyped,

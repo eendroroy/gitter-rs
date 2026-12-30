@@ -3,14 +3,14 @@ use super::or_exit::{
     directory_or_exit, filter_or_exit, last_failed_or_exit, repo_dirs_or_exit, sort_or_exit,
 };
 use crate::cli::gitter::RepoArgs;
-use crate::directory::find_repo_dirs::Unopened;
 use crate::eprintln;
 use crate::meta::store;
 use crate::placeholder::processor::{needed_for, unknown_placeholders};
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
-use crate::repository::repositories::{Labels, Repositories, Unreadable};
 use crate::style::tip;
+use crate::workspace::find_repo_dirs::Unopened;
+use crate::workspace::repositories::{Labels, Repositories, Unreadable};
 use crate::{print_error, print_warn};
 use std::path::{Path, PathBuf};
 

@@ -1,12 +1,12 @@
 //! What code outside `cli` returns as an error, for commands that can only stop because of it.
 
 use crate::cli::gitter::RepoArgs;
-use crate::directory::find_repo_dirs::{Found, find_repo_dirs, open_directory};
 use crate::failed::{LastFailed, last_failed};
 use crate::print_error;
-use crate::repository::filter_repositories::{Filter, check_filter};
-use crate::repository::sort::{check_sort, sort_names};
 use crate::style::{show_controls, tip};
+use crate::workspace::filter::{Filter, check_filter};
+use crate::workspace::find_repo_dirs::{Found, find_repo_dirs, open_directory};
+use crate::workspace::sort::{check_sort, sort_names};
 use std::path::{Path, PathBuf};
 use std::process::exit;
 

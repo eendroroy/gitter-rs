@@ -79,9 +79,9 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | How the details of a repository look | `cli/processor/print` |
 | Rows with a state and totals | `cli/processor/report.rs` |
 | Starting and stopping other programs | `program` |
-| Finding directories | `directory` |
+| Finding, filtering and sorting repositories | `workspace` |
 | Facts about one repository, read with `git2` | `repository/helper` |
-| Longer questions about a repository | A file in `repository`, such as `finished.rs` for `tidy` |
+| Longer questions about one repository | A file in `repository`, such as `finished.rs` for `tidy` |
 | The metafile: format, checks, reading, writing | `meta` |
 | The configuration files | `config` |
 | What may be shown of an address | `address.rs` |
@@ -130,7 +130,7 @@ Keep code that decides apart from code that reads, prints or exits. `State` in `
 Make one if a topic has parts of its own, like the filter:
 
 ```text
-repository/filter_repositories/
+workspace/filter/
   mod.rs        Filter and check_filter: all that others can use
   parser.rs     reads clauses, `&&`, `||`, `!` and parentheses
   clause.rs     one clause, such as `!name:api+`
@@ -408,7 +408,7 @@ Prefer the first. The others are in the help of every command, and each command 
 
 ## Several things at once
 
-- **Limit it.** Never start as much at once as there are repositories. `run_bounded` in `repositories.rs` reads repositories, `run_parallel` runs programs, and `meta sync` limits its clones with a semaphore.
+- **Limit it.** Never start as much at once as there are repositories. `run_bounded` in `workspace/repositories.rs` reads repositories, `run_parallel` runs programs, and `meta sync` limits its clones with a semaphore.
 - **Blocking work**, which is `git2`, files and programs, belongs in `spawn_blocking` if the code is `async`.
 - **Only one place prints.** Work returns its result, and the caller prints it in the order of the repositories, the same with `--jobs 1` and `--jobs 8`. Only `meta sync` shows rows as clones finish.
 - **Locks** are held for a moment, never while a program runs or something is printed.

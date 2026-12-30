@@ -1,7 +1,7 @@
-use crate::directory::find_repo_dirs::is_git_dir;
 use crate::meta::{CloneKind, Metadata};
 use crate::program::{command, start};
 use crate::style::{reason, show_controls};
+use crate::workspace::find_repo_dirs::is_git_dir;
 use std::path::Path;
 use std::process::Stdio;
 

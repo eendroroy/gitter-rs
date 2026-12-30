@@ -1,9 +1,9 @@
 use crate::crash::or_crashed;
-use crate::repository::filter_repositories::Filter;
 use crate::repository::needed::Needed;
 use crate::repository::properties::Properties;
 use crate::repository::property_lengths::PropertyLengths;
-use crate::repository::sort::sort_key;
+use crate::workspace::filter::Filter;
+use crate::workspace::sort::sort_key;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

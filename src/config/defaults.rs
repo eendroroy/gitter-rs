@@ -2,8 +2,8 @@
 
 use super::check::first_line;
 use super::{Config, LOCAL_PATH};
-use crate::repository::sort::sort_names;
 use crate::style::show_controls;
+use crate::workspace::sort::sort_names;
 use clap::Command;
 use std::collections::BTreeMap;
 use std::ffi::OsString;

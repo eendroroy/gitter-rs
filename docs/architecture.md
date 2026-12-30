@@ -76,8 +76,8 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | `cli/processor` | The commands. `helper` has what they share. Its `or_exit.rs` stops a command if other code returns an error, such as an invalid filter. Outside `cli`, only `println!` exits, if it cannot print. `print` has what they print about a repository, and `report.rs` prints the rows and totals of `meta` and of failures. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
 | `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/gitter/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/gitter/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/gitter/check.rs` looks for mistakes in it for `gitter run --check`. `cli/gitter/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
 | `failed.rs` | Remembers where the last command failed, for `--failed`. |
-| `directory` | Finds repositories, and reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. |
-| `repository` | `Properties` has the details of one repository, `Repositories` all of them. Also filters and sort orders. It does not print them: that is in `cli/processor/print`. `helper` reads each detail with [git2](https://docs.rs/git2), and `units.rs` has sizes, ages and durations as text. |
+| `workspace` | The repositories of a directory. `find_repo_dirs.rs` finds them, and `ignore.rs` reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. `Repositories` has the details of all of them, `filter` those that match, and `sort.rs` the sort orders. |
+| `repository` | One repository. `Properties` has its details. It does not print them: that is in `cli/processor/print`. `helper` reads each detail with [git2](https://docs.rs/git2), and `units.rs` has sizes, ages and durations as text. |
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |
 | `program` | Starts other programs. `run_parallel.rs` runs several at once and captures their output, and `limit.rs` is the time limit of `--timeout`. `stop.rs` knows which programs run now, to stop them after the limit, or if `gitter` has to end. On Unix, it passes signals such as the one of `kill` on to them. |
 | `meta` | The metafile: its format, checks, reading and writing. It is replaced in one step, with `replace.rs`. |
@@ -87,7 +87,7 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it. For the metafile and `failed.rs`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
 
-The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The exceptions are `help`, which shows the options, and `placeholder` and `repository`, which need each other: placeholders show details of a repository, and a sort order can be a template.
+The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The only exception is `help`, which shows the options. Below `cli`, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round.
 
 ## Things to know
 
@@ -142,7 +142,7 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 
 **Add a filter**
 
-1. Add it to `FilterType` in `repository/filter_repositories/clause.rs`, and follow the compiler to where it is parsed there, and compared in `matching.rs`.
+1. Add it to `FilterType` in `workspace/filter/clause.rs`, and follow the compiler to where it is parsed there, and compared in `matching.rs`.
 2. Name the details it reads, so that they are there when the filter runs. If `git fetch` can never change them, they may go into `SAME_AFTER_FETCH` in `needed.rs`.
 3. Add it to `help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`.
 
