@@ -49,7 +49,7 @@ Not every command takes all steps:
 
 - `git`, `exec`, `bash` and `script` differ only in the command they build. Each passes a closure to `run_per_repo`, which returns the command as it is shown and the one to run. With `--dry-run`, `run_per_repo` shows the commands, but does not run or remember anything.
 - `--fetch` is only for `list`, `tidy` and `meta status`. It prints a note before it starts, except with `--json`.
-- `meta` gets its repositories from the metafile, and filters them with `matching` in `meta/mod.rs`. Only `meta status` and `meta dump` search too. `meta status` also fetches in recorded repositories that the search does not find, for example because they are too deep.
+- `meta` gets its repositories from the metafile, and filters them with `matching` in `cli/commands/meta/mod.rs`. Only `meta status` and `meta dump` search too. `meta status` also fetches in recorded repositories that the search does not find, for example because they are too deep.
 - `run`, `completion`, `man` and `help` do not look for repositories.
 
 A repository that cannot be read does not stop the others. `find_repos` returns it separately, with the reason, and the command decides what to do: `list` warns, and `run_per_repo` counts it as failed.
@@ -91,7 +91,7 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it. For the metafile and `failed.rs`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
 
-The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. Only a unit test in `config` does, to compare the example files with the options. Below `cli`, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round.
+The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. Only a unit test in `config` does, to compare the example files with the options. Below `cli`, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round: `tests/integration/layout_tests.rs` has the order of all parts, and checks it.
 
 ## Things to know
 

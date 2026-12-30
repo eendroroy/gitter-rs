@@ -86,11 +86,13 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | The metafile: format, checks, reading, writing | `meta` |
 | The configuration files | `config` |
 | What may be shown of an address | `address.rs` |
+| Replacing a file in one step | `replace.rs` |
 | Placeholders, and their quoting in shells | `placeholder` |
 | Colors, widths, the look of messages | `style` |
+| Macros that print | `macros` |
 | Topics of `gitter help` | `cli/commands/help` |
 
-**Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values.
+**Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, or if clap is used outside `cli` and `config`. Add a new module there.
 
 A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and how to exit.
 
@@ -140,7 +142,7 @@ workspace/filter/
 ```
 
 - Each file is a step or a part, not "the rest". They can use each other, but others only see `mod.rs`.
-- `mod.rs` has the `//!` text for the whole, lists the files, and re-exports. It may also have what the parts share, as in `meta/mod.rs`, or a small type that is the face of the module, such as `Filter`.
+- `mod.rs` has the `//!` text for the whole, lists the files, and re-exports. It may also have what the parts share, as in `cli/commands/meta/mod.rs`, or a small type that is the face of the module, such as `Filter`.
 - Use `<name>/mod.rs`, not `<name>.rs` next to a directory. The Rust book prefers the second, but one way is easier to follow. The directory next to `completion.rs` has only scripts.
 - Do not go deeper than three directories below `src`.
 
@@ -336,11 +338,11 @@ meta/                                the format of the file. It does not know ab
 ```
 
 1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs` and `cli/command_line/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
-2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `meta/mod.rs`.
+2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `mod.rs` there.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
 
-The function goes in this order: refuse, load, check everything, change the data in memory, write unless it is a dry run, report. `meta/label.rs` is a good one to copy. `mod.rs` offers:
+The function goes in this order: refuse, load, check everything, change the data in memory, write unless it is a dry run, report. `label.rs` is a good one to copy. `mod.rs` offers:
 
 | Function | For |
 | --- | --- |
@@ -455,7 +457,7 @@ Each one runs with the rights of the user, and can break or be taken over. Prefe
 
 ## Tests
 
-Tests run the real program on real repositories, in `tests/integration`, with a file for each command or topic. Unit tests, in the file of the code, are only for pure functions with many cases, such as quoting or reading times.
+Tests run the real program on real repositories, in `tests/integration`, with a file for each command or topic. Unit tests, in the file of the code, are only for pure functions with many cases, such as quoting or reading times. Only `layout_tests.rs` reads the code itself.
 
 ```rust
 use crate::support::{gitter_command, init, outcome, temp_dir};
