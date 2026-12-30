@@ -73,10 +73,18 @@ pub fn alias(name: &OsStr) -> Option<&'static Alias> {
     ALIASES.iter().find(|alias| alias.names.iter().any(|other| name == *other))
 }
 
-/// Rewrites a deprecated command in `args`, and returns it. `root` knows the options around it.
+/// Rewrites a deprecated command in `args`, also after `help`, and returns it. `root` knows the options around it.
 pub fn rewrite(root: &Command, args: &mut Vec<OsString>) -> Option<&'static Alias> {
     let at = skip_options(root, args, 1);
-    let alias = alias(args.get(at)?)?;
+    let name = args.get(at)?;
+    if name == "help" {
+        let help = root.find_subcommand(name).expect("a command of gitter");
+        let topic = skip_options(help, args, at + 1);
+        let alias = alias(args.get(topic)?)?;
+        args[topic] = alias.command.into();
+        return Some(alias);
+    }
+    let alias = alias(name)?;
     alias.apply(root, args, at);
     Some(alias)
 }

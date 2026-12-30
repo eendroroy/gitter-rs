@@ -178,7 +178,12 @@ fn the_deprecated_command_is_not_suggested() {
     // Its help is the one of `exec`.
     let (status, help, _) = gitter(&root, &["help", "exec"]);
     let expected = (status, help, DEPRECATED.to_string());
-    for args in [&["bash", "--help"], &["b", "--help"]] {
+    for args in [
+        &["bash", "--help"][..],
+        &["b", "--help"],
+        &["help", "bash"],
+        &["help", "--color=never", "b"],
+    ] {
         assert_eq!(gitter(&root, args), expected, "{args:?}");
     }
     fs::remove_dir_all(root).unwrap();

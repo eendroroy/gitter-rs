@@ -338,7 +338,7 @@ Alias {
 - `args` go before what the user typed. Leave them empty if only the name is new.
 - `rest` is `Joined` if all words become one argument, or `Separate` if they stay as they are. The text is only for the warning.
 
-The old command then prints a warning that shows the new one. This also works in saved commands. It does not work for commands of `meta`, in `gitter help <NAME>`, or for a section such as `[defaults.<NAME>]`.
+The old command then prints a warning that shows the new one. This also works in saved commands and with `gitter help <NAME>`, which shows the help of the new command. It does not work for commands of `meta`, or for a section such as `[defaults.<NAME>]`.
 
 ## Add an option
 
