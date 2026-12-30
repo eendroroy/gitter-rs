@@ -9,9 +9,9 @@ mod status;
 mod sync;
 
 use crate::address::without_password;
-use crate::cli::command_line::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
-use crate::cli::find::{directory, warn_undecided};
-use crate::contract::{Outcome, Selection, Stop};
+use crate::cli::command_line::{MetaArgs, MetaCommand, MetaStatusArgs};
+use crate::cli::find::{self, warn_undecided};
+use crate::contract::{Outcome, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
 use crate::print_warn;
@@ -21,17 +21,14 @@ use crate::repository::properties::{Properties, shown_path};
 use crate::style::{one_line, tip};
 use std::path::Path;
 
-pub async fn meta(
-    repo: &RepoArgs,
-    selection: &Selection,
-    args: &MetaArgs,
-) -> Result<Outcome, Stop> {
-    let file = &store::resolve(&repo.directory, &args.file);
+pub async fn meta(search: Search, view: &View, args: &MetaArgs) -> Result<Outcome, Stop> {
+    let directory = &search.directory;
+    let file = &store::resolve(directory, &args.file);
     match &args.command {
         None => {
             status::status(
-                repo,
-                selection,
+                search,
+                view,
                 file,
                 &MetaStatusArgs {
                     json: args.json,
@@ -40,15 +37,15 @@ pub async fn meta(
             )
             .await
         }
-        Some(MetaCommand::Init(a)) => init::init(repo, file, a),
-        Some(MetaCommand::Add(a)) => add::add(repo, file, a),
-        Some(MetaCommand::Remove(a)) => remove::remove(repo, file, a),
-        Some(MetaCommand::Label(a)) => label::label(repo, selection, file, a, true),
-        Some(MetaCommand::Unlabel(a)) => label::label(repo, selection, file, a, false),
-        Some(MetaCommand::Dump(a)) => dump::dump(repo, selection, file, a).await,
-        Some(MetaCommand::Sync(a)) => sync::sync(repo, selection, file, a).await,
-        Some(MetaCommand::Status(a)) => status::status(repo, selection, file, a).await,
-        Some(MetaCommand::List(a)) => list::list(repo, selection, file, a),
+        Some(MetaCommand::Init(a)) => init::init(view, file, a),
+        Some(MetaCommand::Add(a)) => add::add(directory, view, file, a),
+        Some(MetaCommand::Remove(a)) => remove::remove(directory, view, file, a),
+        Some(MetaCommand::Label(a)) => label::label(&search, view, file, a, true),
+        Some(MetaCommand::Unlabel(a)) => label::label(&search, view, file, a, false),
+        Some(MetaCommand::Dump(a)) => dump::dump(search, view, file, a).await,
+        Some(MetaCommand::Sync(a)) => sync::sync(&search, view, file, a).await,
+        Some(MetaCommand::Status(a)) => status::status(search, view, file, a).await,
+        Some(MetaCommand::List(a)) => list::list(&search, view, file, a),
     }
 }
 
@@ -83,15 +80,11 @@ fn write(path: &Path, data: &MetaFile) -> Result<(), Stop> {
 
 /// The recorded repositories that match `--filter`: all of them without one. Warns about those for
 /// which it cannot be checked.
-fn matching(
-    repo: &RepoArgs,
-    selection: &Selection,
-    recorded: &[Metadata],
-) -> Result<Vec<Metadata>, Stop> {
-    let Some(filter) = &selection.filter else {
+fn matching(search: &Search, recorded: &[Metadata]) -> Result<Vec<Metadata>, Stop> {
+    let Some(filter) = &search.selection.filter else {
         return Ok(recorded.to_vec());
     };
-    let base = directory(repo)?;
+    let base = find::directory(&search.directory)?;
     let matches = |meta: &&Metadata| {
         let path = base.join(&meta.path);
         let found = or_crashed(|| match open_if_there(&path)? {
@@ -114,7 +107,7 @@ fn matching(
 /// The positions of the repositories that `targets` name by their path or name, in order. An
 /// error if one is not clear.
 fn find_recorded(
-    repo: &RepoArgs,
+    directory: &Path,
     repos: &[Metadata],
     targets: &[String],
 ) -> Result<Vec<usize>, Stop> {
@@ -122,7 +115,7 @@ fn find_recorded(
     for target in targets {
         let is_absolute = Path::new(target).is_absolute();
         let wanted = if is_absolute {
-            path_in_workspace(repo, target)?
+            path_in_workspace(directory, target)?
         } else {
             normalize_path(target)
         };
@@ -147,8 +140,8 @@ fn find_recorded(
 
 /// An absolute path as the metafile has it, relative to the workspace. An error if it leads
 /// somewhere else. The repository does not have to exist.
-fn path_in_workspace(repo: &RepoArgs, target: &str) -> Result<String, Stop> {
-    let base = directory(repo)?;
+fn path_in_workspace(directory: &Path, target: &str) -> Result<String, Stop> {
+    let base = find::directory(directory)?;
     let path = Path::new(target);
     // The workspace can be behind a symbolic link. A repository that is one itself keeps its name,
     // so only the part above it is resolved first.

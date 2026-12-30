@@ -1,27 +1,23 @@
-use crate::cli::command_line::{RepoArgs, TidyArgs};
-use crate::cli::find::{Fetch, fetch_and_find_repos, note_if_none};
+use crate::cli::command_line::TidyArgs;
+use crate::cli::find::{find_repos, note_if_none};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Selection, Stop};
+use crate::contract::{Fetch, Outcome, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::eprintln;
 use crate::program::command;
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
-use crate::repository::needed::Needed;
 use crate::style::{one_line, reason, show_controls, tip};
 use git2::Repository;
 use std::path::Path;
 
-pub async fn tidy(
-    repo: &RepoArgs,
-    selection: &Selection,
-    args: &TidyArgs,
-) -> Result<Outcome, Stop> {
+pub async fn tidy(search: Search, view: &View, args: &TidyArgs) -> Result<Outcome, Stop> {
     let fetch = Fetch {
         args: args.fetch,
         ..Default::default()
     };
-    let repos = fetch_and_find_repos(repo, selection, fetch, false, Needed::NONE).await?;
-    note_if_none(repo, &repos);
+    let search = Search { fetch, ..search };
+    let repos = find_repos(&search).await?;
+    note_if_none(&search, &repos);
     if repos.props.is_empty() && repos.unreadable.is_empty() {
         return Ok(Outcome::Good);
     }
@@ -52,7 +48,7 @@ pub async fn tidy(
         .collect();
     let rows = rows.chain(unreadable.iter().map(|(path, _)| (path.as_str(), "")));
     let marks = [Mark::Delete, Mark::Keep, Mark::Skip, Mark::Failed];
-    let mut report = Report::new(repo, Columns::new(repo, rows), &marks, !args.delete);
+    let mut report = Report::new(view, Columns::new(view, rows), &marks, !args.delete);
 
     let mut unknown = false;
     let mut to_delete = false;

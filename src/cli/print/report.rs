@@ -1,5 +1,5 @@
 use crate::STYLE;
-use crate::cli::command_line::{BoolChoice, RepoArgs};
+use crate::contract::View;
 use crate::meta::Metadata;
 use crate::repository::properties::shown_path;
 use crate::style::{display_width, one_line, padding};
@@ -88,11 +88,11 @@ pub struct Columns {
 impl Columns {
     /// Columns that fit `rows` of a path and a branch, or unaligned ones with `--align never`.
     pub fn new<P: AsRef<str>, B: AsRef<str>>(
-        repo: &RepoArgs,
+        view: &View,
         rows: impl IntoIterator<Item = (P, B)>,
     ) -> Self {
         let mut columns = Columns::default();
-        if repo.align == BoolChoice::Always {
+        if view.align {
             for (path, branch) in rows {
                 columns.path = columns.path.max(display_width(path.as_ref()));
                 columns.branch = columns.branch.max(display_width(branch.as_ref()));
@@ -101,8 +101,8 @@ impl Columns {
         columns
     }
 
-    pub fn of(repo: &RepoArgs, repos: &[Metadata]) -> Self {
-        Self::new(repo, repos.iter().map(|m| (shown_path(&m.path), branch_text(m))))
+    pub fn of(view: &View, repos: &[Metadata]) -> Self {
+        Self::new(view, repos.iter().map(|m| (shown_path(&m.path), branch_text(m))))
     }
 
     pub fn line(&self, meta: &Metadata, note: &str) -> String {
@@ -146,11 +146,11 @@ pub struct Report {
 
 impl Report {
     /// `marks` are the ones that may occur, to align the rows before all of them are known.
-    pub fn new(repo: &RepoArgs, columns: Columns, marks: &[Mark], dry_run: bool) -> Self {
+    pub fn new(view: &View, columns: Columns, marks: &[Mark], dry_run: bool) -> Self {
         let width = marks.iter().map(|m| display_width(m.text(dry_run))).max().unwrap_or(0);
         Report {
             columns,
-            mark_width: if repo.align == BoolChoice::Always { width } else { 0 },
+            mark_width: if view.align { width } else { 0 },
             dry_run,
             on_stderr: false,
             counts: Vec::new(),

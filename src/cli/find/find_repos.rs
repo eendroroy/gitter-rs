@@ -1,6 +1,5 @@
-use super::fetch::{Fetch, fetch};
-use crate::cli::command_line::RepoArgs;
-use crate::contract::{Selection, Stop};
+use super::fetch::fetch;
+use crate::contract::{Search, Selection, Stop};
 use crate::eprintln;
 use crate::failed::last_failed;
 use crate::meta::store;
@@ -13,36 +12,18 @@ use crate::workspace::find_repo_dirs::{Unopened, find_repo_dirs, open_directory}
 use crate::workspace::repositories::{Labels, Repositories, Unreadable};
 use std::path::{Path, PathBuf};
 
-/// `extra` lists the properties the caller needs beyond the sort template, and beyond the info
-/// template if `info` says that its line is shown. Some of them take time, such as `{_dirty_}`.
-pub async fn find_repos(
-    repo: &RepoArgs,
-    selection: &Selection,
-    info: bool,
-    extra: Needed,
-) -> Result<Repositories, Stop> {
-    fetch_and_find_repos(repo, selection, Fetch::default(), info, extra).await
-}
-
-/// `find_repos` for a command that has `--fetch`.
-pub async fn fetch_and_find_repos(
-    repo: &RepoArgs,
-    selection: &Selection,
-    fetch: Fetch,
-    info: bool,
-    extra: Needed,
-) -> Result<Repositories, Stop> {
-    let metafile = store::resolve(&repo.directory, &None);
-    let repos = find_repos_with(repo, selection, &metafile, fetch, info, extra).await?;
+/// Finds the repositories, and warns about each for which the filter cannot be checked.
+pub async fn find_repos(search: &Search) -> Result<Repositories, Stop> {
+    let repos = find(search).await?;
     for Unreadable { props, reason } in &repos.undecided {
         warn_undecided(&props.shown_repo(), reason);
     }
     Ok(repos)
 }
 
-/// Absolute path of the working directory.
-pub fn directory(repo: &RepoArgs) -> Result<PathBuf, Stop> {
-    open_directory(&repo.directory).map_err(Stop::failed)
+/// The absolute path of the directory in which to search.
+pub fn directory(path: &Path) -> Result<PathBuf, Stop> {
+    open_directory(path).map_err(Stop::failed)
 }
 
 /// Nothing is done with a repository if it is not known whether the filter matches.
@@ -50,42 +31,34 @@ pub fn warn_undecided(path: &str, reason: &str) {
     print_warn!("{path} {reason}, so the filter cannot be checked");
 }
 
-/// `fetch_and_find_repos` with the labels from another metafile than the one of the workspace.
-/// Leaves it to the caller to tell which repositories are `undecided`.
-pub async fn find_repos_with(
-    repo: &RepoArgs,
-    selection: &Selection,
-    metafile: &Path,
-    to_fetch: Fetch,
-    info: bool,
-    extra: Needed,
-) -> Result<Repositories, Stop> {
-    let Selection { filter, sort } = selection;
-    let base_path = directory(repo)?;
-    let found = find_repo_dirs(&base_path, repo.max_depth, repo.worktrees).map_err(Stop::failed)?;
+/// `find_repos` that leaves it to the caller to tell which repositories are `undecided`.
+pub async fn find(search: &Search) -> Result<Repositories, Stop> {
+    let Selection { filter, sort, reverse } = &search.selection;
+    let base_path = directory(&search.directory)?;
+    let found = find_repo_dirs(&base_path, search.max_depth, search.worktrees);
+    let found = found.map_err(Stop::failed)?;
     warn_unopened(&found.unopened, &base_path);
     let mut repositories = found.repositories;
-    if repo.failed {
+    if search.failed {
         repositories = only_failed(repositories, &base_path)?;
     }
-    let display = needed_for(sort)
-        | extra
-        | if info { needed_for(&repo.info_template) } else { Needed::NONE };
-    warn_unknown_placeholders("--sort", &repo.sort);
+    let display = needed_for(sort) | search.needed;
+    warn_unknown_placeholders("--sort", sort);
     let selects = filter.as_ref().is_some_and(|filter| filter.needed().has(Needed::LABELS));
     let labels = if selects || display.has(Needed::LABELS) {
-        read_labels(metafile, &base_path, selects)?
+        let metafile = store::resolve(&search.directory, &search.metafile);
+        read_labels(&metafile, &base_path, selects)?
     } else {
         Labels::new()
     };
 
     // From here on, nothing stops the command, so it can fetch.
-    let fetch = |dirs: &[PathBuf]| fetch(&to_fetch, dirs, &base_path);
+    let fetch = |dirs: &[PathBuf]| fetch(&search.fetch, dirs, &base_path);
     let mut repos =
         Repositories::new(repositories, &base_path, filter.as_ref(), display, labels, fetch).await;
     repos.unopened = found.unopened.into_iter().map(|dir| dir.path).collect();
 
-    repos.sort(sort, repo.reverse);
+    repos.sort(sort, *reverse);
     repos.compute_lengths();
     Ok(repos)
 }
@@ -147,11 +120,11 @@ pub fn warn_unknown_placeholders(option: &str, template: &str) {
 }
 
 /// Says why there is nothing to show or to run in, which would otherwise look like success.
-pub fn note_if_none(repo: &RepoArgs, repos: &Repositories) {
+pub fn note_if_none(search: &Search, repos: &Repositories) {
     if !repos.props.is_empty() || !repos.unreadable.is_empty() {
         return;
     }
-    if repo.failed && repos.total == 0 {
+    if search.failed && repos.total == 0 {
         eprintln!("None of the repositories in which a command failed was found.");
         return;
     }
@@ -159,10 +132,10 @@ pub fn note_if_none(repo: &RepoArgs, repos: &Repositories) {
         eprintln!("No repositories match the filter ({} found).", repos.total);
         return;
     }
-    let place = if repo.directory == Path::new(".") {
+    let place = if search.directory == Path::new(".") {
         "the current directory".to_string()
     } else {
-        repo.directory.display().to_string()
+        search.directory.display().to_string()
     };
-    eprintln!("No repositories found in {place} (--max-depth {}).", repo.max_depth);
+    eprintln!("No repositories found in {place} (--max-depth {}).", search.max_depth);
 }

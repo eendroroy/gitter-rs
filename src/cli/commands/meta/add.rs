@@ -2,17 +2,22 @@ use super::clone::{check_target, clone};
 use super::{warn, warn_passwords, write};
 use crate::STYLE;
 use crate::address::{may_hide_password, without_password};
-use crate::cli::command_line::{MetaAddArgs, RepoArgs};
+use crate::cli::command_line::MetaAddArgs;
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Stop, View};
 use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
 use crate::style::{reason, show_controls, tip};
 use std::io::Read;
 use std::path::Path;
 
-pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, Stop> {
+pub fn add(
+    directory: &Path,
+    view: &View,
+    file: &Path,
+    args: &MetaAddArgs,
+) -> Result<Outcome, Stop> {
     if args.reads_list() {
-        return add_list(repo, file, args);
+        return add_list(view, file, args);
     }
     let mut data = store::load_or_default(file).map_err(Stop::failed)?;
     warn_passwords(&data);
@@ -31,7 +36,7 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, 
 
     // Checked up front, so that a refused clone leaves the metafile alone.
     if args.clone {
-        check_target(&meta, &repo.directory).map_err(Stop::failed)?;
+        check_target(&meta, directory).map_err(Stop::failed)?;
     }
     if !args.dry_run {
         data.repos.push(meta.clone());
@@ -39,8 +44,8 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, 
     }
 
     let marks = if args.clone { &[Mark::Add, Mark::Clone][..] } else { &[Mark::Add] };
-    let columns = Columns::of(repo, std::slice::from_ref(&meta));
-    let mut report = Report::new(repo, columns, marks, args.dry_run);
+    let columns = Columns::of(view, std::slice::from_ref(&meta));
+    let mut report = Report::new(view, columns, marks, args.dry_run);
     report.repo(Mark::Add, &meta, &STYLE.remote_fetch.apply(&meta.shown_url()));
     if args.clone {
         // With the password, if there is one: only the metafile must not have it.
@@ -48,8 +53,7 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, 
             url: args.url.clone(),
             ..meta.clone()
         };
-        clone(&given, &repo.directory, Default::default(), true, args.dry_run)
-            .map_err(Stop::failed)?;
+        clone(&given, directory, Default::default(), true, args.dry_run).map_err(Stop::failed)?;
         report.repo(Mark::Clone, &meta, "");
     }
     if args.dry_run {
@@ -59,7 +63,7 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, 
 }
 
 /// Records the repositories of a list on standard input: all of them, or none if a line is wrong.
-fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, Stop> {
+fn add_list(view: &View, file: &Path, args: &MetaAddArgs) -> Result<Outcome, Stop> {
     let mut data = store::load_or_default(file).map_err(Stop::failed)?;
     warn_passwords(&data);
     let mut input = Vec::new();
@@ -101,7 +105,7 @@ fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome,
         write(file, &data)?;
     }
 
-    let mut report = Report::new(repo, Columns::of(repo, &added), &[Mark::Add], args.dry_run);
+    let mut report = Report::new(view, Columns::of(view, &added), &[Mark::Add], args.dry_run);
     for meta in &added {
         report.repo(Mark::Add, meta, &STYLE.remote_fetch.apply(&meta.shown_url()));
     }

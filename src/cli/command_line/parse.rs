@@ -14,27 +14,32 @@ use clap::{Arg, ArgMatches, FromArgMatches, ValueEnum};
 use std::any::TypeId;
 use std::ffi::OsString;
 use std::path::PathBuf;
-use std::sync::OnceLock;
-
-static COMMAND_LINE: OnceLock<Vec<OsString>> = OnceLock::new();
-
-/// The arguments that count: for `gitter run`, those that the saved command stands for.
-pub fn argv() -> &'static [OsString] {
-    COMMAND_LINE.get().map_or(&[], Vec::as_slice)
-}
 
 /// Reads what the user wants, or exits with a message.
 pub fn receive(args: impl IntoIterator<Item = OsString>) -> Request {
-    let cli = parse_args(args);
+    let (cli, args) = parse_args(args);
+    let command = chosen_command(cli.command, cli.git_args, &args);
+    let escaped = match &command {
+        GitterCommand::Exec(exec) => is_escaped(&args, exec.command.len()),
+        _ => false,
+    };
     Request {
-        command: chosen_command(cli.command, cli.git_args),
-        output: cli.output.with(&cli.how),
+        command,
         repo: cli.repo,
+        output: cli.output,
+        how: cli.how,
+        escaped,
     }
 }
 
-/// Parses the command line, or exits with a message.
-fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
+/// Whether there is a `--` right before the last `count` of the arguments.
+fn is_escaped(args: &[OsString], count: usize) -> bool {
+    args.iter().rev().nth(count).is_some_and(|arg| arg == "--")
+}
+
+/// Parses the command line, or exits with a message. Also returns the arguments that count: for
+/// `gitter run`, those that the saved command stands for.
+fn parse_args(args: impl IntoIterator<Item = OsString>) -> (Gitter, Vec<OsString>) {
     let args: Vec<OsString> = args.into_iter().collect();
     let (matches, args) = match parse(&args, &[]) {
         matches if let Some((saved, off)) = saved_command_line(&matches) => {
@@ -43,21 +48,27 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
         matches => (matches, args),
     };
     let mut matches = matches;
-    COMMAND_LINE.get_or_init(|| args);
     let path = reject_unused(&matches).unwrap_or_else(|unused| unused.exit());
     let mut cli = Gitter::from_arg_matches_mut(&mut matches).unwrap_or_else(|error| error.exit());
     merge_how(&mut cli, &path).unwrap_or_else(|unused| unused.exit());
     cli.repo.name_main_repos();
-    cli
+    (cli, args)
 }
 
 /// The command to run. Without one, the arguments are for git. Exits with a message if there is
-/// nothing to run, or if they look like a mistyped command.
-fn chosen_command(given: Option<GitterCommand>, git_args: Vec<String>) -> GitterCommand {
+/// nothing to run, or if they look like a mistyped command. `all` are the arguments before parsing.
+fn chosen_command(
+    given: Option<GitterCommand>,
+    git_args: Vec<String>,
+    all: &[OsString],
+) -> GitterCommand {
     match (given, git_args) {
         (Some(command), _) => command,
         (None, args) if !args.is_empty() => {
-            reject_mistyped(&args);
+            // `gitter -- …` always means git.
+            if !is_escaped(all, args.len()) {
+                reject_mistyped(&args);
+            }
             GitterCommand::Git(GitArgs { how: HowArgs::default(), args })
         }
         (None, _) => command()

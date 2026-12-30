@@ -143,6 +143,29 @@ fn each_part_only_uses_those_below_it() {
     assert!(problems.is_empty(), "wrong direction:\n{}", problems.join("\n"));
 }
 
+/// `validate` turns the common options into `Search`, `View` and `HowToRun`. What finds, runs and
+/// prints does not know the command line at all.
+#[test]
+fn only_the_first_stages_know_the_common_options() {
+    let common = Regex::new(r"\b(RepoArgs|OutputArgs)\b").unwrap();
+    let mut problems = Vec::new();
+    for (file, code) in sources() {
+        let module = module(&file);
+        let is_in = |parts: &[&str]| parts.iter().any(|name| part(&module) == part(name));
+        let knows_them =
+            is_in(&["validate", "contract", "cli::command_line", "cli::command_line::args"]);
+        if !knows_them && let Some(found) = common.find(&code) {
+            problems.push(format!("src/{}: {}", file.display(), found.as_str()));
+        }
+        if is_in(&["cli::find", "cli::execute", "cli::print"]) {
+            let paths = used(&code, &module).into_iter();
+            let paths = paths.filter(|path| path.starts_with("cli::command_line"));
+            problems.extend(paths.map(|path| format!("src/{}: {path}", file.display())));
+        }
+    }
+    assert!(problems.is_empty(), "use a type of `contract`:\n{}", problems.join("\n"));
+}
+
 /// Others only need the names of the shells, which clap_complete has as an enum.
 #[test]
 fn only_the_command_line_and_the_configuration_use_clap() {

@@ -1,8 +1,8 @@
 use super::run_per_repo::{Run, Show, State};
 use crate::STYLE;
-use crate::cli::command_line::{BoolChoice, OutputArgs, RepoArgs};
 use crate::cli::find::{note_if_none, warn_unknown_placeholders};
 use crate::cli::print::{Columns, Mark, Report, print_info_line};
+use crate::contract::{HowToRun, Search, View};
 use crate::macros::cannot_print;
 use crate::program::Finished;
 use crate::workspace::repositories::Repositories;
@@ -11,25 +11,30 @@ use crate::{eprintln, println};
 /// For people: a line about each repository and the command, then its output. Failures are listed at
 /// the end.
 pub struct ShowText<'a> {
-    repo: &'a RepoArgs,
-    output: &'a OutputArgs,
+    view: &'a View,
+    how: &'a HowToRun,
     repos: &'a Repositories,
 }
 
 impl<'a> ShowText<'a> {
-    pub fn new(repo: &'a RepoArgs, output: &'a OutputArgs, repos: &'a Repositories) -> Self {
-        note_if_none(repo, repos);
-        if output.shows_info() {
-            warn_unknown_placeholders("--info-template", &repo.info_template);
+    pub fn new(
+        search: &Search,
+        view: &'a View,
+        how: &'a HowToRun,
+        repos: &'a Repositories,
+    ) -> Self {
+        note_if_none(search, repos);
+        if view.shows_info {
+            warn_unknown_placeholders("--info-template", &view.template);
         }
-        ShowText { repo, output, repos }
+        ShowText { view, how, repos }
     }
 
     /// Whether an empty line comes between the repositories: only between outputs of commands, and
     /// not when stdout is to hold nothing else.
     fn separates(&self) -> bool {
-        let output = self.output;
-        (output.shows_info() || output.shows_command()) && !output.quiet && !output.dry_run
+        let (view, how) = (self.view, self.how);
+        (view.shows_info || view.shows_command) && !how.quiet && !how.dry_run
     }
 }
 
@@ -38,16 +43,10 @@ impl Show for ShowText<'_> {
         if self.separates() && index > 0 {
             println!();
         }
-        if self.output.shows_info() {
-            print_info_line(
-                &self.repo.info_template,
-                &self.repos.props[index],
-                Some(self.repos.lens),
-                &self.repo.align,
-                &BoolChoice::Always,
-            );
+        if self.view.shows_info {
+            print_info_line(self.view, &self.repos.props[index], self.repos.lens);
         }
-        if self.output.dry_run || self.output.shows_command() {
+        if self.how.dry_run || self.view.shows_command {
             println!("$ {}", shown);
         }
     }
@@ -58,7 +57,7 @@ impl Show for ShowText<'_> {
 
     fn end(&mut self, runs: &[Run]) {
         let count = runs.len();
-        if self.output.dry_run && count > 0 {
+        if self.how.dry_run && count > 0 {
             let word = if count == 1 { "repository" } else { "repositories" };
             eprintln!("{count} {word} {}", STYLE.note.apply("(dry run, nothing run)"));
         }
@@ -80,9 +79,9 @@ impl Show for ShowText<'_> {
         if self.separates() && skipped < count {
             eprintln!();
         }
-        let columns = Columns::new(self.repo, failures.iter().map(|(path, _)| (path.as_str(), "")));
-        let mut report = Report::new(self.repo, columns, &[Mark::Failed], false).on_stderr();
-        if !self.output.dry_run {
+        let columns = Columns::new(self.view, failures.iter().map(|(path, _)| (path.as_str(), "")));
+        let mut report = Report::new(self.view, columns, &[Mark::Failed], false).on_stderr();
+        if !self.how.dry_run {
             report.count(Mark::Ok, runs.iter().filter(|run| run.succeeded()).count());
             report.count(Mark::Skip, skipped);
         }

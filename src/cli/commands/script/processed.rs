@@ -1,9 +1,10 @@
 use super::file::read_script;
 use crate::STYLE;
-use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
+use crate::cli::command_line::{ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;
-use crate::contract::{Outcome, Selection, Stop};
+use crate::cli::print::needed_for_info;
+use crate::contract::{HowToRun, Outcome, Search, Stop, View};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::{quote_powershell, render_shell};
 use crate::program::command;
@@ -36,9 +37,9 @@ fn shell_eval_args(bin: &str, script: &str, path: &str, args: &[String]) -> Vec<
 }
 
 pub async fn script_processed(
-    repo: &RepoArgs,
-    selection: &Selection,
-    cmd: &OutputArgs,
+    search: Search,
+    view: &View,
+    how: &HowToRun,
     scpt: &ScriptArgs,
 ) -> Result<Outcome, Stop> {
     let shell = resolve_shell(scpt.shell);
@@ -49,15 +50,13 @@ pub async fn script_processed(
         let path = scpt.path.display();
         return Err(Stop::failed(format!("script {path} is not valid UTF-8")));
     };
-    let repos = find_repos(
-        repo,
-        selection,
-        cmd.shows_info(),
-        needed_for(&original) | needed_for(&scpt.args.join(" ")),
-    )
-    .await?;
+    let search = Search {
+        needed: needed_for_info(view) | needed_for(&original) | needed_for(&scpt.args.join(" ")),
+        ..search
+    };
+    let repos = find_repos(&search).await?;
 
-    run_per_repo(repo, cmd, &repos, |status| {
+    run_per_repo(&search, view, how, &repos, |status| {
         let (code, env) = render_shell(&original, shell, status);
         let path = script_path.to_string_lossy().into_owned();
         let args = render_template_args(&scpt.args, status);

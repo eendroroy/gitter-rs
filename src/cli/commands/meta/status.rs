@@ -1,14 +1,13 @@
 use super::{load, matching, no_rows, wrong_remote};
 use crate::address::without_password;
-use crate::cli::command_line::{MetaStatusArgs, RepoArgs};
-use crate::cli::find::{Fetch, directory, find_repos_with, warn_undecided};
+use crate::cli::command_line::MetaStatusArgs;
+use crate::cli::find::{directory, find, warn_undecided};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Selection, Stop};
+use crate::contract::{Fetch, Outcome, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::println;
 use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
-use crate::repository::needed::Needed;
 use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
 use crate::style::one_line;
@@ -19,30 +18,31 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 pub async fn status(
-    repo: &RepoArgs,
-    selection: &Selection,
+    search: Search,
+    view: &View,
     file: &Path,
     args: &MetaStatusArgs,
 ) -> Result<Outcome, Stop> {
     let recorded = load(file)?.repos;
-    let base = directory(repo)?;
-    // As in `find_repos_with`: the filter chooses where to fetch, unless fetching can change it.
-    let filter_first = selection.filter.as_ref().is_none_or(|filter| filter.before_fetch());
-    let chosen = if filter_first {
-        Some(matching(repo, selection, &recorded)?)
-    } else {
-        None
-    };
+    let base = directory(&search.directory)?;
+    // As in `find`: the filter chooses where to fetch, unless fetching can change it.
+    let filter_first = search.selection.filter.as_ref().is_none_or(|filter| filter.before_fetch());
+    let chosen = if filter_first { Some(matching(&search, &recorded)?) } else { None };
     let to_fetch = chosen.as_ref().unwrap_or(&recorded);
     let fetch = Fetch {
         args: args.fetch,
         quiet: args.json,
         more: to_fetch.iter().map(|meta| base.join(&meta.path)).collect(),
     };
-    let found = find_repos_with(repo, selection, file, fetch, false, Needed::NONE).await?;
+    let search = Search {
+        metafile: Some(file.to_path_buf()),
+        fetch,
+        ..search
+    };
+    let found = find(&search).await?;
     let repos = match chosen {
         Some(chosen) => chosen,
-        None => matching(repo, selection, &recorded)?,
+        None => matching(&search, &recorded)?,
     };
     let untracked = untracked(&found, &recorded, &base);
 
@@ -51,7 +51,7 @@ pub async fn status(
     }
 
     let marks = [Mark::WrongBranch];
-    let mut report = Report::new(repo, Columns::of(repo, &repos), &marks, false);
+    let mut report = Report::new(view, Columns::of(view, &repos), &marks, false);
     for meta in &repos {
         let state = inspect(meta, &base);
         report.repo(state.mark, meta, &state.note(meta));

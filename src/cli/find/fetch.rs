@@ -1,4 +1,4 @@
-use crate::cli::command_line::FetchArgs;
+use crate::contract::Fetch;
 use crate::eprintln;
 use crate::print_warn;
 use crate::program::{command, problem, run_parallel};
@@ -9,16 +9,6 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 const JOBS: usize = 8;
-
-/// What to fetch before anything is read. By default, nothing.
-#[derive(Default)]
-pub struct Fetch {
-    pub args: FetchArgs,
-    /// Without the note that it fetches, for `--json`.
-    pub quiet: bool,
-    /// Repositories that the search may not find. Those that do not exist are left out.
-    pub more: Vec<PathBuf>,
-}
 
 /// With `--fetch`, runs `git fetch` in the repositories that were `found` below `base`, and in
 /// `more`. One that fails is only a warning, as its details can still be shown.

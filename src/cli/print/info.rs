@@ -1,28 +1,28 @@
-use crate::cli::command_line::BoolChoice;
-use crate::placeholder::processor::{evaluate_placeholders_styled, replace_placeholders};
+use crate::contract::View;
+use crate::placeholder::processor::{
+    evaluate_placeholders_styled, needed_for, replace_placeholders,
+};
 use crate::println;
+use crate::repository::needed::Needed;
 use crate::repository::properties::Properties;
 use crate::repository::property_lengths::PropertyLengths;
 
-pub fn print_info_line(
-    template: &str,
-    status: &Properties,
-    lengths: Option<PropertyLengths>,
-    align: &BoolChoice,
-    show_info: &BoolChoice,
-) {
-    if show_info == &BoolChoice::Always {
-        println!("{}", get_info_line(template, status, lengths, align));
-    }
+/// The details that the line reads, or none if it is hidden.
+pub fn needed_for_info(view: &View) -> Needed {
+    if view.shows_info { needed_for(&view.template) } else { Needed::NONE }
+}
+
+pub fn print_info_line(view: &View, status: &Properties, lengths: PropertyLengths) {
+    println!("{}", get_info_line(&view.template, status, lengths, view.align));
 }
 
 pub fn get_info_line(
     template: &str,
     status: &Properties,
-    lengths: Option<PropertyLengths>,
-    align: &BoolChoice,
+    lengths: PropertyLengths,
+    align: bool,
 ) -> String {
-    let lengths_context = if align == &BoolChoice::Always { lengths.as_ref() } else { None };
+    let lengths_context = align.then_some(&lengths);
     let evaluation = evaluate_placeholders_styled(template, &status.shown(), lengths_context);
     let mut line = String::new();
     // Of the spaces before and after an empty value, only the wider ones are kept.

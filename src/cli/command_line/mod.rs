@@ -11,11 +11,10 @@ mod saved;
 mod unused;
 
 pub use args::{
-    BashArgs, BoolChoice, ColorChoice, Completion, CompletionArgs, ExecArgs, FetchArgs, GitArgs,
-    GitterCommand, HelpArgs, HelpTopic, HowArgs, ListArgs, ManArgs, MetaAddArgs, MetaArgs,
-    MetaCommand, MetaDumpArgs, MetaInitArgs, MetaLabelArgs, MetaListArgs, MetaRemoveArgs,
-    MetaStatusArgs, MetaSyncArgs, OutputArgs, RepoArgs, RunArgs, ScriptArgs, Shell, TidyArgs,
-    resolve_shell, shell_bin,
+    BashArgs, ColorChoice, Completion, CompletionArgs, ExecArgs, GitArgs, GitterCommand, HelpArgs,
+    HelpTopic, HowArgs, ListArgs, ManArgs, MetaAddArgs, MetaArgs, MetaCommand, MetaDumpArgs,
+    MetaInitArgs, MetaLabelArgs, MetaListArgs, MetaRemoveArgs, MetaStatusArgs, MetaSyncArgs,
+    OutputArgs, RepoArgs, RunArgs, ScriptArgs, Shell, TidyArgs, resolve_shell, shell_bin,
 };
 pub use check::check_saved;
 use clap::Parser;
@@ -24,7 +23,7 @@ use clap::builder::styling::AnsiColor::{Blue, Cyan, Green, Red, Yellow};
 use clap::builder::styling::Color::Ansi;
 use clap::builder::styling::Style;
 pub use command::{command, command_without_config, config};
-pub use parse::{argv, receive};
+pub use parse::receive;
 pub use saved::{expand, savable_options};
 
 pub const CLAP_STYLE: Styles = Styles::styled()

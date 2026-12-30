@@ -1,5 +1,4 @@
-use super::{BoolChoice, ColorChoice, HowArgs};
-use crate::program::Limit;
+use super::{BoolChoice, ColorChoice};
 use clap::Args;
 
 /// Controls what is printed around each command's output
@@ -31,56 +30,4 @@ pub struct OutputArgs {
     #[arg(long, global = true)]
     #[expect(dead_code)]
     pub no_defaults: bool,
-
-    /// Set from the `--dry-run` flag of the command being run
-    #[arg(skip)]
-    pub dry_run: bool,
-
-    /// Set from the `--jobs` option of the command being run
-    #[arg(skip)]
-    pub jobs: usize,
-
-    /// Set from the `--fail-fast` flag of the command being run
-    #[arg(skip)]
-    pub fail_fast: bool,
-
-    /// Set from the `--timeout` option of the command being run
-    #[arg(skip)]
-    pub timeout: Option<Limit>,
-
-    /// Set from the `--plain` flag of the command being run
-    #[arg(skip)]
-    pub plain: bool,
-
-    /// Set from the `--json` flag of the command being run
-    #[arg(skip)]
-    pub json: bool,
-}
-
-impl OutputArgs {
-    /// These options, with those for how to run the command.
-    pub fn with(self, how: &HowArgs) -> Self {
-        Self {
-            dry_run: how.dry_run,
-            jobs: how.jobs.unwrap_or(1).into(),
-            fail_fast: how.fail_fast,
-            timeout: how.timeout,
-            plain: how.plain,
-            json: how.json,
-            ..self
-        }
-    }
-
-    pub fn shows_info(&self) -> bool {
-        !self.json && self.shows(&self.show_info)
-    }
-
-    pub fn shows_command(&self) -> bool {
-        self.shows(&self.show_command)
-    }
-
-    /// `--plain` only changes the default, so that it never overrules another option.
-    fn shows(&self, choice: &Option<BoolChoice>) -> bool {
-        choice.as_ref().map_or(!self.plain, |choice| *choice == BoolChoice::Always)
-    }
 }

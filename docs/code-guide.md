@@ -109,7 +109,7 @@ Answer these before you write the code:
 
 1. **What is it for?** One sentence without "and", or it is two modules. It becomes the `//!` line at the top: `//! Finds branches that are no longer needed, for gitter tidy.`
 2. **What do others need from it?** Prefer one or two functions, and the types that they return. `finished.rs` offers `finished_branches` and its result, and hides how it finds them.
-3. **What does it need?** Pass it in. With a `&Repository` or `&Path`, it can be used and tested anywhere, with `&RepoArgs` only in `cli`.
+3. **What does it need?** Pass it in. With a `&Repository` or `&Path`, it can be used and tested anywhere, with a `&Search` only by what is above `contract.rs`.
 4. **What may it depend on?** See [where code belongs](#where-code-belongs). If two modules need each other, move what both need to a third, or make them one.
 
 Keep code that decides apart from code that reads or prints. `State` in `finished.rs` says what a branch is, and `tidy.rs` turns it into a row.
@@ -188,15 +188,15 @@ cli/command_line/args/mod.rs         GitterCommand  the name of the command, and
 cli/commands/tidy.rs                 tidy()         what it does
 ```
 
-The function takes the options that it needs by reference, always in this order. Only make it `async` if it awaits something, such as `find_repos`. It returns `Result<Outcome, Stop>`: `Good` or `Problems` if it did its work, and a `Stop` if it cannot go on.
+The function takes only what it needs of these, always in this order: `Search` says where to look for repositories, `View` how the output looks, and `HowToRun` how to run something. It takes `Search` by value to add what it needs itself: the details to read, and what to fetch. A command that does not search gets the directory in place of it. Only make it `async` if it awaits something, such as `find_repos`. It returns `Result<Outcome, Stop>`: `Good` or `Problems` if it did its work, and a `Stop` if it cannot go on.
 
 ```rust
 // Reads repositories.
-pub async fn list(repo: &RepoArgs, selection: &Selection, args: &ListArgs)
+pub async fn list(search: Search, view: &View, args: &ListArgs)
 // Runs something in each.
-pub async fn git(repo: &RepoArgs, selection: &Selection, cmd: &OutputArgs, args: &GitArgs)
+pub async fn git(search: Search, view: &View, how: &HowToRun, args: &GitArgs)
 // A subcommand of meta.
-pub async fn status(repo: &RepoArgs, selection: &Selection, file: &Path, args: &MetaStatusArgs)
+pub async fn status(search: Search, view: &View, file: &Path, args: &MetaStatusArgs)
 ```
 
 ### Three kinds of command
@@ -205,15 +205,19 @@ pub async fn status(repo: &RepoArgs, selection: &Selection, file: &Path, args: &
 
 ```rust
 pub async fn git(
-    repo: &RepoArgs,
-    selection: &Selection,
-    cmd: &OutputArgs,
+    search: Search,
+    view: &View,
+    how: &HowToRun,
     args: &GitArgs,
 ) -> Result<Outcome, Stop> {
     let args_template = args.args.join(" ");
-    let repos = find_repos(repo, selection, cmd.shows_info(), needed_for(&args_template)).await?;
+    let search = Search {
+        needed: needed_for_info(view) | needed_for(&args_template),
+        ..search
+    };
+    let repos = find_repos(&search).await?;
 
-    run_per_repo(repo, cmd, &repos, |status| {
+    run_per_repo(&search, view, how, &repos, |status| {
         let shown = render_template_args(&args.args, &status.without_passwords());
         let shown = command_line("git", &shown);
         let args = render_template_args(&args.args, status);
@@ -234,8 +238,8 @@ The line that is shown is built without passwords, but the command needs the rea
 
 A command that works on repositories does this, in this order. The [diagram](architecture.md#from-the-command-line-to-the-output) shows what `find_repos` and `run_per_repo` do.
 
-1. Before it starts, `validate` refuses a wrong filter or sort order, and options that do not go together. The command gets the checked `Selection`.
-2. `find_repos`: search, filter, read, sort and measure. With `--fetch`, it is `fetch_and_find_repos`, which also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
+1. Before it starts, `validate` refuses a wrong filter or sort order, and options that do not go together. The command gets a `Search` with the checked filter.
+2. `find_repos`: search, filter, read, sort and measure. With a `fetch` in the `Search`, it also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Set `needed` to only the details you use: `Needed::REMOTE`, not `Needed::ALL`.
 3. With `--json`, print and return, without notes or totals.
 4. `note_if_none`, which says why there is nothing.
 5. Do the work, and collect failures.
@@ -270,19 +274,16 @@ pub struct RemotesArgs {
 
 ```rust
 use crate::address::without_password;
-use crate::cli::command_line::{RemotesArgs, RepoArgs};
+use crate::cli::command_line::RemotesArgs;
 use crate::cli::find::{find_repos, note_if_none};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Selection, Stop};
+use crate::contract::{Outcome, Search, Stop, View};
 use crate::repository::needed::Needed;
 
-pub async fn remotes(
-    repo: &RepoArgs,
-    selection: &Selection,
-    args: &RemotesArgs,
-) -> Result<Outcome, Stop> {
-    let repos = find_repos(repo, selection, false, Needed::REMOTE).await?;
-    note_if_none(repo, &repos);
+pub async fn remotes(search: Search, view: &View, args: &RemotesArgs) -> Result<Outcome, Stop> {
+    let search = Search { needed: Needed::REMOTE, ..search };
+    let repos = find_repos(&search).await?;
+    note_if_none(&search, &repos);
     if repos.props.is_empty() {
         return Ok(Outcome::Good);
     }
@@ -294,8 +295,8 @@ pub async fn remotes(
         .filter(|(_, remote)| !args.missing || remote.is_none())
         .collect();
 
-    let columns = Columns::new(repo, rows.iter().map(|(path, _)| (path.as_str(), "")));
-    let mut report = Report::new(repo, columns, &[Mark::Ok, Mark::Missing], false);
+    let columns = Columns::new(view, rows.iter().map(|(path, _)| (path.as_str(), "")));
+    let mut report = Report::new(view, columns, &[Mark::Ok, Mark::Missing], false);
     for (path, remote) in &rows {
         match remote {
             Some(remote) => report.path(Mark::Ok, path, &without_password(&remote.fetch_url)),
@@ -318,7 +319,7 @@ ok       ./two  https://example.com/two.git
 **4. Connect it:** add `mod remotes;` and `pub use remotes::remotes;` to `src/cli/commands/mod.rs`, and to the `match` in `src/flow.rs`. The one in `src/validate/mod.rs` needs it too: here `searched`, as the command looks for repositories.
 
 ```rust
-        GitterCommand::Remotes(args) => remotes(repo, selection, args).await,
+        GitterCommand::Remotes(args) => remotes(search, view, args).await,
 ```
 
 **5. Register it.** Neither the compiler nor most tests remind you of these. Only a missing or new `HelpTopic` makes one fail, in `completion_tests.rs`.
@@ -352,7 +353,7 @@ meta/                                the format of the file. It does not know ab
 ```
 
 1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs` and `cli/command_line/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
-2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(repo, selection, file, args)`, the selection only if it uses the filter. Add it to the `match` in `mod.rs` there, and to the one in `validate/mod.rs`.
+2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(search, view, file, args)`, or only the directory in place of `search` if it does not use the filter. Add it to the `match` in `mod.rs` there, and to the one in `validate/mod.rs`.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
 
@@ -371,11 +372,11 @@ Options that do not fit together are refused in `validate/meta.rs`. If the funct
 | It is about | It belongs in | Position |
 | --- | --- | --- |
 | One command | Its own struct | After the command |
-| Which repositories, and how they are listed | `RepoArgs` | Anywhere, `global = true` |
-| What is printed around commands | `OutputArgs` | Anywhere, `global = true` |
-| How commands are run | `HowArgs` | Before the command or right after it, as later ones belong to the program |
+| Which repositories, and how they are listed | `RepoArgs`, and from there in `Search` or `View` | Anywhere, `global = true` |
+| What is printed around commands | `OutputArgs`, and from there in `View` | Anywhere, `global = true` |
+| How commands are run | `HowArgs`, and from there in `HowToRun` | Before the command or right after it, as later ones belong to the program |
 
-Prefer the first. The others are in the help of every command, and each command has to use them or refuse them.
+Prefer the first. `validate/mod.rs` passes the others on, as only the command line, `contract.rs` and `validate` know these structs. The others are in the help of every command, and each command has to use them or refuse them.
 
 - **Help:** the doc comment. Its first paragraph is one line without a period at the end, for `-h`. More paragraphs are full sentences, for `--help`. Man pages use the same text. Notes for developers are `//` comments, which stay out of it.
 - **Switches:** a `bool` that is off by default. If people may want to turn off something that is on, use `BoolChoice` with `always` and `never`.
@@ -455,7 +456,7 @@ Prefer the first. The others are in the help of every command, and each command 
 
 - **Names:** functions are verbs or what they return (`find_repos`, `shown_repo`), and yes-or-no functions read like it (`has_problems`, `is_ignored`).
 - **Comments** say why, not what. A public function that is not obvious has a `///` with what a caller must know. An example often says more than a sentence.
-- **Arguments:** take `&str`, `&Path` and slices, and return values that the caller owns. Do not `clone` only to please the compiler. Inside `cli`, pass on `&RepoArgs` and the like instead of single fields.
+- **Arguments:** take `&str`, `&Path` and slices, and return values that the caller owns. Do not `clone` only to please the compiler. Pass on `&Search`, `&View` or `&HowToRun` instead of many single fields.
 - **Flow:** prefer `let ... else` and early returns to nested blocks, iterators for turning lists into others, and loops for doing things.
 - **Constants:** name a value that appears twice or needs an explanation, with a `const` near its use. For limits and times, prefer to say why it is this number.
 - **Warnings:** turn one off with `#[expect(...)]` on the smallest part, not `#[allow(...)]`, as it tells you when it is no longer needed. In new code, say why with `reason = "..."`.

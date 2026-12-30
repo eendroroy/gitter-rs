@@ -1,40 +1,40 @@
-use crate::cli::command_line::{ExecArgs, OutputArgs, RepoArgs, argv};
+use crate::cli::command_line::ExecArgs;
 use crate::cli::execute::{render_template_args, run_per_repo, shell_code};
 use crate::cli::find::find_repos;
-use crate::contract::{Outcome, Selection, Stop};
+use crate::cli::print::needed_for_info;
+use crate::contract::{HowToRun, Outcome, Search, Stop, View};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::render_shell_args;
 use crate::program::command;
 use crate::style::command_line;
-use std::ffi::OsString;
 
-/// Program arguments without the `--` that may separate them from the program. With another `--`
-/// before the program (`gitter exec -- rm -- -f`), the second one belongs to the program.
-fn program_args<'a>(command: &'a [String], argv: &[OsString]) -> &'a [String] {
-    let args = &command[1..];
-    let escaped = argv
-        .len()
-        .checked_sub(command.len() + 1)
-        .is_some_and(|index| argv[index] == "--");
-    match args {
+/// Program arguments without the `--` that may separate them from the program. If the program was
+/// `escaped` by another one before it (`gitter exec -- rm -- -f`), the second one belongs to it.
+fn program_args(command: &[String], escaped: bool) -> &[String] {
+    match &command[1..] {
         [first, rest @ ..] if first == "--" && !escaped => rest,
-        _ => args,
+        args => args,
     }
 }
 
 pub async fn exec(
-    repo: &RepoArgs,
-    selection: &Selection,
-    cmd: &OutputArgs,
+    search: Search,
+    view: &View,
+    how: &HowToRun,
     opts: &ExecArgs,
+    escaped: bool,
 ) -> Result<Outcome, Stop> {
     let bin = &opts.command[0];
-    let program_args = program_args(&opts.command, argv());
+    let program_args = program_args(&opts.command, escaped);
     let args_template = program_args.join(" ");
-    let repos = find_repos(repo, selection, cmd.shows_info(), needed_for(&args_template)).await?;
+    let search = Search {
+        needed: needed_for_info(view) | needed_for(&args_template),
+        ..search
+    };
+    let repos = find_repos(&search).await?;
     let shell_code = shell_code(bin, program_args);
 
-    run_per_repo(repo, cmd, &repos, |status| {
+    run_per_repo(&search, view, how, &repos, |status| {
         let shown = render_template_args(program_args, &status.without_passwords());
         let shown = command_line(bin, &shown);
         let command = match &shell_code {

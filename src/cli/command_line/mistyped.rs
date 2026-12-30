@@ -1,4 +1,4 @@
-use super::{argv, command};
+use super::command;
 use crate::print_error;
 use crate::style::tip;
 use clap::{Arg, Command};
@@ -36,12 +36,9 @@ const GIT_OPTIONS: [&str; 26] = [
 ];
 
 /// Without a command of gitter, everything goes to git, also what was meant for gitter. Exits with
-/// a tip then, instead of failing in every repository. `gitter git …` and `gitter -- …` never do.
+/// a tip then, instead of failing in every repository. Not for `gitter git …` and
+/// `gitter -- …`.
 pub fn reject_mistyped(git_args: &[String]) {
-    let separator = argv().iter().rev().nth(git_args.len());
-    if separator.is_some_and(|arg| arg == "--") {
-        return;
-    }
     let Some(first) = git_args.first() else { return };
     let problem = if first.starts_with('-') {
         mistyped_option(first.split('=').next().unwrap_or(first), &git_args[1..])

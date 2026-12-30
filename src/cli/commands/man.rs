@@ -1,6 +1,6 @@
-use crate::cli::command_line::{ManArgs, RepoArgs, command_without_config};
+use crate::cli::command_line::{ManArgs, command_without_config};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Stop, View};
 use crate::style::{reason, tip};
 use clap::Command;
 use clap_mangen::Man;
@@ -9,11 +9,12 @@ use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 
 /// Prints the page of `gitter`, or writes those of all commands to a directory. They show the
-/// defaults of the program, not those of the user, as a package may contain them.
-pub fn man(repo: &RepoArgs, args: &ManArgs) -> Result<Outcome, Stop> {
+/// defaults of the program, not those of the user, as a package may contain them. A relative directory
+/// is below `base`.
+pub fn man(base: &Path, view: &View, args: &ManArgs) -> Result<Outcome, Stop> {
     let result = match &args.write {
-        Some(directory) if repo.directory == Path::new(".") => write(repo, args, directory),
-        Some(directory) => write(repo, args, &repo.directory.join(directory)),
+        Some(directory) if base == Path::new(".") => write(view, args, directory),
+        Some(directory) => write(view, args, &base.join(directory)),
         None => print(),
     };
     result.map(|()| Outcome::Good).map_err(Stop::failed)
@@ -25,7 +26,7 @@ fn print() -> Result<(), String> {
         .map_err(|e| format!("cannot print the man page: {}", reason(&e)))
 }
 
-fn write(repo: &RepoArgs, args: &ManArgs, directory: &Path) -> Result<(), String> {
+fn write(view: &View, args: &ManArgs, directory: &Path) -> Result<(), String> {
     let cannot_write =
         |e| format!("cannot write man pages to {}: {}", directory.display(), reason(&e));
     let mut command = command_without_config().disable_help_subcommand(true);
@@ -55,7 +56,7 @@ fn write(repo: &RepoArgs, args: &ManArgs, directory: &Path) -> Result<(), String
     }
 
     let marks = [Mark::Create, Mark::Replace];
-    let mut report = Report::new(repo, Columns::default(), &marks, args.dry_run);
+    let mut report = Report::new(view, Columns::default(), &marks, args.dry_run);
     if !args.dry_run {
         fs::create_dir_all(directory).map_err(cannot_write)?;
     }

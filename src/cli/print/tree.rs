@@ -1,10 +1,10 @@
 use super::info::get_info_line;
-use crate::cli::command_line::{BoolChoice, RepoArgs};
+use crate::contract::{Selection, View};
 use crate::println;
 use crate::repository::properties::Properties;
 use crate::style::{Palette, display_width, one_line, padding};
 use crate::workspace::repositories::Repositories;
-use crate::workspace::sort::{BY_PATH, check_sort};
+use crate::workspace::sort::BY_PATH;
 
 /// A directory, a repository, or a repository that contains others.
 #[derive(Default)]
@@ -52,7 +52,7 @@ impl<'a> Node<'a> {
 /// The repositories below the directories that contain them. The tree takes the place of
 /// `{_repo_}` in the info template, and is always the first column. In another order than by path, a
 /// directory comes where its first repository does.
-pub fn print_tree(repos: &Repositories, args: &RepoArgs, style: &Palette) {
+pub fn print_tree(repos: &Repositories, view: &View, selection: &Selection, style: &Palette) {
     let mut root = Node {
         name: ".",
         ..Default::default()
@@ -66,8 +66,8 @@ pub fn print_tree(repos: &Repositories, args: &RepoArgs, style: &Palette) {
             root.add(&mut directories.chain([repo.name.as_str()]), repo);
         }
     }
-    if check_sort(&args.sort) == Ok(BY_PATH) {
-        root.sort_by_name(args.reverse);
+    if selection.sort == BY_PATH {
+        root.sort_by_name(selection.reverse);
     }
     let mut rows = vec![(String::new(), &root)];
     root.rows("", &mut rows);
@@ -75,11 +75,9 @@ pub fn print_tree(repos: &Repositories, args: &RepoArgs, style: &Palette) {
     let width = |(lines, node): &(String, &Node)| {
         display_width(lines) + display_width(&one_line(node.name))
     };
-    let widest = match args.align {
-        BoolChoice::Always => rows.iter().filter(|row| row.1.repo.is_some()).map(width).max(),
-        BoolChoice::Never => None,
-    };
-    let template = args.info_template.replace("{_repo_}", "");
+    let shown = rows.iter().filter(|row| view.align && row.1.repo.is_some());
+    let widest = shown.map(width).max().unwrap_or(0);
+    let template = view.template.replace("{_repo_}", "");
     for (lines, node) in &rows {
         let name = one_line(node.name);
         let lines_and = |name: String| format!("{}{name}", style.tree.apply(lines));
@@ -88,12 +86,12 @@ pub fn print_tree(repos: &Repositories, args: &RepoArgs, style: &Palette) {
             continue;
         };
         let tree = lines_and(style.name.apply(&name));
-        let info = get_info_line(&template, repo, Some(repos.lens), &args.align);
+        let info = get_info_line(&template, repo, repos.lens, view.align);
         if info.is_empty() {
             println!("{tree}");
         } else {
             let plain = format!("{lines}{name}");
-            println!("{tree}{}  {info}", padding(&plain, widest.unwrap_or(0)));
+            println!("{tree}{}  {info}", padding(&plain, widest));
         }
     }
 }

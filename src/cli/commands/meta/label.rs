@@ -1,14 +1,14 @@
 use super::{find_recorded, load, matching, no_rows, write};
-use crate::cli::command_line::{MetaLabelArgs, RepoArgs};
+use crate::cli::command_line::MetaLabelArgs;
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Selection, Stop};
+use crate::contract::{Outcome, Search, Stop, View};
 use crate::meta::Metadata;
 use std::path::Path;
 
 /// Adds the labels to repositories of the metafile, or removes them if `add` is false.
 pub fn label(
-    repo: &RepoArgs,
-    selection: &Selection,
+    search: &Search,
+    view: &View,
     file: &Path,
     args: &MetaLabelArgs,
     add: bool,
@@ -16,12 +16,9 @@ pub fn label(
     let labels: Vec<&str> = args.labels.split(',').collect();
     let mut data = load(file)?;
     let chosen: Vec<String> = if args.repos.is_empty() {
-        matching(repo, selection, &data.repos)?
-            .into_iter()
-            .map(|meta| meta.path)
-            .collect()
+        matching(search, &data.repos)?.into_iter().map(|meta| meta.path).collect()
     } else {
-        let found = find_recorded(repo, &data.repos, &args.repos)?;
+        let found = find_recorded(&search.directory, &data.repos, &args.repos)?;
         found.into_iter().map(|index| data.repos[index].path.clone()).collect()
     };
 
@@ -45,8 +42,8 @@ pub fn label(
         write(file, &data)?;
     }
 
-    let columns = Columns::of(repo, &changed);
-    let mut report = Report::new(repo, columns, &[Mark::Update], args.dry_run);
+    let columns = Columns::of(view, &changed);
+    let mut report = Report::new(view, columns, &[Mark::Update], args.dry_run);
     for meta in &changed {
         let labels = if meta.labels.is_empty() {
             "no labels".into()

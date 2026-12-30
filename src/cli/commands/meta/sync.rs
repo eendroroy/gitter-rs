@@ -1,9 +1,9 @@
 use super::clone::{Smaller, clone};
 use super::{load, matching, no_rows, wrong_remote};
 use crate::STYLE;
-use crate::cli::command_line::{MetaSyncArgs, RepoArgs};
+use crate::cli::command_line::MetaSyncArgs;
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Selection, Stop};
+use crate::contract::{Outcome, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::get_remote;
@@ -14,20 +14,20 @@ use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
 pub async fn sync(
-    repo: &RepoArgs,
-    selection: &Selection,
+    search: &Search,
+    view: &View,
     file: &Path,
     args: &MetaSyncArgs,
 ) -> Result<Outcome, Stop> {
     let recorded = load(file)?.repos;
-    let mut repos = matching(repo, selection, &recorded)?;
+    let mut repos = matching(search, &recorded)?;
     let (checkout, dry_run) = (!args.no_checkout, args.dry_run);
     let smaller = Smaller {
         blobs: args.filter_blobs,
         depth: args.depth,
     };
     let marks = [Mark::WrongRemote];
-    let mut report = Report::new(repo, Columns::of(repo, &repos), &marks, dry_run);
+    let mut report = Report::new(view, Columns::of(view, &repos), &marks, dry_run);
 
     // Rows appear as clones finish. A dry run has nothing to wait for, so it keeps them in order.
     let jobs = if dry_run { 1 } else { args.jobs.unwrap_or(4).into() };
@@ -40,7 +40,7 @@ pub async fn sync(
     for level in repos.chunk_by(|a, b| depth(a) == depth(b)) {
         let mut tasks = JoinSet::new();
         for meta in level.iter().cloned() {
-            let base = repo.directory.clone();
+            let base = search.directory.clone();
             let semaphore = semaphore.clone();
             tasks.spawn(async move {
                 let _permit =

@@ -4,19 +4,19 @@ mod file;
 mod processed;
 mod raw;
 
-use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs};
-use crate::contract::{Outcome, Selection, Stop};
+use crate::cli::command_line::ScriptArgs;
+use crate::contract::{HowToRun, Outcome, Search, Stop, View};
 use processed::script_processed;
 use raw::script_raw;
 
 pub async fn script(
-    repo: &RepoArgs,
-    selection: &Selection,
-    cmd: &OutputArgs,
+    search: Search,
+    view: &View,
+    how: &HowToRun,
     args: &ScriptArgs,
 ) -> Result<Outcome, Stop> {
     match args.placeholder {
-        true => script_processed(repo, selection, cmd, args).await,
-        false => script_raw(repo, selection, cmd, args).await,
+        true => script_processed(search, view, how, args).await,
+        false => script_raw(search, view, how, args).await,
     }
 }

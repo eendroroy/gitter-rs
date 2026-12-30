@@ -3,20 +3,69 @@
 mod meta;
 mod selection;
 
-use crate::cli::command_line::args::{GitterCommand, MetaCommand, RepoArgs};
-use crate::contract::{Checked, Request, Selection, Stop};
+use crate::cli::command_line::args::{
+    BoolChoice, GitterCommand, HowArgs, MetaCommand, OutputArgs, RepoArgs,
+};
+use crate::contract::{Checked, Fetch, HowToRun, Request, Search, Selection, Stop, View};
+use crate::repository::needed::Needed;
 use meta::{check_add, check_label};
 use selection::{filter, sort_order};
 
 pub fn validate(request: Request) -> Result<Checked, Stop> {
-    let Request { command, repo, output } = request;
-    let selection = check(&command, &repo)?;
-    Ok(Checked {
+    let Request {
         command,
         repo,
         output,
+        how,
+        escaped,
+    } = request;
+    let selection = check(&command, &repo)?;
+    let view = view(&repo, &output, &how);
+    let search = Search {
+        directory: repo.directory,
+        max_depth: repo.max_depth,
+        worktrees: repo.worktrees,
+        failed: repo.failed,
         selection,
+        metafile: None,
+        needed: Needed::NONE,
+        fetch: Fetch::default(),
+    };
+    Ok(Checked {
+        command,
+        search,
+        view,
+        how: how_to_run(&output, &how),
+        escaped,
     })
+}
+
+fn view(repo: &RepoArgs, output: &OutputArgs, how: &HowArgs) -> View {
+    // `--plain` only changes the default, so that it never overrules another option.
+    let shows = |choice: &Option<BoolChoice>| {
+        choice.as_ref().map_or(!how.plain, |choice| *choice == BoolChoice::Always)
+    };
+    View {
+        template: repo.info_template.clone(),
+        align: repo.align == BoolChoice::Always,
+        shows_info: !how.json && shows(&output.show_info),
+        shows_command: shows(&output.show_command),
+        json: how.json,
+    }
+}
+
+fn how_to_run(output: &OutputArgs, how: &HowArgs) -> HowToRun {
+    let jobs = how.jobs.map_or(1, usize::from);
+    HowToRun {
+        dry_run: how.dry_run,
+        jobs,
+        fail_fast: how.fail_fast,
+        timeout: how.timeout,
+        quiet: output.quiet,
+        // Also with a time limit: a command that waits for input, or a pager, would only run into
+        // it.
+        captured: how.json || jobs > 1 || how.timeout.is_some(),
+    }
 }
 
 /// Checks only what the command uses. A default from a configuration file must not stop one that has
@@ -52,7 +101,11 @@ fn check(command: &GitterCommand, repo: &RepoArgs) -> Result<Selection, Stop> {
 /// For a command that looks for repositories.
 fn searched(repo: &RepoArgs) -> Result<Selection, Stop> {
     let sort = sort_order(repo)?;
-    Ok(Selection { filter: filter(repo)?, sort })
+    Ok(Selection {
+        filter: filter(repo)?,
+        sort,
+        reverse: repo.reverse,
+    })
 }
 
 /// For a command that takes them from the metafile, in the order that they have there.

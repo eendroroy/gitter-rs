@@ -1,8 +1,8 @@
 use super::{load, matching, no_rows};
 use crate::STYLE;
-use crate::cli::command_line::{BoolChoice, MetaListArgs, RepoArgs};
+use crate::cli::command_line::MetaListArgs;
 use crate::cli::print::Columns;
-use crate::contract::{Outcome, Selection, Stop};
+use crate::contract::{Outcome, Search, Stop, View};
 use crate::repository::properties::or_missing;
 use crate::style::{display_width, padding};
 use crate::{eprintln, println};
@@ -10,13 +10,13 @@ use serde_json::json;
 use std::path::Path;
 
 pub fn list(
-    repo: &RepoArgs,
-    selection: &Selection,
+    search: &Search,
+    view: &View,
     file: &Path,
     args: &MetaListArgs,
 ) -> Result<Outcome, Stop> {
     let recorded = load(file)?.repos;
-    let repos = matching(repo, selection, &recorded)?;
+    let repos = matching(search, &recorded)?;
     if args.json {
         let all = repos.iter().map(|meta| {
             json!({
@@ -34,11 +34,11 @@ pub fn list(
         eprintln!("{}", no_rows(recorded.len()));
         return Ok(Outcome::Good);
     }
-    let columns = Columns::of(repo, &repos);
+    let columns = Columns::of(view, &repos);
     // As in info lines, a column that is empty in every row is left out.
     let has_labels = repos.iter().any(|meta| !meta.labels.is_empty());
     let urls = repos.iter().map(|meta| display_width(&meta.shown_url()));
-    let width = if repo.align == BoolChoice::Always { urls.max().unwrap_or(0) } else { 0 };
+    let width = if view.align { urls.max().unwrap_or(0) } else { 0 };
     for meta in &repos {
         let url = meta.shown_url();
         let mut note = STYLE.remote_fetch.apply(&url);
