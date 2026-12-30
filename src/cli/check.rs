@@ -2,6 +2,7 @@ use super::Gitter;
 use super::args::RepoArgs;
 use super::attached_values::expand_attached_values;
 use super::command::command_without_config;
+use super::compat;
 use super::saved::expand;
 use super::unused::{merge_how, reject_unused};
 use crate::config::{Saved, check_template, first_line};
@@ -23,7 +24,10 @@ pub fn check_saved(saved: &Saved) -> Vec<String> {
 fn parse(saved: &Saved) -> Result<Option<RepoArgs>, String> {
     let mut args = expand(saved, Vec::new(), Vec::new())?;
     let parse = |args: &[OsString]| {
-        command_without_config().try_get_matches_from(expand_attached_values(args.to_vec()))
+        let root = command_without_config();
+        let mut args = args.to_vec();
+        compat::rewrite(&root, &mut args);
+        root.try_get_matches_from(expand_attached_values(args))
     };
     let is_incomplete = |result: &Result<_, clap::Error>| {
         result.as_ref().is_err_and(|e| e.kind() == ErrorKind::MissingRequiredArgument)

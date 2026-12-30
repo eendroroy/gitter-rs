@@ -40,25 +40,6 @@ pub struct ExecArgs {
     pub command: Vec<String>,
 }
 
-/// A bash snippet evaluated in every repository
-#[derive(Args, Debug)]
-pub struct BashArgs {
-    #[command(flatten)]
-    pub how: HowArgs,
-
-    // Without `allow_hyphen_values`, a mistyped option is an error and not code: `bash --dryrun`.
-    /// Bash code to evaluate (placeholders allowed)
-    ///
-    /// Flags after the code belong to it.
-    #[arg(
-        value_name = "COMMAND",
-        required = true,
-        trailing_var_arg = true,
-        value_hint = ValueHint::CommandString
-    )]
-    pub command: Vec<String>,
-}
-
 /// A command from the configuration file
 #[derive(Args, Debug)]
 pub struct RunArgs {

@@ -1,6 +1,7 @@
 use super::args::{ColorChoice, GitArgs, GitterCommand, HowArgs};
 use super::attached_values::{Next, expand_attached_values, read};
 use super::command::{command_without_config, config};
+use super::compat;
 use super::defaults::with_defaults;
 use super::mistyped::reject_mistyped;
 use super::saved::saved_command_line;
@@ -41,12 +42,9 @@ fn is_escaped(args: &[OsString], count: usize) -> bool {
 /// Parses the command line, or exits with a message. Also returns the arguments that count: for
 /// `gitter run`, those that the saved command stands for.
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> (Gitter, Vec<OsString>) {
-    let args: Vec<OsString> = args.into_iter().collect();
-    let (matches, args) = match parse(&args, &[]) {
-        matches if let Some((saved, off)) = saved_command_line(&matches) => {
-            (parse(&saved, &off), saved)
-        }
-        matches => (matches, args),
+    let (matches, args) = match parse(args.into_iter().collect(), &[]) {
+        (matches, _) if let Some((saved, off)) = saved_command_line(&matches) => parse(saved, &off),
+        typed => typed,
     };
     let mut matches = matches;
     let path = reject_unused(&matches).unwrap_or_else(|unused| unused.exit());
@@ -79,10 +77,15 @@ fn chosen_command(
 }
 
 /// Parses the arguments, together with the defaults for their command except those that are `off`.
-fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
+/// Also returns the arguments, in their current form.
+fn parse(mut args: Vec<OsString>, off: &[String]) -> (ArgMatches, Vec<OsString>) {
+    let deprecated = compat::rewrite(&command(), &mut args);
     // Not only once the arguments are parsed, as clap prints help and errors before that.
-    let given = Given::read(args);
+    let given = Given::read(&args);
     anstream::ColorChoice::from(given.color).write_global();
+    if let Some(alias) = deprecated {
+        alias.warn();
+    }
     if given.no_defaults {
         ignore_defaults();
     }
@@ -94,7 +97,7 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
         let command = if given.no_repos { command_without_config() } else { command() };
         command.try_get_matches_from(expand_attached_values(args.to_vec()))
     };
-    let matches = parse(args).unwrap_or_else(|mut error| {
+    let matches = parse(&args).unwrap_or_else(|mut error| {
         // clap repeats what is wrong, which can come from a configuration file.
         let args: Vec<OsString> = args.iter().map(without_controls).collect();
         if let Err(shown) = parse(&args) {
@@ -116,16 +119,17 @@ fn parse(args: &[OsString], off: &[String]) -> ArgMatches {
         error.exit()
     });
     if given.no_repos {
-        return matches;
+        return (matches, args);
     }
     // Something runs after all.
     if let Some(mistake) = mistake {
         invalid_config(mistake);
     }
-    match with_defaults(&command(), &matches, args, given.after_command, off) {
+    let matches = match with_defaults(&command(), &matches, &args, given.after_command, off) {
         Some(args) => parse(&args).unwrap_or_else(|error| error.exit()),
         None => matches,
-    }
+    };
+    (matches, args)
 }
 
 fn invalid_config(mistake: &str) -> ! {

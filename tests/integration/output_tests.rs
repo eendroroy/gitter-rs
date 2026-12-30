@@ -435,7 +435,10 @@ fn missing_values_show_only_in_info_lines() {
     let hidden = ["-i", "never", "-c", "never"];
     let echoed = stdout(&root, &[&hidden[..], &["exec", "echo", values]].concat());
     assert_eq!(echoed, "libs/api detached []\n");
-    let echoed = stdout(&root, &[&hidden[..], &["bash", &format!("echo \"{values}\"")]].concat());
+    let echoed = stdout(
+        &root,
+        &[&hidden[..], &["exec", "bash", "-c", &format!("echo \"{values}\"")]].concat(),
+    );
     assert_eq!(echoed, "libs/api detached []\n");
     fs::remove_dir_all(root).unwrap();
 }

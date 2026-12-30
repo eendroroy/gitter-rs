@@ -4,6 +4,7 @@ pub mod args;
 mod attached_values;
 mod check;
 mod command;
+mod compat;
 mod defaults;
 mod mistyped;
 mod parse;

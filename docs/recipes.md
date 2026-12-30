@@ -58,7 +58,7 @@ gitter -f 'branch:release/1.2' push -u origin release/1.2
 ## Search the code of all repositories
 
 ```sh
-gitter --plain bash 'git grep -n TODO | sed "s|^|{_repo_}/|"'
+gitter --plain exec bash -c 'git grep -n TODO | sed "s|^|{_repo_}/|"'
 ```
 
 Each line starts with the path of the repository:
@@ -92,7 +92,7 @@ gitter ls --sort size --reverse -t '{_size_}  {_repo_}' | head -5
 ## Change the address of a server
 
 ```sh
-gitter -f 'remote:+old.example.com+' bash \
+gitter -f 'remote:+old.example.com+' exec bash -c \
   'git remote set-url origin "$(git remote get-url origin | sed s/old.example.com/new.example.com/)"'
 ```
 

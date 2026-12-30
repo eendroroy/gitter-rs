@@ -67,7 +67,7 @@ mod tests {
         for (command, defaults) in &commands {
             for (name, value) in defaults {
                 let usual = match (command.as_str(), name.as_str()) {
-                    ("git" | "exec" | "bash" | "script", "jobs") => Value::Integer(1),
+                    ("git" | "exec" | "script", "jobs") => Value::Integer(1),
                     ("list" | "tidy" | "meta status", "jobs") => Value::Integer(8),
                     ("meta sync", "jobs") => Value::Integer(4),
                     ("meta", "file") => Value::from(crate::META_FILE),

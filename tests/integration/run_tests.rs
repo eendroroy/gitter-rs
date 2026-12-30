@@ -134,7 +134,7 @@ fn shown_commands_can_be_pasted_into_a_shell() {
     let printf = [&["exec", "printf", "[%s]"], &odd[..]].concat();
     for (command, expected) in [
         (&printf[..], odd.map(|arg| format!("[{arg}]")).concat()),
-        (&["bash", "echo \"it's {_name_}\" | tr a-z A-Z"], "IT'S TOOL\n".to_string()),
+        (&["exec", "bash", "-c", "echo \"it's {_name_}\" | tr a-z A-Z"], "IT'S TOOL\n".to_string()),
         (&["script", "-S", "bash", "my script.sh"], "ran\n".to_string()),
     ] {
         let (_, shown, _) = run(&root, &[&only[..], &["-n"], command].concat());
@@ -165,7 +165,7 @@ fn jobs_run_at_the_same_time_but_print_in_order() {
         set -- $(find $ROOT -maxdepth 1 -name '*.on'); [ $# = 3 ] && break; sleep 0.1; done; \
         [ {_name_} = tool ] && sleep 0.5; echo {_name_} saw $#";
     let code = code.replace("$ROOT", &format!("'{}'", root.display()));
-    let args = ["-i", "never", "-c", "never", "-j3", "bash", &code];
+    let args = ["-i", "never", "-c", "never", "-j3", "exec", "bash", "-c", &code];
     let out = "tool saw 3\nweb saw 3\napi saw 3\n";
     assert_eq!(run(&root, &args), (0, out.into(), String::new()));
     fs::remove_dir_all(root).unwrap();
@@ -178,7 +178,8 @@ fn no_more_than_the_given_number_of_jobs_run_at_once() {
         "d='{}/{{_name_}}.on'; mkdir $d; sleep 0.3; ls -d '{0}'/*.on | wc -l; rmdir $d",
         root.display()
     );
-    let (status, out, _) = run(&root, &["-i", "never", "-c", "never", "-j2", "bash", &code]);
+    let (status, out, _) =
+        run(&root, &["-i", "never", "-c", "never", "-j2", "exec", "bash", "-c", &code]);
     let counts: Vec<usize> = out.lines().map(|line| line.trim().parse().unwrap()).collect();
     assert_eq!((status, counts.len()), (0, 3), "{out}");
     assert!(counts.iter().all(|&count| count <= 2), "{counts:?}");
@@ -191,9 +192,9 @@ fn jobs_do_not_change_what_is_printed() {
     fs::write(root.join("show.sh"), "echo '{_name_}'\n").unwrap();
     let mixed = "echo out {_name_}; echo err {_name_} >&2; case {_name_} in web) exit 3;; esac";
     for args in [
-        &["bash", mixed][..],
-        &["-q", "bash", mixed],
-        &["-i", "never", "-c", "never", "bash", mixed],
+        &["exec", "bash", "-c", mixed][..],
+        &["-q", "exec", "bash", "-c", mixed],
+        &["-i", "never", "-c", "never", "exec", "bash", "-c", mixed],
         &["-c", "never", "exec", "printf", "no newline"],
         &["exec", "gitter-no-such-program"],
         &["status", "--short", "--branch"],
@@ -208,7 +209,7 @@ fn jobs_do_not_change_what_is_printed() {
 
     // More than a pipe holds, on both streams at once.
     let long = "yes out | head -c 300000; yes err | head -c 300000 >&2";
-    let [one, many] = one_and_many(&root, "2", &["bash", long]);
+    let [one, many] = one_and_many(&root, "2", &["exec", "bash", "-c", long]);
     assert!(one == many && many.1.len() > 900_000 && many.2.len() == 900_000);
     fs::remove_dir_all(root).unwrap();
 }
@@ -219,7 +220,7 @@ fn jobs_keep_errors_next_to_the_output_they_belong_to() {
     let code = "echo 1 {_name_}; sleep 0.3; echo 2 {_name_} >&2; sleep 0.3; echo 3 {_name_}";
     let log = fs::File::create(root.join("log")).unwrap();
     let status = gitter_command(&root)
-        .args(["-i", "never", "-c", "never", "-j3", "bash", code])
+        .args(["-i", "never", "-c", "never", "-j3", "exec", "bash", "-c", code])
         .stdout(log.try_clone().unwrap())
         .stderr(log)
         .status()
@@ -255,14 +256,14 @@ fn jobs_go_before_the_command_or_right_after_it() {
         (&["exec", "echo", "-j2", "--jobs"], "-j2 --jobs\n"),
         (&["-n", "fetch", "-j2"], "$ git fetch -j2\n"),
         (&["-n", "git", "-j2", "fetch", "-j3"], "$ git fetch -j3\n"),
-        (&["-n", "bash", "-j2", "make -j3"], "$ bash -c 'make -j3'\n"),
+        (&["-n", "exec", "-j2", "bash", "-c", "make -j3"], "$ bash -c 'make -j3'\n"),
     ] {
         let (status, out, err) = run(&root, &[&only[..], args].concat());
         assert_eq!((status, out.as_str()), (0, expected), "{args:?}: {err}");
     }
 
     let (status, _, err) = run(&root, &["-j2", "list"]);
-    let expected = "error: `gitter list` does not use --jobs\n  tip: it is for git, exec, bash, script, meta sync and --fetch\n";
+    let expected = "error: `gitter list` does not use --jobs\n  tip: it is for git, exec, script, meta sync and --fetch\n";
     assert_eq!((status, err.as_str()), (2, expected));
     let (status, _, err) = run(&root, &["-j0", "pull"]);
     assert!(status == 2 && err.starts_with("error: invalid value '0' for '--jobs"), "{err}");
@@ -280,11 +281,14 @@ fn fail_fast_skips_the_repositories_after_a_failure() {
     let quiet = ["-i", "never", "-c", "never"];
     let failed = "failed  ./apps/web  exit status 1\n";
 
-    let all = run(&root, &[&quiet[..], &["bash", code]].concat());
+    let all = run(&root, &[&quiet[..], &["exec", "bash", "-c", code]].concat());
     assert_eq!(all, (1, String::new(), format!("{failed}2 ok, 1 failed\n")));
     assert_eq!((ran("tool"), ran("apps/web"), ran("libs/api")), (true, true, true));
 
-    for args in [&["--fail-fast", "bash", code][..], &["bash", "--fail-fast", code]] {
+    for args in [
+        &["--fail-fast", "exec", "bash", "-c", code][..],
+        &["exec", "--fail-fast", "bash", "-c", code],
+    ] {
         let some = run(&root, &[&quiet[..], args].concat());
         assert_eq!(some, (1, String::new(), format!("{failed}1 ok, 1 skipped, 1 failed\n")));
         assert_eq!((ran("tool"), ran("apps/web"), ran("libs/api")), (true, true, false));
@@ -305,7 +309,8 @@ fn fail_fast_skips_the_repositories_after_a_failure() {
     let (_, out, _) = run(&root, &[&quiet[..], &["exec", "echo", "--fail-fast"]].concat());
     assert_eq!(out, "--fail-fast\n".repeat(3));
     let (status, _, err) = run(&root, &["--fail-fast", "list"]);
-    let expected = "error: `gitter list` does not use --fail-fast\n  tip: it is for git, exec, bash and script\n";
+    let expected =
+        "error: `gitter list` does not use --fail-fast\n  tip: it is for git, exec and script\n";
     assert_eq!((status, err.as_str()), (2, expected));
     fs::remove_dir_all(root).unwrap();
 }
@@ -318,12 +323,13 @@ fn fail_fast_lets_running_jobs_finish() {
         tool) for i in $(seq 100); do [ -e ../apps/web/on ] && exit 1; sleep 0.1; done;; \
         web) touch on; sleep 0.7; echo web is done;; \
         api) echo api ran;; esac";
-    let quiet = ["-i", "never", "-c", "never", "bash"];
-    let (status, out, err) = run(&root, &[&quiet[..], &["-j2", "--fail-fast", code]].concat());
+    let never = ["-i", "never", "-c", "never"];
+    let bash = ["exec", "bash", "-c", code];
+    let (status, out, err) = run(&root, &[&never[..], &["-j2", "--fail-fast"], &bash].concat());
     assert_eq!((status, out.as_str()), (1, "web is done\n"));
     assert_eq!(err, "failed  ./tool  exit status 1\n1 ok, 1 skipped, 1 failed\n");
 
-    let (status, out, err) = run(&root, &[&quiet[..], &["-j2", code]].concat());
+    let (status, out, err) = run(&root, &[&never[..], &["-j2"], &bash].concat());
     assert_eq!((status, out.as_str()), (1, "web is done\napi ran\n"));
     assert_eq!(err, "failed  ./tool  exit status 1\n2 ok, 1 failed\n");
     fs::remove_dir_all(root).unwrap();
@@ -335,7 +341,7 @@ fn plain_prints_only_what_the_commands_print() {
     let never = ["-i", "never", "-c", "never"];
     let commands = [
         &["exec", "--", "echo", "hi"][..],
-        &["bash", "--", "echo {_name_}; echo problem >&2"],
+        &["exec", "--", "bash", "-c", "echo {_name_}; echo problem >&2"],
         &["git", "--", "rev-parse", "--is-bare-repository"],
         &["exec", "--", "false"],
     ];
@@ -375,7 +381,7 @@ fn plain_prints_only_what_the_commands_print() {
     assert_eq!(out, "--plain\n".repeat(3));
     let (status, _, err) = run(&root, &["--plain", "list"]);
     let expected =
-        "error: `gitter list` does not use --plain\n  tip: it is for git, exec, bash and script\n";
+        "error: `gitter list` does not use --plain\n  tip: it is for git, exec and script\n";
     assert_eq!((status, err.as_str()), (2, expected));
     fs::remove_dir_all(root).unwrap();
 }
@@ -421,7 +427,7 @@ fn json_has_the_result_of_each_repository() {
     let (list, status) = json(&root, &["--json", "symbolic-ref", "HEAD"]);
     assert_eq!((&list[2]["stdout"], status), (&"refs/heads/main\n".into(), 0));
     assert_eq!(run(&root, &["--plain", "-f", "name:api", "exec", "echo", "--json"]).1, "--json\n");
-    let (list, _) = json(&root, &["-q", "--json", "bash", "echo out; echo err >&2"]);
+    let (list, _) = json(&root, &["-q", "--json", "exec", "bash", "-c", "echo out; echo err >&2"]);
     assert_eq!((&list[0]["stdout"], &list[0]["stderr"]), (&value!(null), &"err\n".into()));
     fs::remove_dir_all(root).unwrap();
 }
@@ -494,7 +500,7 @@ fn timeout_stops_only_what_takes_too_long() {
     // It started another program, which has to end too.
     let code = "echo {_name_}; [ {_name_} != web ] || { sleep 60 & echo $! > pid; wait; }";
     let failed = "failed  ./apps/web  stopped after 1s\n2 ok, 1 failed\n";
-    for more in [&["bash", code][..], &["-j3", "bash", code]] {
+    for more in [&["exec", "bash", "-c", code][..], &["-j3", "exec", "bash", "-c", code]] {
         let result = run(&root, &[&quiet[..], more].concat());
         assert_eq!(result, (1, "tool\nweb\napi\n".into(), failed.into()));
         assert!(ends(&fs::read_to_string(root.join("apps/web/pid")).unwrap()));
@@ -504,7 +510,7 @@ fn timeout_stops_only_what_takes_too_long() {
         assert_eq!(run(&root, &[&["--timeout", "1mi"], args].concat()), run(&root, args));
     }
     let output = gitter_command(&root)
-        .args(["--json", "--timeout=1s", "-f", "name:web", "bash", code])
+        .args(["--json", "--timeout=1s", "-f", "name:web", "exec", "bash", "-c", code])
         .output()
         .unwrap();
     let list: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
@@ -524,8 +530,10 @@ fn timeout_stops_commands_that_resist() {
         tool) trap '' TERM; echo $$ > pid; while :; do sleep 0.1; done;; \
         web) yes;; \
         api) trap 'echo cleaned up; exit 0' TERM; sleep 60 & wait;; esac";
-    let (status, out, err) =
-        run(&root, &["-j3", "--timeout", "1s", "-i", "never", "-c", "never", "bash", code]);
+    let (status, out, err) = run(
+        &root,
+        &["-j3", "--timeout", "1s", "-i", "never", "-c", "never", "exec", "bash", "-c", code],
+    );
     assert!(status == 1 && out.ends_with("cleaned up\n"), "{}", &out[out.len() - 30..]);
     let rows =
         ["./tool", "./apps/web", "./libs/api"].map(|p| format!("failed  {p}  stopped after 1s\n"));
@@ -558,9 +566,14 @@ fn killing_gitter_also_ends_its_commands() {
     let pid = root.join("tool/pid");
     for options in [&[][..], &["-j2"], &["--json"], &["--timeout", "1mi"]] {
         let mut gitter = gitter_command(&root);
-        gitter
-            .args(options)
-            .args(["-f", "name:tool", "bash", "echo $$ > pid; exec sleep 60"]);
+        gitter.args(options).args([
+            "-f",
+            "name:tool",
+            "exec",
+            "bash",
+            "-c",
+            "echo $$ > pid; exec sleep 60",
+        ]);
         kill_ends_both(&mut gitter, &pid);
     }
     fs::remove_dir_all(root).unwrap();
@@ -572,7 +585,11 @@ fn killing_gitter_also_ends_what_commands_have_started() {
     let pid = root.join("tool/pid");
     let code = "sleep 60 & echo $! > pid; wait; true";
     let resists = format!("trap '' TERM; {code}");
-    for args in [&["bash", code][..], &["-j2", "bash", code], &["bash", &resists]] {
+    for args in [
+        &["exec", "bash", "-c", code][..],
+        &["-j2", "exec", "bash", "-c", code],
+        &["exec", "bash", "-c", &resists],
+    ] {
         let mut gitter = gitter_command(&root);
         gitter.args(["-f", "name:tool"]).args(args);
         kill_ends_both(&mut gitter, &pid);
@@ -608,7 +625,7 @@ fn killing_gitter_ends_its_commands_also_without_ps() {
         let mut gitter = sandbox("(deny process-exec (literal \"/bin/ps\"))");
         gitter.arg(inner.get_program()).current_dir(&root);
         gitter.envs(inner.get_envs().filter_map(|(name, value)| Some((name, value?))));
-        gitter.args(options).args(["-f", "name:tool", "bash", code]);
+        gitter.args(options).args(["-f", "name:tool", "exec", "bash", "-c", code]);
         gitter.stderr(fs::File::create(&errors).unwrap());
         kill_ends_both(&mut gitter, &pid);
         let expected = "warning: cannot find out which programs run, so some that commands have \
@@ -624,7 +641,7 @@ fn a_second_interrupt_ends_commands_at_once() {
     let root = workspace("interrupt");
     let pid = root.join("tool/pid");
     let mut gitter = gitter_command(&root);
-    gitter.args(["-f", "name:tool", "bash", "sleep 60 & echo $! > pid; wait; true"]);
+    gitter.args(["-f", "name:tool", "exec", "bash", "-c", "sleep 60 & echo $! > pid; wait; true"]);
     // SAFETY: only changes what happens with a signal. It is ignored in jobs that a script runs in
     // the background, and so perhaps in this test.
     unsafe {
@@ -660,7 +677,7 @@ fn a_second_interrupt_ends_commands_at_once() {
 fn a_program_left_in_the_background_goes_on() {
     let root = workspace("background");
     let code = "sleep 60 > /dev/null 2>&1 & echo $! > pid";
-    assert_eq!(run(&root, &["-f", "name:tool", "bash", code]).0, 0);
+    assert_eq!(run(&root, &["-f", "name:tool", "exec", "bash", "-c", code]).0, 0);
     let pid = fs::read_to_string(root.join("tool/pid")).unwrap();
     let kill = |signal| Command::new("kill").args([signal, pid.trim()]).status().unwrap();
     assert!(kill("-0").success());
@@ -781,7 +798,7 @@ fn commands_do_not_go_on_if_output_cannot_be_written() {
         web) echo $$ > ../../pid; exec sleep 60;; \
         esac";
     for more in [&[][..], &["--timeout", "50s"]] {
-        let args = [&["-j3", "--plain"], more, &["bash", code]].concat();
+        let args = [&["-j3", "--plain"], more, &["exec", "bash", "-c", code]].concat();
         let start = std::time::Instant::now();
         let (status, _, err) = outcome(&mut on_full_disk(&root, &args));
         assert_eq!((status, err.as_str()), (1, "error: cannot print the output: File too large\n"));
@@ -832,7 +849,7 @@ fn failed_runs_again_only_where_it_failed() {
     assert!(err.starts_with("error: no failed command is known in "), "{err}");
 
     fs::write(root.join("ws/tool/ok"), "").unwrap();
-    assert_eq!(run(&["bash", test]).0, 1);
+    assert_eq!(run(&["exec", "bash", "-c", test]).0, 1);
     // A dry run and a list change nothing.
     assert_eq!(planned(), "$ true web\n$ true api\n");
     assert_eq!(run(&["ls", "--failed", "-t", "{_name_}"]).1, "web\napi\n");
@@ -841,7 +858,7 @@ fn failed_runs_again_only_where_it_failed() {
 
     // Repair one. The other one still counts if a filter leaves it out.
     fs::write(root.join("ws/apps/web/ok"), "").unwrap();
-    let (status, out, _) = run(&["--failed", "-f", "name:web", "bash", test]);
+    let (status, out, _) = run(&["--failed", "-f", "name:web", "exec", "bash", "-c", test]);
     assert_eq!((status, out.as_str()), (0, "web\n"));
     assert_eq!(planned(), "$ true api\n");
     // Another workspace has its own.
@@ -852,14 +869,14 @@ fn failed_runs_again_only_where_it_failed() {
     assert_eq!(planned(), "$ true api\n");
     // Without a failure, nothing is left.
     fs::write(root.join("ws/libs/api/ok"), "").unwrap();
-    assert_eq!(run(&["--failed", "bash", test]).1, "api\n");
+    assert_eq!(run(&["--failed", "exec", "bash", "-c", test]).1, "api\n");
     assert_eq!(run(&echo).0, 1);
     assert_eq!(fs::read_dir(state.join("gitter/failed")).unwrap().count(), 0);
 
     // Skipped ones count too, also with JSON and several at once.
     for more in [&["--fail-fast"][..], &["--fail-fast", "--json"], &["--fail-fast", "--timeout=9s"]]
     {
-        assert_eq!(run(&[more, &["bash", "test {_name_} = tool"]].concat()).0, 1);
+        assert_eq!(run(&[more, &["exec", "bash", "-c", "test {_name_} = tool"]].concat()).0, 1);
         assert_eq!(planned(), "$ true web\n$ true api\n", "{more:?}");
     }
     let (_, out, _) = run(&["--failed", "--json", "exec", "false"]);
@@ -930,7 +947,8 @@ fn directory_names_need_not_be_valid_text() {
     let (status, out, err) = run(&root, &["ls"]);
     assert_eq!((status, out.as_str(), err.as_str()), (0, "./w\u{fffd}b\n./caf\u{fffd}/api\n", ""));
     // Commands run in the real directories.
-    let (status, out, err) = run(&root, &["--plain", "bash", "touch here; echo {_name_}"]);
+    let (status, out, err) =
+        run(&root, &["--plain", "exec", "bash", "-c", "touch here; echo {_name_}"]);
     assert_eq!((status, out.as_str(), err.as_str()), (0, "w\u{fffd}b\napi\n", ""));
     assert!(root.join(odd(b"caf\xe9")).join("api/here").exists());
     assert!(root.join(odd(b"w\xe9b")).join("here").exists());
@@ -939,7 +957,7 @@ fn directory_names_need_not_be_valid_text() {
     let run = |args: &[&str]| {
         outcome(gitter_command(&root).env("XDG_STATE_HOME", &state).args(["--plain"]).args(args))
     };
-    assert_eq!(run(&["bash", "test {_name_} = api"]).0, 1);
+    assert_eq!(run(&["exec", "bash", "-c", "test {_name_} = api"]).0, 1);
     assert_eq!(run(&["--failed", "exec", "echo", "{_name_}"]).1, "w\u{fffd}b\n");
     fs::remove_dir_all(root).unwrap();
 }

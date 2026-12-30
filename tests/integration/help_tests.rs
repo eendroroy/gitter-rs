@@ -10,7 +10,6 @@ fn help_displays_command_usage() {
             "git", "[alias: g]",
             "exec", "[alias: e]",
             "script", "[alias: s]",
-            "bash", "[alias: b]",
             "completion",
             "help", "Explain a command or a topic",
             "meta",
@@ -168,7 +167,6 @@ mod commands {
         for (command, expected) in [
             (&["git"][..], &run[..]),
             (&["exec"], &run),
-            (&["bash"], &run),
             (&["script"], &run),
             (&["run"], &run),
             (&["list"], &[&find[..], &["color", "no-defaults"]].concat()),

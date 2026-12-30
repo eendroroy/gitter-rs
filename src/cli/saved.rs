@@ -1,4 +1,5 @@
 use super::command::{command_without_config, config};
+use super::compat::alias;
 use super::mistyped::similar;
 use crate::config::{self, Saved, as_argument};
 use crate::print_error;
@@ -93,7 +94,8 @@ pub fn expand(
     }
 
     let first = saved.run.first().ok_or("`run` is missing or empty")?;
-    let command = root.find_subcommand(first).map(Command::get_name).ok_or_else(|| {
+    let current = alias(first.as_ref()).map_or(first.as_str(), |alias| alias.command);
+    let command = root.find_subcommand(current).map(Command::get_name).ok_or_else(|| {
         format!(
             "`{first}` is not a command of gitter; for a program, write [\"exec\", \"{first}\", …]"
         )

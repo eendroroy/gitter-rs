@@ -6,7 +6,7 @@
 | --- | --- |
 | [A Git command](#git-commands) | `gitter status --short` |
 | [Another program](#other-programs) | `gitter exec cargo test` |
-| [A line of Bash](#a-line-of-bash) | `gitter bash 'git status --short \| head -5'` |
+| [Shell code](#shell-code) | `gitter exec bash -c 'git status --short \| head -5'` |
 | [A script file](#a-script-file) | `gitter script ./maintenance.sh` |
 
 Three things are the same for all of them:
@@ -37,16 +37,22 @@ gitter exec cargo test
 gitter e echo '{_name_} is in {_path:a_}'
 ```
 
-`exec`, or `e`, starts the program itself, without a shell. For `*`, `|` or `$HOME`, use `bash` or `script`.
+`exec`, or `e`, starts the program itself, without a shell. For `*`, `|` or `$HOME`, use a shell.
 
-## A line of Bash
+## Shell code
+
+Name the shell, its option for code, and the code in single quotes:
 
 ```sh
-gitter bash 'git status --short | head -5'
-gitter b 'printf "%s\n" "{_name_}"'
+gitter exec bash -c 'git status --short | head -5'
+gitter exec zsh -c 'print -l *(.)'
+gitter exec pwsh -Command 'Get-ChildItem | Measure-Object'
 ```
 
-`bash`, or `b`, runs the code with `bash -c`. For longer code or another shell, use a script file.
+- This works with every shell that is installed. For longer code, use a script file.
+- [Placeholders](placeholders.md#placeholders-in-shell-code) in the code are safe in `sh`, `bash`, `dash`, `ksh`, `zsh`, `csh`, `tcsh`, `fish`, `elvish` and PowerShell. Do not use them in the code of other shells, such as `nu`: a name could run as code there.
+- Your aliases are missing, as shells do not load them for `-c`. With `zsh -ic`, they work.
+- `gitter bash '<CODE>'`, or `gitter b`, is the former way to write `gitter exec bash -c '<CODE>'`. It is deprecated: it still works, with a warning.
 
 ## A script file
 
@@ -131,7 +137,7 @@ gitter ls --failed      # where did it fail?
 gitter --failed pull    # try again, only there
 ```
 
-- The last command is the last `git`, `exec`, `bash` or `script` in the same workspace, whatever it ran. `gitter` says when that was. A dry run, `list` and `meta` do not count.
+- The last command is the last `git`, `exec` or `script` in the same workspace, whatever it ran. `gitter` says when that was. A dry run, `list` and `meta` do not count.
 - If nothing failed, `--failed` is an error. It never runs everywhere instead.
 - It works together with `--filter`. Repositories that the filter leaves out are still remembered.
 - The paths are saved in `$XDG_STATE_HOME/gitter`, or else in `~/.local/state/gitter` on Linux and macOS and `%LOCALAPPDATA%\gitter` on Windows, never in the workspace.
@@ -159,7 +165,7 @@ On Linux and macOS, `gitter` waits until its commands and the programs that they
 | `1` | A command failed or could not be started in at least one repository, `meta` found [a problem](metafile.md#what-the-rows-mean), or `gitter` could not do its work, for example because a script file does not exist |
 | `2` | The options or arguments are wrong, including an invalid filter or sort order, or there is a mistake in a configuration file. Nothing was run |
 
-**A status can be an answer.** `grep` without a match and `git diff --quiet` with changes also end with status 1, and so count as failed. If that is fine, say so: `gitter bash 'grep -rn TODO src || true'`.
+**A status can be an answer.** `grep` without a match and `git diff --quiet` with changes also end with status 1, and so count as failed. If that is fine, say so: `gitter exec bash -c 'grep -rn TODO src || true'`.
 
 Results go to standard output. Notes, totals, warnings and errors go to standard error, so you can pass on the results alone.
 
@@ -176,7 +182,7 @@ They never stop the others, not even with `--fail-fast`:
 
 | Where | What happens | Status |
 | --- | --- | --- |
-| `git`, `exec`, `bash`, `script`, `tidy` | They count as failed, also in a dry run | 1 |
+| `git`, `exec`, `script`, `tidy` | They count as failed, also in a dry run | 1 |
 | `list` | A warning | 0 |
 | With `--filter` | A warning, and nothing runs in them, as the filter cannot be checked | Not changed |
 

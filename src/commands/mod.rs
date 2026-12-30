@@ -1,7 +1,6 @@
 //! What each command means: `plan` chooses the command, which says what it needs, and does its own
 //! work.
 
-mod bash;
 mod completion;
 mod exec;
 mod git;
@@ -15,7 +14,6 @@ mod tidy;
 
 use crate::cli::args::GitterCommand;
 use crate::contract::{Outcome, Plan, Search, Stop, View};
-use bash::bash;
 use completion::completion;
 use exec::exec;
 use git::git;
@@ -40,7 +38,6 @@ pub fn plan<'a>(
         GitterCommand::List(args) => list(search, view, args),
         GitterCommand::Git(args) => git(search, view, args),
         GitterCommand::Exec(args) => exec(search, view, args, escaped),
-        GitterCommand::Bash(args) => bash(search, view, args),
         GitterCommand::Script(args) => script(search, view, args)?,
         GitterCommand::Meta(args) => meta(search, view, args)?,
         GitterCommand::Tidy(args) => tidy(search, view, args),

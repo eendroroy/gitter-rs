@@ -41,7 +41,7 @@ run = ["exec", "echo", "hello {_name_}"]
 [commands.main]
 filter = "branch:none || name:web"
 plain = true
-run = ["bash", "echo {_name_}"]
+run = ["exec", "bash", "-c", "echo {_name_}"]
 
 [commands.names]
 info-template = "{_name_}"
@@ -87,7 +87,7 @@ fn saved_commands_run_like_typed_ones() {
     assert_eq!(out, "$ echo 'hello api'\n$ echo 'hello web'\n");
 
     let list = "args     script ../args.sh\nhello    Say hello\nhyphens  exec -- echo -- -x\n\
-        main     bash 'echo {_name_}'\nnames    ls\n";
+        main     exec bash -c 'echo {_name_}'\nnames    ls\n";
     assert_eq!(ok(&["run"]), list);
     fs::remove_dir_all(root).unwrap();
 }
@@ -534,21 +534,23 @@ fn a_local_file_cannot_make_other_commands_fetch() {
 #[test]
 fn plain_wins_over_defaults_that_show_more() {
     let show = "show-info = \"always\"\nshow-command = \"always\"\ninfo-template = \"info\"\n";
-    let saved = "[commands.todo]\nplain = true\nrun = [\"bash\", \"echo hi\"]\n";
-    let root = workspace("plain", &format!("[defaults.bash]\n{show}{saved}"));
+    let saved = "[commands.todo]\nplain = true\nrun = [\"exec\", \"bash\", \"-c\", \"echo hi\"]\n";
+    let root = workspace("plain", &format!("[defaults.exec]\n{show}{saved}"));
     let out = |args: &[&str]| gitter(&root, args).1;
-    for args in
-        [&["--plain", "bash", "echo hi"][..], &["bash", "--plain", "echo hi"], &["run", "todo"]]
-    {
+    for args in [
+        &["--plain", "exec", "bash", "-c", "echo hi"][..],
+        &["exec", "--plain", "bash", "-c", "echo hi"],
+        &["run", "todo"],
+    ] {
         assert_eq!(out(args), "hi\nhi\n", "{args:?}");
     }
-    let all = out(&["bash", "echo hi"]);
+    let all = out(&["exec", "bash", "-c", "echo hi"]);
     assert!(all.starts_with("info\n$ bash"), "{all}");
     // Given together, or both as defaults, the more specific option decides.
-    let info = out(&["--plain", "-i", "always", "bash", "echo hi"]);
+    let info = out(&["--plain", "-i", "always", "exec", "bash", "-c", "echo hi"]);
     assert_eq!(info, "info\nhi\n\ninfo\nhi\n");
-    write(&root, &format!("[defaults.bash]\nplain = true\n{show}"));
-    assert_eq!(out(&["bash", "echo hi"]), all);
+    write(&root, &format!("[defaults.exec]\nplain = true\n{show}"));
+    assert_eq!(out(&["exec", "bash", "-c", "echo hi"]), all);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -559,7 +561,7 @@ fn defaults_never_reach_the_commands_in_the_repositories() {
     let options = "jobs = 2\nfail-fast = true\ntimeout = \"1mi\"\nplain = true\nreverse = true\n\
         show-info = \"never\"\nshow-command = \"never\"\nmax-depth = 3\nsort = \"name\"\n\
         info-template = \"{_name_}\"\nalign = \"never\"\n";
-    let mut config: String = ["git", "exec", "bash", "script"]
+    let mut config: String = ["git", "exec", "script"]
         .map(|command| format!("[defaults.{command}]\n{options}"))
         .concat();
     config += "[commands.typed]\nrun = [\"git\", \"rev-parse\", \"--sq-quote\"]\n";
@@ -580,7 +582,7 @@ fn defaults_never_reach_the_commands_in_the_repositories() {
         after(&["exec", "git"]),
         after(&["exec", "--", "git"]),
         after(&["exec", "-r", "git"]),
-        vec!["bash", &snippet],
+        vec!["exec", "bash", "-c", &snippet],
         vec!["script", "show.sh", "--", "--jobs=9", "--quiet"],
         vec!["run", "typed", "--", "--jobs=9", "--quiet"],
     ] {
@@ -631,7 +633,7 @@ fn all_possible_defaults_of_commands_work() {
                 let mut args: Vec<&str> = command.split('.').collect();
                 match *command {
                     "git" => args.push("--version"),
-                    "exec" | "bash" => args.push("true"),
+                    "exec" => args.push("true"),
                     "script" => args.extend(["-n", "none.sh"]),
                     _ => {}
                 }

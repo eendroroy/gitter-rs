@@ -23,19 +23,9 @@ fn man_writes_a_page_for_each_command() {
     assert_eq!(gitter(&root, &["man"]), (0, main.clone(), String::new()));
     assert!(main.contains(".TH gitter 1"), "{main}");
     // Each page that it refers to exists.
-    for name in [
-        "list",
-        "git",
-        "exec",
-        "bash",
-        "script",
-        "run",
-        "tidy",
-        "meta",
-        "completion",
-        "man",
-        "help",
-    ] {
+    for name in
+        ["list", "git", "exec", "script", "run", "tidy", "meta", "completion", "man", "help"]
+    {
         assert!(main.contains(&format!("gitter\\-{name}(1)")), "{name}: {main}");
         assert!(page(&format!("gitter-{name}.1")).contains(".SH SYNOPSIS"), "{name}");
     }

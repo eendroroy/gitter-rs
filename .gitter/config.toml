@@ -12,7 +12,7 @@
 about = "Changed files, and what is not pushed, published or released yet (as of the last fetch)"
 max-depth = 0
 plain = true
-run = ["bash", '''
+run = ["exec", "bash", "-c", '''
 git status --short --branch
 tag=$(git describe --tags --abbrev=0) || exit
 echo
@@ -24,7 +24,7 @@ echo "$(git rev-list --count "$tag"..) commits since $tag"
 [commands.sync]
 about = "Pull the current branch, if nothing is changed here"
 max-depth = 0
-run = ["bash", '''
+run = ["exec", "bash", "-c", '''
 [ -z "$(git status --porcelain)" ] || { echo "There are changed files" >&2; exit 1; }
 git pull --ff-only --prune
 ''']
@@ -41,7 +41,7 @@ run = ["git", "log", "--oneline", "--branches", "--not", "--remotes"]
 [commands.publish]
 about = "Run all checks, then push development, and master with it"
 max-depth = 0
-run = ["bash", '''
+run = ["exec", "bash", "-c", '''
 stop() { echo "$1" >&2; exit 1; }
 [ "$(git branch --show-current)" = development ] || stop "Not on development"
 [ -z "$(git status --porcelain)" ] || stop "There are changed files"
@@ -59,14 +59,14 @@ git fetch . origin/master:master
 about = "Commits since the last release"
 max-depth = 0
 plain = true
-run = ["bash", 'git log --oneline "$(git describe --tags --abbrev=0)"..']
+run = ["exec", "bash", "-c", 'git log --oneline "$(git describe --tags --abbrev=0)"..']
 
 # Not each of them needs a line: a fix of something that is not released yet does not.
 [commands.unnoted]
 about = "Features and fixes since the last release that did not change the changelog"
 max-depth = 0
 plain = true
-run = ["bash", '''
+run = ["exec", "bash", "-c", '''
 tag=$(git describe --tags --abbrev=0) || exit
 git log --reverse --format='%h %s' -E --grep='^(feat|fix)(\(.+\))?!?:' "$tag".. |
 while read -r hash subject; do

@@ -33,7 +33,7 @@ pub use meta_args::{
 };
 pub use output_args::OutputArgs;
 pub use repo_args::RepoArgs;
-pub use run_args::{BashArgs, ExecArgs, GitArgs, RunArgs};
+pub use run_args::{ExecArgs, GitArgs, RunArgs};
 pub use script_args::ScriptArgs;
 pub use shell::{Shell, resolve_shell, shell_bin};
 pub use tidy_args::TidyArgs;
@@ -49,12 +49,11 @@ pub enum GitterCommand {
     Git(GitArgs),
 
     /// Run an arbitrary program in each repository
+    ///
+    /// For shell code, name the shell: `gitter exec bash -c 'ls | wc -l'`, or `zsh`, `fish` and others.
+    /// Use `script` for a file.
     #[command(visible_alias = "e", override_usage = "gitter exec [OPTIONS] <PROGRAM> [ARGS]...")]
     Exec(ExecArgs),
-
-    /// Evaluate a bash snippet in each repository (`bash -c`); use `script` for complex cases
-    #[command(visible_alias = "b")]
-    Bash(BashArgs),
 
     /// Run a script file in each repository
     #[command(visible_alias = "s")]

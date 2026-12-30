@@ -11,7 +11,7 @@ Everything on one page, to look it up. The links lead to the explanations. `gitt
 | [`list`](listing.md), `ls`, `l` | Lists the repositories | `--long` (`-l`), `--tree`, `--json`, `--fetch` |
 | [`git <ARGS>`](running.md#git-commands), `g`, or only `<ARGS>` | Runs a Git command in each | [How commands run](#how-commands-run) |
 | [`exec <PROGRAM> [ARGS]`](running.md#other-programs), `e` | Runs a program in each | [How commands run](#how-commands-run) |
-| [`bash '<CODE>'`](running.md#a-line-of-bash), `b` | Runs a line of Bash in each | [How commands run](#how-commands-run) |
+| [`exec bash -c '<CODE>'`](running.md#shell-code) | Runs shell code in each, also with other shells | [How commands run](#how-commands-run) |
 | [`script <PATH> [-- ARGS]`](running.md#a-script-file), `s` | Runs a script file in each | `--shell` (`-S`), `--placeholder` (`-P`), and [how commands run](#how-commands-run) |
 | [`run`](configuration.md#saved-commands) | Lists your saved commands | `--verbose` (`-v`) |
 | [`run <NAME> [-- ARGS]`](configuration.md#saved-commands) | Runs a saved command | `--verbose` (`-v`), and [how commands run](#how-commands-run) |
@@ -61,7 +61,7 @@ These are for [the metafile](metafile.md). All of them take `--file <FILE>`, and
 
 ## How commands run
 
-For `git`, `exec`, `bash`, `script` and `run <NAME>`:
+For `git`, `exec`, `script` and `run <NAME>`:
 
 | Option | What it does | Also for |
 | --- | --- | --- |
@@ -81,7 +81,7 @@ For `git`, `exec`, `bash`, `script` and `run <NAME>`:
 
 Most options can go before or after the name of the command: `gitter -d 3 ls` and `gitter ls -d 3` are the same. A value can follow its short option directly: `-d3`.
 
-But what follows a Git command or a program belongs to it. So write options of `gitter` before the Git command, or right after `git`, `exec`, `bash` or `script`:
+But what follows a Git command or a program belongs to it. So write options of `gitter` before the Git command, or right after `git`, `exec` or `script`:
 
 ```sh
 gitter --dry-run pull

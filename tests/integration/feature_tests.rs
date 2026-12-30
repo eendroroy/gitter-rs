@@ -70,7 +70,7 @@ fn dry_run_prints_commands_without_running_them() {
         &["git", "--dry-run", "branch", "MARK"],
         &["-n", "exec", "touch", "MARK"],
         &["exec", "--dry-run", "touch", "MARK"],
-        &["bash", "-n", "touch MARK"],
+        &["exec", "-n", "bash", "-c", "touch MARK"],
         &["script", "--dry-run", "-S", "bash", script],
         &["script", "--dry-run", "-P", "-S", "bash", script],
     ] {
@@ -393,7 +393,7 @@ fn a_failing_command_runs_everywhere_and_exits_with_1() {
         &["rev-parse", "-q", "--verify", "refs/heads/base"][..],
         &["git", "rev-parse", "-q", "--verify", "refs/heads/base"],
         &["exec", "git", "rev-parse", "-q", "--verify", "refs/heads/base"],
-        &["bash", check],
+        &["exec", "bash", "-c", check],
         &["script", "--shell", "bash", script],
         &["script", "--shell", "bash", "-P", script],
     ] {
@@ -413,7 +413,7 @@ fn a_failing_command_runs_everywhere_and_exits_with_1() {
     }
 
     // The status of the command itself is reported, not used as the exit status.
-    let o = gitter(&root, &["bash", "exit 3"]);
+    let o = gitter(&root, &["exec", "bash", "-c", "exit 3"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&o.stderr).ends_with(" 3\n2 failed\n"));
 

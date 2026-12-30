@@ -119,7 +119,10 @@ fn zsh_keeps_values_intact_in_every_context() {
 #[test]
 fn bash_command_uses_the_same_rendering() {
     let root = workspace("command");
-    let o = gitter(&root, &["bash", "echo \"$(echo '{_commit:s_}')\";# don't\necho {_name_}"]);
+    let o = gitter(
+        &root,
+        &["exec", "bash", "-c", "echo \"$(echo '{_commit:s_}')\";# don't\necho {_name_}"],
+    );
     assert_eq!(String::from_utf8_lossy(&o.stdout), format!("{SUMMARY}\n{NAME}\n"));
     fs::remove_dir_all(root).unwrap();
 }

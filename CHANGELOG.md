@@ -27,6 +27,7 @@ What changed in each version of `gitter`, newest first.
 - `--fetch` with a `--filter` such as `name:api` or `dirty:` fetches only in the projects that match, so it is faster and does not warn about others. With `behind:` and others that fetching can change, it still fetches in all.
 - `--fetch` says `Fetching in 12 repositories ...` before it starts, instead of showing nothing for a while. This goes to standard error, and `--json` leaves it out.
 - `gitter run --init` and `gitter run --init --local` create files that name every possible setting. None is commented out: those that are set have the usual values, and comments name the others. A new local file has the usual defaults, which come before your own: delete the lines that your own file should decide.
+- `gitter bash`, and `gitter b`, are deprecated: use `gitter exec bash -c '<CODE>'`, which does the same and works [with other shells](docs/running.md#shell-code) too. The old form still works, also in saved commands, but prints a warning and is no longer in the help.
 
 ### Fixed
 

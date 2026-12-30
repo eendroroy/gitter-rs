@@ -36,7 +36,10 @@ fn bash_placeholders_are_never_evaluated() {
         "# it's a comment\necho {_commit:s_}",
         "cat <<END\n{_commit:s_}\nEND",
     ] {
-        let o = gitter(&root.join("ws"), &["-i", "never", "-c", "never", "bash", "--", code]);
+        let o = gitter(
+            &root.join("ws"),
+            &["-i", "never", "-c", "never", "exec", "--", "bash", "-c", code],
+        );
         let stdout = String::from_utf8_lossy(&o.stdout);
         assert_eq!(stdout.trim_end(), SUMMARY, "{code}");
         assert!(!repo.join("PWNED").exists(), "{code} executed repository content");
@@ -521,7 +524,7 @@ fn passwords_in_addresses_are_not_shown() {
         &["ls", "--tree", "-t", "{_remote:f_}"],
         &["-n", "git", "ls-remote", "{_remote:f_}"],
         &["-n", "exec", "echo", "{_remote:f_}"],
-        &["-n", "bash", "echo {_remote:f_}"],
+        &["-n", "exec", "bash", "-c", "echo {_remote:f_}"],
         &["-n", "script", script, "--", "{_remote:f_}"],
         &["-n", "script", "-P", script, "--", "{_remote:f_}"],
         &["--json", "-n", "exec", "echo", "{_remote:f_}"],
@@ -541,7 +544,7 @@ fn commands_and_filters_get_the_real_address() {
     let (status, out, _) = outcome(gitter_command(&root).args(echo));
     assert_eq!((status, out.trim()), (0, WITH_PASSWORD));
     let (status, out, _) =
-        outcome(gitter_command(&root).args(["--plain", "bash", "echo {_remote:f_}"]));
+        outcome(gitter_command(&root).args(["--plain", "exec", "bash", "-c", "echo {_remote:f_}"]));
     assert_eq!((status, out.trim()), (0, WITH_PASSWORD));
     fs::remove_dir_all(root.parent().unwrap()).unwrap();
 }

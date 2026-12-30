@@ -16,7 +16,7 @@ pub const DEFAULTS: [&str; 4] = ["max-depth", "info-template", "sort", "align"];
 /// The options that `[defaults.<COMMAND>]` can set. Those that choose repositories, delete something
 /// or overwrite something are left out: a forgotten default must not change what is lost, or where
 /// commands run. Only `list` can have `worktrees`, as it runs nothing.
-pub const COMMAND_DEFAULTS: [(&str, &[&str]); 11] = [
+pub const COMMAND_DEFAULTS: [(&str, &[&str]); 10] = [
     (
         "list",
         &[
@@ -36,7 +36,6 @@ pub const COMMAND_DEFAULTS: [(&str, &[&str]); 11] = [
     ),
     ("git", &RUN_DEFAULTS),
     ("exec", &RUN_DEFAULTS),
-    ("bash", &RUN_DEFAULTS),
     ("script", &RUN_DEFAULTS),
     ("tidy", &["fetch", "jobs", "timeout", "max-depth", "sort", "reverse", "align"]),
     ("meta", &["file"]),

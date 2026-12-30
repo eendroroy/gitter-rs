@@ -34,7 +34,7 @@ find: find_repos           for the other two plans, one search, in this order:
    ├─ Plan::Search         the command goes on with what was found:
    │                       list prints lines, a tree, details or JSON
    │                       tidy, meta status and meta dump print rows and totals
-   └─ Plan::Each           git, exec, bash, script
+   └─ Plan::Each           git, exec, script
          ▼
       execute: run_per_repo
          │                 one place that runs, for text and JSON:
@@ -53,7 +53,7 @@ find: find_repos           for the other two plans, one search, in this order:
 
 `flow.rs` is the only place that calls these parts, and none of them calls another. A command never searches or runs something in each repository by itself: it returns a `Plan`, and the flow does the rest.
 
-- `git`, `exec`, `bash` and `script` differ only in the command they build. With `--dry-run`, the commands are shown, but nothing is run or remembered.
+- `git`, `exec` and `script` differ only in the command they build. With `--dry-run`, the commands are shown, but nothing is run or remembered.
 - `meta` gets its repositories from the metafile, and filters them with `matching` in `commands/meta/mod.rs`. Only `meta status` and `meta dump` search too. `meta status` also fetches in recorded repositories that the search does not find, for example because they are too deep.
 - `run`, `completion`, `man`, `help` and the other subcommands of `meta` have the plan `Direct`.
 - A repository that cannot be read does not stop the others. `find_repos` returns it separately, with the reason, and who gets it decides what to do: `list` warns, and `execute` counts it as failed.
@@ -81,7 +81,7 @@ Where to look for something, and where new code belongs:
 | In `src` | What it has |
 | --- | --- |
 | `flow.rs` | The order of the steps above, but nothing about a single command. Also remembers failures for `--failed` |
-| `cli` | Reads the command line, with [clap](https://docs.rs/clap). `args` has the names of the commands and their options. `parse.rs` returns a `Request`, and reads the arguments again if a saved command (`saved.rs`) or the defaults for one command (`defaults.rs`) change them. `command.rs` hides the options that a command does not use, and `unused.rs` refuses them. `mistyped.rs` has the suggestions, `attached_values.rs` handles `-d1`, and `check.rs` looks into saved commands for `run --check` |
+| `cli` | Reads the command line, with [clap](https://docs.rs/clap). `args` has the names of the commands and their options. `parse.rs` returns a `Request`, and reads the arguments again if a saved command (`saved.rs`) or the defaults for one command (`defaults.rs`) change them. `command.rs` hides the options that a command does not use, and `unused.rs` refuses them. `mistyped.rs` has the suggestions, `attached_values.rs` handles `-d1`, `compat.rs` has a table of deprecated commands, and rewrites them to the current ones before they are parsed, and `check.rs` looks into saved commands for `run --check` |
 | `validate` | Turns a `Request` into a `Checked`, or refuses it: mistakes that the command line alone shows, if clap cannot check them |
 | `find` | Finds the repositories for a command, with `find_repos`, which returns a `Found`. `fetch.rs` is for `--fetch` |
 | `commands` | What each command does, in a file or directory of its own. `plan` in `mod.rs` chooses one |

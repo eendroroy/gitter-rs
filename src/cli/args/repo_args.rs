@@ -44,7 +44,7 @@ pub struct RepoArgs {
 
     /// Only the repositories in which the last command failed or was skipped
     ///
-    /// It counts what git, exec, bash or script ran in the same directory. Works together with
+    /// It counts what git, exec or script ran in the same directory. Works together with
     /// --filter.
     #[arg(long, global = true)]
     pub failed: bool,

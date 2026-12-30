@@ -1,7 +1,7 @@
 use crate::program::Limit;
 use clap::{Args, ValueHint};
 
-/// How `git`, `exec`, `bash` and `script` go through the repositories. Not a common option: these
+/// How `git`, `exec` and `script` go through the repositories. Not a common option: these
 /// come before the command or right after it, and later ones belong to the program that is run.
 #[derive(Args, Debug, Default, Clone, Copy)]
 pub struct HowArgs {

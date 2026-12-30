@@ -38,16 +38,7 @@ quiet = false
 reverse = false
 
 [defaults.exec]
-# Programs, such as `gitter exec cargo test`
-# Also possible: timeout, show-info, show-command, max-depth, sort, info-template, align
-jobs = 1
-fail-fast = false
-plain = false
-quiet = false
-reverse = false
-
-[defaults.bash]
-# Lines of Bash, such as `gitter bash 'ls | wc -l'`
+# Programs, such as `gitter exec cargo test`, and shell code: `gitter exec bash -c 'ls | wc -l'`
 # Also possible: timeout, show-info, show-command, max-depth, sort, info-template, align
 jobs = 1
 fail-fast = false

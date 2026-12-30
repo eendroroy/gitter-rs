@@ -12,7 +12,7 @@ gitter ls -s '{_language_}{_commit:c_}'
 
 You can use them in:
 
-- the arguments of Git commands and programs, and the code of `bash`
+- the arguments of Git commands and programs, also in shell code
 - the arguments of a script, and the script itself with [`--placeholder`](running.md#a-script-file)
 - the [line about each repository](listing.md#change-the-line), and the [order](listing.md#sort)
 
@@ -80,7 +80,7 @@ A placeholder that `gitter` does not know is left as it is. In a line or an orde
 
 ## Placeholders in shell code
 
-Branch names and commit messages come from other people, so they must not run as code. In `bash` and `script --placeholder`, and in code given to a shell as in `gitter exec sh -c 'echo {_name_}'`, the shell gets the values as environment variables (`GITTER_PH_<n>`). Only plain numbers, such as a commit count, are pasted, so you can calculate with them.
+Branch names and commit messages come from other people, so they must not run as code. In `script --placeholder`, and in code given to a shell as in `gitter exec sh -c 'echo {_name_}'`, the shell gets the values as environment variables (`GITTER_PH_<n>`). Only plain numbers, such as a commit count, are pasted, so you can calculate with them.
 
 - You can write a placeholder bare, inside either kind of quotes, or in a heredoc. In PowerShell, a command whose path contains one needs the call operator and quotes: `& "./{_name_}/run.sh"`.
 - Do not pass the values on to `eval`, another shell or an arithmetic expression.

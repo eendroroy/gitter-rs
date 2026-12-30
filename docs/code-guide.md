@@ -56,7 +56,7 @@ People have scripts that rely on these:
 - the exit status, and the fields of `--json`
 - the format of the configuration files and the metafile
 
-Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. It is allowed while the version is `0.y.z`, but needs a reason, and `**Breaking:**` in the [changelog](../CHANGELOG.md) with what to do instead. Text for people may change at any time.
+Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. It is allowed while the version is `0.y.z`, but needs a reason, and `**Breaking:**` in the [changelog](../CHANGELOG.md) with what to do instead. The old name of a command can [keep working](extending.md#replace-or-rename-a-command) with a warning. Text for people may change at any time.
 
 ## Files and modules
 

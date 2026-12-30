@@ -74,7 +74,6 @@ fn check(command: &GitterCommand, repo: &RepoArgs) -> Result<Selection, Stop> {
         GitterCommand::List(_)
         | GitterCommand::Git(_)
         | GitterCommand::Exec(_)
-        | GitterCommand::Bash(_)
         | GitterCommand::Script(_)
         | GitterCommand::Tidy(_) => searched(repo),
         GitterCommand::Meta(args) => match &args.command {

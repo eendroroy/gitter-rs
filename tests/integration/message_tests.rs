@@ -17,8 +17,13 @@ fn run(dir: &Path, args: &[&str]) -> Outcome {
 #[test]
 fn nothing_found_is_said_and_is_not_an_error() {
     let root = workspace("none");
-    let commands =
-        [&["list"][..], &["status"], &["exec", "true"], &["bash", "true"], &["--dry-run", "pull"]];
+    let commands = [
+        &["list"][..],
+        &["status"],
+        &["exec", "true"],
+        &["exec", "bash", "-c", "true"],
+        &["--dry-run", "pull"],
+    ];
     for command in commands {
         let none = [&["-C", "none"], command].concat();
         let note = "No repositories found in none (--max-depth 2).\n";
@@ -157,10 +162,10 @@ fn a_value_taken_for_a_command_is_explained() {
         |option: &str| format!("error: a value is required for '{option}' but none was supplied");
     let template = "--info-template <TEMPLATE>";
     for (args, option, value, written) in [
-        // `b` is short for `bash`, which would take the rest.
-        (&["-t", "b", "ls"][..], template, "b", "--info-template=b"),
-        (&["--info-template", "b", "ls"], template, "b", "--info-template=b"),
-        (&["-t", "a", "-t", "b", "ls"], template, "b", "--info-template=b"),
+        // `e` is short for `exec`, which would take the rest.
+        (&["-t", "e", "ls"][..], template, "e", "--info-template=e"),
+        (&["--info-template", "e", "ls"], template, "e", "--info-template=e"),
+        (&["-t", "a", "-t", "e", "ls"], template, "e", "--info-template=e"),
         // Without the explanation, these are errors of `list` and `script`.
         (&["-t", "list", "status"], template, "list", "--info-template=list"),
         (&["-C", "script"], "--pwd <DIRECTORY>", "script", "--pwd=script"),
@@ -173,8 +178,8 @@ fn a_value_taken_for_a_command_is_explained() {
     }
 
     // The way in the tip works, and so does the value after the command.
-    for args in [&["-t=b", "ls"][..], &["--info-template=b", "ls"], &["ls", "-t", "b"]] {
-        assert_eq!(run(&root, args), (0, "b\n".into(), String::new()), "{args:?}");
+    for args in [&["-t=e", "ls"][..], &["--info-template=e", "ls"], &["ls", "-t", "e"]] {
+        assert_eq!(run(&root, args), (0, "e\n".into(), String::new()), "{args:?}");
     }
 
     // No tip where the value cannot be meant.
@@ -399,10 +404,13 @@ fn mistyped_options_are_not_code() {
         }
     }
     // After the first word, everything is code.
-    let code = |args: &[&str]| run(&root, &[&["--plain", "bash"], args].concat());
-    assert_eq!(code(&["echo", "-n", "--dryrun", "-x"]), (0, "--dryrun -x".into(), String::new()));
-    assert_eq!(code(&["-j2", "echo -n -q"]), (0, "-q".into(), String::new()));
-    assert_eq!(code(&["--", "echo", "hi"]), (0, "hi\n".into(), String::new()));
+    let code = |args: &[&str]| {
+        let (status, out, _) = run(&root, &[&["--plain", "bash"], args].concat());
+        (status, out)
+    };
+    assert_eq!(code(&["echo", "-n", "--dryrun", "-x"]), (0, "--dryrun -x".into()));
+    assert_eq!(code(&["-j2", "echo -n -q"]), (0, "-q".into()));
+    assert_eq!(code(&["--", "echo", "hi"]), (0, "hi\n".into()));
     fs::remove_dir_all(root).unwrap();
 }
 

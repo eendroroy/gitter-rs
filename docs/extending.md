@@ -6,6 +6,7 @@ The steps to add something to `gitter`. [Architecture](architecture.md) shows ho
 
 - [Add a command](#add-a-command)
 - [Add a subcommand](#add-a-subcommand)
+- [Replace or rename a command](#replace-or-rename-a-command)
 - [Add an option](#add-an-option)
 - [Add a placeholder](#add-a-placeholder)
 - [Add a filter](#add-a-filter)
@@ -24,7 +25,7 @@ The example is `gitter remotes`, which shows the remote of each repository. It i
 
 | What the command does | Plan | Copy from |
 | --- | --- | --- |
-| Runs one program in each repository | `Plan::each` | `commands/bash.rs` |
+| Runs one program in each repository | `Plan::each` | `commands/git.rs` |
 | Shows or changes something in the repositories that are found | `Plan::search` | `commands/tidy.rs`, or the example here |
 | Does not look for repositories | `Plan::direct` | `commands/completion.rs`, `commands/man.rs` |
 
@@ -78,7 +79,7 @@ In the same file, add the name to `GitterCommand`:
 
 - Options such as `--filter`, `--sort` and `--pwd` are there already. Do not add your own for these.
 - If the command deletes or overwrites something, it only shows it by default, and needs an option to do it.
-- For a `Plan::each`, add `#[command(flatten)] pub how: HowArgs`, as `BashArgs` does. This gives it `--dry-run`, `--jobs`, `--timeout`, `--json` and others after its name.
+- For a `Plan::each`, add `#[command(flatten)] pub how: HowArgs`, as `ExecArgs` does. This gives it `--dry-run`, `--jobs`, `--timeout`, `--json` and others after its name.
 - [Add an option](#add-an-option) has more, such as checks by clap and values for the Tab key.
 
 **Check:** `cargo build` now fails twice, in `validate/mod.rs` and in `commands/mod.rs`. These are the next steps.
@@ -232,7 +233,7 @@ Some commands need more:
 
 | If the command | Then add it in |
 | --- | --- |
-| Is a `Plan::each` | `cli/unused.rs`: in `merge_how` next to `Bash`, and in the list of commands with `--json` in `reject_unused`. In `COMMAND_DEFAULTS`, it gets `RUN_DEFAULTS` |
+| Is a `Plan::each` | `cli/unused.rs`: in `merge_how` next to `Exec`, and in the list of commands with `--json` in `reject_unused`. In `COMMAND_DEFAULTS`, it gets `RUN_DEFAULTS` |
 | Has its own `--json` or `--dry-run` | `cli/unused.rs`, in `merge_how`, so that they also work before its name |
 | Has `--fetch` | `cli/unused.rs`, in `merge_how`, and `cli/defaults.rs`, in `FETCHING` |
 | Does not look for repositories | `cli/parse.rs`, in `Given::read`, if it must work with a mistake in the configuration file, and `cli/saved.rs`, in `NOT_SAVED`, if it makes no sense to save it |
@@ -319,6 +320,25 @@ The function goes in this order: load, check everything, change the data in memo
 | `warn`, `no_rows` | Messages |
 
 Options that do not fit together are refused in `validate/meta.rs`. If the function cannot go on, it returns `Stop::failed`.
+
+## Replace or rename a command
+
+Old scripts and saved commands should still work. So keep the old name as a deprecated one: remove the command, and add it to `ALIASES` at the top of `src/cli/compat.rs`. This is the entry for `gitter bash`, which is now `gitter exec bash -c`:
+
+```rust
+Alias {
+    names: &["bash", "b"],
+    command: "exec",
+    args: &["bash", "-c"],
+    rest: Rest::Joined("<CODE>"),
+}
+```
+
+- `names` are the old names. The warning shows the first one.
+- `args` go before what the user typed. Leave them empty if only the name is new.
+- `rest` is `Joined` if all words become one argument, or `Separate` if they stay as they are. The text is only for the warning.
+
+The old command then prints a warning that shows the new one. This also works in saved commands. It does not work for commands of `meta`, in `gitter help <NAME>`, or for a section such as `[defaults.<NAME>]`.
 
 ## Add an option
 

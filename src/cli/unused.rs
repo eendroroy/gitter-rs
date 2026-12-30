@@ -36,9 +36,7 @@ pub fn reject_unused(matches: &ArgMatches) -> Result<String, Unused> {
     let given = |id: &str| matches!(matches.try_get_one::<bool>(id), Ok(Some(true)));
     let format = match path.as_str() {
         " list" if given("long") => Some("long"),
-        "" | " list" | " git" | " exec" | " bash" | " script" if json_before || given("json") => {
-            Some("json")
-        }
+        "" | " list" | " git" | " exec" | " script" if json_before || given("json") => Some("json"),
         _ => None,
     };
     if let Some(format) = format {
@@ -67,7 +65,6 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
         None => return Ok(()),
         Some(GitterCommand::Git(args)) => args.how,
         Some(GitterCommand::Exec(args)) => args.how,
-        Some(GitterCommand::Bash(args)) => args.how,
         Some(GitterCommand::Script(args)) => args.how,
         Some(GitterCommand::Run(args)) => args.how,
         Some(GitterCommand::List(args)) if how.json => {
@@ -109,13 +106,9 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
             }
             let options = [
                 (how.dry_run, "dry-run", "it only shows something, and changes nothing"),
-                (
-                    how.jobs.is_some(),
-                    "jobs",
-                    "it is for git, exec, bash, script, meta sync and --fetch",
-                ),
+                (how.jobs.is_some(), "jobs", "it is for git, exec, script, meta sync and --fetch"),
                 (how.fail_fast, "fail-fast", RUNS),
-                (how.timeout.is_some(), "timeout", "it is for git, exec, bash, script and --fetch"),
+                (how.timeout.is_some(), "timeout", "it is for git, exec, script and --fetch"),
                 (how.plain, "plain", RUNS),
                 (how.json, "json", "it is for commands that list or run something"),
             ];
@@ -134,7 +127,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
     Ok(())
 }
 
-const RUNS: &str = "it is for git, exec, bash and script";
+const RUNS: &str = "it is for git, exec and script";
 
 /// An option that the command does not use.
 pub struct Unused {

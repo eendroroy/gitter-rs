@@ -97,7 +97,7 @@ Now `gitter ls` shows a tree, and `gitter fetch` runs in eight repositories at o
 | Section | Possible settings |
 | --- | --- |
 | `[defaults.list]` | `long`, `tree`, `json`, `fetch`, `jobs`, `timeout`, `worktrees`, `max-depth`, `sort`, `reverse`, `info-template`, `align` |
-| `[defaults.git]`, `[defaults.exec]`, `[defaults.bash]`, `[defaults.script]` | `jobs`, `fail-fast`, `timeout`, `plain`, `quiet`, `show-info`, `show-command`, `max-depth`, `sort`, `reverse`, `info-template`, `align` |
+| `[defaults.git]`, `[defaults.exec]`, `[defaults.script]` | `jobs`, `fail-fast`, `timeout`, `plain`, `quiet`, `show-info`, `show-command`, `max-depth`, `sort`, `reverse`, `info-template`, `align` |
 | `[defaults.tidy]` | `fetch`, `jobs`, `timeout`, `max-depth`, `sort`, `reverse`, `align` |
 | `[defaults.meta]` | `file`, the name of the [metafile](metafile.md#the-file) for all commands of `meta` |
 | `[defaults.meta.status]` | `json`, `fetch`, `jobs`, `timeout`, `max-depth`, `sort`, `reverse`, `align` |
@@ -167,7 +167,7 @@ A saved command starts with `[commands.<NAME>]`. It has `run`, and can have `abo
 | --- | --- |
 | `gitter pull --ff-only` | `run = ["git", "pull", "--ff-only"]` |
 | `gitter exec cargo test` | `run = ["exec", "cargo", "test"]` |
-| `gitter bash 'ls \| wc -l'` | `run = ["bash", "ls \| wc -l"]` |
+| `gitter exec bash -c 'ls \| wc -l'` | `run = ["exec", "bash", "-c", "ls \| wc -l"]` |
 | `gitter list --tree` | `run = ["list", "--tree"]` |
 
 The first word is always a command of `gitter`, so write `"git"` before a Git command. `run`, `completion`, `man` and `help` cannot be saved. No shell takes the list apart, and [placeholders](placeholders.md) work as usual.

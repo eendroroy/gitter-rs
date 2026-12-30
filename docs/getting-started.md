@@ -56,11 +56,11 @@ Options of `gitter` go **before** the Git command, as everything after it goes t
 gitter -j8 -f 'branch:main' pull   # in 8 repositories at once, only on main
 ```
 
-For other programs, use `exec`, and for a line of shell code, `bash`:
+For other programs, use `exec`, also for a line of shell code:
 
 ```sh
 gitter exec cargo test
-gitter bash 'git status --short | head -5'
+gitter exec bash -c 'git status --short | head -5'
 ```
 
 ## 4. Keep what you use often

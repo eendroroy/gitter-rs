@@ -43,15 +43,10 @@ reverse = false
 #   reverse, info-template, align
 
 [defaults.exec]
-# Programs, such as `gitter exec cargo test`
+# Programs, such as `gitter exec cargo test`, and shell code: `gitter exec bash -c 'ls | wc -l'`
 # Also possible: jobs, timeout, plain, quiet, show-info, show-command, max-depth, sort, reverse,
 #   info-template, align
 fail-fast = false
-
-[defaults.bash]
-# Lines of Bash
-# Also possible: jobs, fail-fast, timeout, plain, quiet, show-info, show-command, max-depth, sort,
-#   reverse, info-template, align
 
 [defaults.script]
 # Script files
@@ -104,4 +99,4 @@ run = ["exec", "cargo", "test"]
 [commands.todo]
 about = "Find open tasks"
 plain = true
-run = ["bash", "git grep -n TODO | head -5"]
+run = ["exec", "bash", "-c", "git grep -n TODO | head -5"]

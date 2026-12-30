@@ -56,7 +56,7 @@ They get no input and do not write to the terminal directly. So they cannot ask 
 
 ### `not started: No such file or directory`
 
-The program does not exist, or is not in your `PATH`. Aliases, functions and syntax of your shell, such as `*`, `|` or `$HOME` in quotes, do not work with `gitter exec`. Use `gitter bash` or `gitter script`.
+The program does not exist, or is not in your `PATH`. Aliases, functions and syntax of your shell, such as `*`, `|` or `$HOME` in quotes, do not work with `gitter exec`. Use [`gitter exec bash -c '<CODE>'`](running.md#shell-code), also with another shell, or `gitter script`.
 
 ### A placeholder stays as it is
 

@@ -21,9 +21,6 @@ pub enum HelpTopic {
     /// The command `exec`
     #[value(alias = "e")]
     Exec,
-    /// The command `bash`
-    #[value(alias = "b")]
-    Bash,
     /// The command `script`
     #[value(alias = "s")]
     Script,
