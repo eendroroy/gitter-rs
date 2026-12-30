@@ -156,11 +156,17 @@ gitter --failed pull    # try again, only there
 
 ## Stop gitter
 
-Ctrl-C stops `gitter` and the commands that run. So does `kill` on Linux and macOS, also from a service manager or a CI job: `gitter` passes it on to its commands. They then clean up by themselves, as Git does with its lock files. The next repositories are not started.
+Ctrl-C stops `gitter` and the commands that run. So does `kill` on Linux and macOS, also from a service manager or a CI job. The next repositories are not started.
 
-- Programs that a command has started itself may go on after `kill`, if the command does not stop them. With `--timeout`, they get the signal too.
-- `kill -INT` reaches only `gitter`, unless there is a `--timeout`. Use `kill` without an option.
-- `kill -9` cannot be passed on. On Windows, nothing is passed on if `gitter` is ended from outside.
+On Linux and macOS, `gitter` ends last: it waits until its commands and the programs that they started have ended. They can clean up by themselves, as Git does with its lock files. What does not end in time is forced to:
+
+| Stopped by | Time to clean up |
+| --- | --- |
+| Ctrl-C | 10 seconds, and then 5 more after they are asked again. Press Ctrl-C again if you do not want to wait |
+| `kill`, a closed terminal, or output that nobody reads any more, as with `\| head` | 5 seconds, or up to 10 for a closed terminal |
+
+- A program that a command has left in the background on purpose, such as a server or an editor, goes on once that command has ended.
+- `kill -9` ends `gitter` at once, so its commands go on. Use `kill` without an option. On Windows, commands also go on if `gitter` is ended from outside.
 
 ## Exit status
 

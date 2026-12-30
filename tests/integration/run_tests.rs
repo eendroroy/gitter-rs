@@ -4,6 +4,7 @@
 use crate::support::{Outcome, git, gitter_command, init, outcome, temp_dir};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
+use std::os::unix::process::{CommandExt, ExitStatusExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -562,6 +563,70 @@ fn killing_gitter_also_ends_its_commands() {
             .args(["-f", "name:tool", "bash", "echo $$ > pid; exec sleep 60"]);
         kill_ends_both(&mut gitter, &pid);
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn killing_gitter_also_ends_what_commands_have_started() {
+    let root = workspace("kill-below");
+    let pid = root.join("tool/pid");
+    let code = "sleep 60 & echo $! > pid; wait; true";
+    let resists = format!("trap '' TERM; {code}");
+    for args in [&["bash", code][..], &["-j2", "bash", code], &["bash", &resists]] {
+        let mut gitter = gitter_command(&root);
+        gitter.args(["-f", "name:tool"]).args(args);
+        kill_ends_both(&mut gitter, &pid);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Sent only to `gitter`, as the terminal would send it to the command too.
+#[test]
+fn a_second_interrupt_ends_commands_at_once() {
+    let root = workspace("interrupt");
+    let pid = root.join("tool/pid");
+    let mut gitter = gitter_command(&root);
+    gitter.args(["-f", "name:tool", "bash", "sleep 60 & echo $! > pid; wait; true"]);
+    // SAFETY: only changes what happens with a signal. It is ignored in jobs that a script runs in
+    // the background, and so perhaps in this test.
+    unsafe {
+        gitter.pre_exec(|| {
+            libc::signal(libc::SIGINT, libc::SIG_DFL);
+            Ok(())
+        });
+    }
+    let gitter = gitter.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
+    let wait = |time| std::thread::sleep(std::time::Duration::from_millis(time));
+    let command = (0..100).find_map(|_| {
+        wait(100);
+        fs::read_to_string(&pid).ok().filter(|pid| pid.ends_with('\n'))
+    });
+    let interrupt = || {
+        Command::new("kill").args(["-INT", &gitter.id().to_string()]).status().unwrap();
+    };
+    interrupt();
+    wait(2000);
+    let start = std::time::Instant::now();
+    interrupt();
+    let output = gitter.wait_with_output().unwrap();
+    assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+    assert_eq!(output.status.signal(), Some(libc::SIGINT));
+    let note = "Waiting for 2 programs to end. Ctrl-C again stops them now.\n";
+    assert_eq!(String::from_utf8_lossy(&output.stderr), note);
+    assert!(ends(&command.expect("the command did not start")));
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Such as an editor or a server. Only what is still needed by a command ends with `gitter`.
+#[test]
+fn a_program_left_in_the_background_goes_on() {
+    let root = workspace("background");
+    let code = "sleep 60 > /dev/null 2>&1 & echo $! > pid";
+    assert_eq!(run(&root, &["-f", "name:tool", "bash", code]).0, 0);
+    let pid = fs::read_to_string(root.join("tool/pid")).unwrap();
+    let kill = |signal| Command::new("kill").args([signal, pid.trim()]).status().unwrap();
+    assert!(kill("-0").success());
+    kill("-KILL");
     fs::remove_dir_all(root).unwrap();
 }
 

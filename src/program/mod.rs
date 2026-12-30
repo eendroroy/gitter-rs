@@ -2,6 +2,8 @@
 
 mod command;
 mod limit;
+#[cfg(unix)]
+mod processes;
 mod run_parallel;
 mod stop;
 

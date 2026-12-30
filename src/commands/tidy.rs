@@ -3,11 +3,12 @@ use crate::contract::{Fetch, Found, Outcome, Plan, Search, View};
 use crate::crash::or_crashed;
 use crate::eprintln;
 use crate::print::{Columns, Mark, Report, note_if_none, warn_all_undecided};
-use crate::program::command;
+use crate::program::{command, start};
 use crate::repository::finished::{Branch, Finished, State, finished_branches};
 use crate::style::{one_line, reason, show_controls, tip};
 use git2::Repository;
 use std::path::Path;
+use std::process::Stdio;
 
 pub fn tidy<'a>(search: Search, view: &'a View, args: &'a TidyArgs) -> Plan<'a> {
     let fetch = Fetch {
@@ -112,7 +113,9 @@ fn delete(directory: &Path, branch: &Branch) -> Result<(), String> {
         return Err("it has changed in the meantime".to_string());
     }
     let args = ["branch", "--quiet", "-D", "--", &branch.name];
-    let output = command("git", args, directory).output();
+    let mut command = command("git", args, directory);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    let output = start(&mut command, false).and_then(|(child, _running)| child.wait_with_output());
     let output = output.map_err(|e| format!("cannot run git: {}", reason(&e)))?;
     if output.status.success() {
         return Ok(());
