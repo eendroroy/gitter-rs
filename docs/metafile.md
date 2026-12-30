@@ -50,7 +50,7 @@ Control characters, such as line breaks, are not possible: `gitter` then refuses
 
 **Another file:** `--file <FILE>` names another metafile, relative to the current directory. To always use another name, set `file` below [`[defaults.meta]`](configuration.md#defaults-for-one-command) in your global configuration file, relative to the workspace. Only `gitter meta` uses these: with other commands, the filter `label:` reads `.gitter.meta.toml` in the workspace.
 
-**Version:** `gitter` sets `version` to the oldest one that can hold what is recorded: 2 for a file with labels, which needs `gitter` 0.6.0, and 3 for one with `clone`, which needs a version after 0.6.1. Older ones refuse to read it.
+**Version:** `gitter` sets `version` to the oldest one that can hold what is recorded: 2 for a file with labels, which needs `gitter` 0.6.0, and 3 for one with `clone`, which needs 0.7.0. Older ones refuse to read it.
 
 ## Fill it
 

@@ -6,6 +6,10 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-30
+
+Commands can have defaults of their own, passwords in addresses are no longer saved or shown, and `gitter` copes better with projects and directories that it cannot open.
+
 ### New
 
 - Commands can have defaults of their own in the [configuration file](docs/configuration.md#defaults-for-one-command): `tree = true` below `[defaults.list]`, or `jobs = 8` below `[defaults.git]`. `gitter help config` shows what each command can have. Only `gitter` gets these options, never the commands that it runs in your projects. `fetch = true`, and the `file` of `meta`, only work in your own file: in `.gitter/config.toml`, which can come from someone else, they are errors.
@@ -394,7 +398,8 @@ The first version. It can:
 - skip the projects you name in a `.gitterignore` file;
 - complete commands for you when you press Tab, and explain itself with built-in help.
 
-[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.6.1...development
+[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.7.0...development
+[0.7.0]: https://github.com/eendroroy/gitter-rs/compare/0.6.1...0.7.0
 [0.6.1]: https://github.com/eendroroy/gitter-rs/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/eendroroy/gitter-rs/compare/0.5.0...0.6.0
 [0.5.0]: https://github.com/eendroroy/gitter-rs/compare/0.4.0...0.5.0

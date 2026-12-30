@@ -118,7 +118,7 @@ This writes a page for `gitter` and one for each command, and creates the direct
 
 - `--dry-run` shows what would be written. Without `--write`, `gitter man` only prints the page of `gitter`.
 - The pages show the defaults of `gitter`, not those in your configuration file.
-- `--write` needs a version after 0.6.1.
+- `--write` needs `gitter` 0.7.0.
 
 ## Next
 
