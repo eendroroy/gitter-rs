@@ -88,9 +88,9 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | What may be shown of an address | `address.rs` |
 | Placeholders, and their quoting in shells | `placeholder` |
 | Colors, widths, the look of messages | `style` |
-| Topics of `gitter help` | `help` |
+| Topics of `gitter help` | `cli/commands/help` |
 
-**Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values. Only `help` may use it, to show the options.
+**Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values.
 
 A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and how to exit.
 
@@ -116,7 +116,7 @@ Keep code that decides apart from code that reads, prints or exits. `State` in `
 | A command | `cli/commands/<command>.rs`, with one public function of the same name |
 | Its options | `cli/command_line/args/<command>_args.rs`, one struct with a name that ends in `Args`. `run_args.rs` and `meta_args.rs` hold several that belong together |
 | A command with subcommands | A directory: `mod.rs` chooses, and each subcommand has a file |
-| A command with several parts | A directory too, such as `script` |
+| A command with several parts | A directory too, such as `script` and `help` |
 | A detail of a repository | `repository/helper/get_<detail>.rs`, and its function starts with `get_` too. Closely related ones may share a file |
 | A function that only one file uses | In that file, private |
 | A function that a second file in the directory needs | Where its topic is, or in a file named after what it does |

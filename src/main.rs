@@ -5,7 +5,6 @@ mod cli;
 mod config;
 mod crash;
 mod failed;
-mod help;
 mod macros;
 mod meta;
 mod program;

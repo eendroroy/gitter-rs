@@ -1,10 +1,19 @@
+//! `gitter help`: explains a command, or a topic that has a file here.
+
+mod print_completion_help;
+mod print_config_help;
+mod print_filter_help;
+mod print_gitterignore_help;
+mod print_placeholder_help;
+
 use crate::cli::command_line::{HelpArgs, HelpTopic, command};
-use crate::help::{
-    print_completion_help, print_config_help, print_filter_help, print_gitterignore_help,
-    print_placeholder_help,
-};
 use clap::ValueEnum;
 use clap::error::ErrorKind;
+use print_completion_help::print_completion_help;
+use print_config_help::print_config_help;
+use print_filter_help::print_filter_help;
+use print_gitterignore_help::print_gitterignore_help;
+use print_placeholder_help::print_placeholder_help;
 
 pub fn help(args: &HelpArgs) {
     let is_topic = matches!(

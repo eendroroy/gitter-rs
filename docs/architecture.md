@@ -76,7 +76,7 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | --- | --- |
 | `cli/command_line` | The commands in `mod.rs` and their options in `args`, defined with [clap](https://docs.rs/clap). `parse.rs` is where the flow starts: it reads the arguments, if needed more than once, as a saved command or the defaults for one command change them. `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
 | `cli/find` | Finds the repositories for a command, with `find_repos`. `fetch.rs` is for `--fetch`, and `or_exit.rs` stops a command if other code returns an error, such as an invalid filter. Outside `cli`, only `println!` exits, if it cannot print. |
-| `cli/commands` | The commands, one file or directory for each. `script` runs a file as it is with `raw.rs`, or with its placeholders filled in with `processed.rs`. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
+| `cli/commands` | The commands, one file or directory for each. `script` runs a file as it is with `raw.rs`, or with its placeholders filled in with `processed.rs`. `help` has the topics of `gitter help`. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
 | `cli/execute` | Runs a command in each repository, with `run_per_repo`, for `git`, `exec`, `bash` and `script`. `render_args.rs` and `shell_code.rs` help to build the command, and `show_text.rs` and `show_json.rs` show the results. |
 | `cli/print` | What commands print: lines, a tree, details or JSON about repositories, and in `report.rs` the rows and totals of `tidy`, `meta` and of failures. |
 | `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/command_line/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/command_line/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/command_line/check.rs` looks for mistakes in it for `gitter run --check`. `cli/command_line/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
@@ -86,13 +86,12 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in. `shell` does so in shell code. |
 | `program` | Starts other programs. `run_parallel.rs` runs several at once and captures their output, and `limit.rs` is the time limit of `--timeout`. `stop.rs` knows which programs run now, to stop them after the limit, or if `gitter` has to end. On Unix, it passes signals such as the one of `kill` on to them. |
 | `meta` | The metafile: its format, checks, reading and writing. It is replaced in one step, with `replace.rs`. |
-| `help` | The topics of `gitter help`. |
 | `style`, `macros` | Colors, column widths, how a command line is shown, and the macros that print: `println!`, `eprintln!`, `print_error!` and `print_warn!`. |
 | `crash.rs` | Turns a panic into the error of one repository. |
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it. For the metafile and `failed.rs`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
 
-The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. The only exception is `help`, which shows the options. Below `cli`, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round.
+The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. Only a unit test in `config` does, to compare the example files with the options. Below `cli`, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round.
 
 ## Things to know
 
@@ -149,7 +148,7 @@ Text is always built with colors. `anstream` removes them when printing, for eac
 
 1. Add it to `FilterType` in `workspace/filter/clause.rs`, and follow the compiler to where it is parsed there, and compared in `matching.rs`.
 2. Name the details it reads, so that they are there when the filter runs. If `git fetch` can never change them, they may go into `SAME_AFTER_FETCH` in `needed.rs`.
-3. Add it to `help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`.
+3. Add it to `cli/commands/help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`.
 
 **Add an option**
 
