@@ -1,6 +1,4 @@
-//! Which repositories the common options select, and in which order.
-
-use crate::cli::command_line::RepoArgs;
+use crate::cli::command_line::args::RepoArgs;
 use crate::contract::Stop;
 use crate::style::{show_controls, tip};
 use crate::workspace::filter::{Filter, check_filter};
@@ -23,8 +21,8 @@ pub fn filter(repo: &RepoArgs) -> Result<Option<Filter>, Stop> {
 }
 
 /// The template for the value of `--sort`, which may be one of the short names.
-pub fn sort_order(repo: &RepoArgs) -> Result<&str, Stop> {
-    check_sort(&repo.sort).map_err(|problem| {
+pub fn sort_order(repo: &RepoArgs) -> Result<String, Stop> {
+    check_sort(&repo.sort).map(str::to_string).map_err(|problem| {
         let names = sort_names().collect::<Vec<_>>().join(", ");
         let tip = tip(&format!("use a template such as `{{_name_}}`, or one of {names}"));
         Stop::refused(format!("invalid sort order: {}{tip}", show_controls(problem)))

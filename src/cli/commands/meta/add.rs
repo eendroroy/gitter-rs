@@ -10,11 +10,8 @@ use crate::style::{reason, show_controls, tip};
 use std::io::Read;
 use std::path::Path;
 
-/// In place of an address: reads them from standard input.
-const LIST: &str = "-";
-
 pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, Stop> {
-    if args.url == LIST {
+    if args.reads_list() {
         return add_list(repo, file, args);
     }
     let mut data = store::load_or_default(file).map_err(Stop::failed)?;
@@ -63,14 +60,6 @@ pub fn add(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, 
 
 /// Records the repositories of a list on standard input: all of them, or none if a line is wrong.
 fn add_list(repo: &RepoArgs, file: &Path, args: &MetaAddArgs) -> Result<Outcome, Stop> {
-    if args.name.is_some() {
-        let tip = tip("write a path after each address");
-        return Err(Stop::refused(format!("--name is for one repository{tip}")));
-    }
-    if args.clone {
-        let tip = tip("run `gitter meta sync` afterwards");
-        return Err(Stop::refused(format!("--clone is for one repository{tip}")));
-    }
     let mut data = store::load_or_default(file).map_err(Stop::failed)?;
     warn_passwords(&data);
     let mut input = Vec::new();

@@ -5,13 +5,16 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The parts of `src`, from top to bottom. Each may only use those below it.
-const PARTS: [&str; 18] = [
+const PARTS: [&str; 21] = [
+    "flow",
     "cli::commands",
     "cli::execute",
     "cli::find",
     "cli::print",
+    "validate",
     "cli::command_line",
     "contract",
+    "cli::command_line::args",
     "failed",
     "config",
     "workspace",
@@ -74,12 +77,16 @@ fn module(file: &Path) -> String {
     names.collect::<Vec<_>>().join("::")
 }
 
-/// The place in `PARTS` of the part that a path such as `cli::find::fetch` is in.
+/// The place in `PARTS` of the part that a path such as `cli::find::fetch` is in. If one part is in
+/// another, the inner one counts.
 fn part(path: &str) -> Option<usize> {
-    PARTS.iter().position(|part| {
+    let has = |part: &str| {
         path.strip_prefix(part)
             .is_some_and(|rest| rest.is_empty() || rest.starts_with("::"))
-    })
+    };
+    (0..PARTS.len())
+        .filter(|&index| has(PARTS[index]))
+        .max_by_key(|&index| PARTS[index].len())
 }
 
 /// The paths in `code` that start with `crate` or `super`, from the root of the crate. Of a list,
@@ -167,5 +174,7 @@ fn paths_are_found_in_each_form() {
     ];
     assert_eq!(used(code, "cli::find::find_repos"), expected);
     assert_eq!(part("cli::find::fetch"), part("cli::find"));
+    assert_eq!(part("cli::command_line::args::RepoArgs"), part("cli::command_line::args"));
+    assert_ne!(part("cli::command_line::args"), part("cli::command_line"));
     assert_eq!(part("metadata"), None);
 }

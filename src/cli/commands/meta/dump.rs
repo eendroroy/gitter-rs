@@ -3,7 +3,7 @@ use crate::STYLE;
 use crate::cli::command_line::{MetaDumpArgs, RepoArgs};
 use crate::cli::find::{Fetch, directory, find_repos_with};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
@@ -11,7 +11,12 @@ use crate::workspace::repositories::Unreadable;
 use std::io::ErrorKind;
 use std::path::Path;
 
-pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) -> Result<Outcome, Stop> {
+pub async fn dump(
+    repo: &RepoArgs,
+    selection: &Selection,
+    file: &Path,
+    args: &MetaDumpArgs,
+) -> Result<Outcome, Stop> {
     let base = directory(repo)?;
 
     let (old, mut data) = if args.replace {
@@ -27,9 +32,15 @@ pub async fn dump(repo: &RepoArgs, file: &Path, args: &MetaDumpArgs) -> Result<O
     }
 
     let mut skipped = Vec::new();
-    let found =
-        find_repos_with(repo, file, Fetch::default(), false, Needed::REMOTE | Needed::BRANCH)
-            .await?;
+    let found = find_repos_with(
+        repo,
+        selection,
+        file,
+        Fetch::default(),
+        false,
+        Needed::REMOTE | Needed::BRANCH,
+    )
+    .await?;
     for status in found.props.iter() {
         let Ok(relative) = status.repo_path.strip_prefix(&base) else {
             continue;

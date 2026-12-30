@@ -1,4 +1,5 @@
-//! The options of each command, and the values that they take.
+//! The commands with their options, and the values that they take. Only types: other parts of the
+//! program may use them.
 
 mod bool_choice;
 mod color_choice;
@@ -18,6 +19,7 @@ mod sort_parser;
 mod tidy_args;
 
 pub use bool_choice::BoolChoice;
+use clap::Subcommand;
 pub use color_choice::ColorChoice;
 pub use completion_args::{Completion, CompletionArgs};
 pub use fetch_args::FetchArgs;
@@ -35,3 +37,49 @@ pub use run_args::{BashArgs, ExecArgs, GitArgs, RunArgs};
 pub use script_args::ScriptArgs;
 pub use shell::{Shell, resolve_shell, shell_bin};
 pub use tidy_args::TidyArgs;
+
+#[derive(Subcommand, Debug)]
+pub enum GitterCommand {
+    /// List repositories
+    #[command(visible_aliases = ["ls", "l"])]
+    List(ListArgs),
+
+    /// Run a git command in each repository
+    #[command(visible_alias = "g")]
+    Git(GitArgs),
+
+    /// Run an arbitrary program in each repository
+    #[command(visible_alias = "e", override_usage = "gitter exec [OPTIONS] <PROGRAM> [ARGS]...")]
+    Exec(ExecArgs),
+
+    /// Evaluate a bash snippet in each repository (`bash -c`); use `script` for complex cases
+    #[command(visible_alias = "b")]
+    Bash(BashArgs),
+
+    /// Run a script file in each repository
+    #[command(visible_alias = "s")]
+    Script(ScriptArgs),
+
+    /// Run a command that you saved in your configuration file, or list them
+    ///
+    /// `gitter help config` shows where the files are and what they can have.
+    Run(RunArgs),
+
+    /// Show branches that are merged and can go, or delete them
+    Tidy(TidyArgs),
+
+    /// Record, sync and check the workspace repositories in a metafile
+    Meta(MetaArgs),
+
+    /// Generate shell completion
+    #[command(alias = "completions")]
+    Completion(CompletionArgs),
+
+    /// Generate man pages
+    ///
+    /// Without a directory, it prints the page of `gitter` itself.
+    Man(ManArgs),
+
+    /// Explain a command or a topic, e.g. `gitter help filters`
+    Help(HelpArgs),
+}

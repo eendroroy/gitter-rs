@@ -73,7 +73,9 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 
 | You write | It belongs in |
 | --- | --- |
-| Options and commands, and which fit together | `cli/command_line` |
+| Options and commands | `cli/command_line` |
+| Mistakes that the command line alone shows, if clap cannot check it | `validate` |
+| The order of the steps, from the arguments to the outcome | `flow.rs` |
 | What a command does, step by step | `cli/commands/<command>.rs` |
 | How commands find their repositories | `cli/find` |
 | How commands run something in each repository | `cli/execute` |
@@ -87,13 +89,13 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | The configuration files | `config` |
 | What may be shown of an address | `address.rs` |
 | Replacing a file in one step | `replace.rs` |
-| How a command ends | `contract.rs` |
+| What these exchange, and how a command ends | `contract.rs` |
 | Placeholders, and their quoting in shells | `placeholder` |
 | Colors, widths, the look of messages | `style` |
 | Macros that print | `macros` |
 | Topics of `gitter help` | `cli/commands/help` |
 
-**Dependencies must point one way:** `cli` uses the others, and they do not use `cli`. Pass in what they need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, or if clap is used outside `cli` and `config`. Add a new module there.
+**Dependencies must point one way:** `flow.rs` is at the top, then `cli`, `validate` and `contract.rs`, and the others use none of these. Of `cli`, `validate` and `contract.rs` may use only the options in `cli/command_line/args`. Pass in what they need as plain values. `tests/integration/layout_tests.rs` has the parts from top to bottom, and fails if one uses another above it, or if clap is used outside `cli` and `config`. Add a new module there.
 
 A command, or `repository`? Ask if it would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `tidy.rs` decides what to print, what to delete and which outcome that is.
 
@@ -178,20 +180,23 @@ A constant or type for only one function may stand right before it. Code for one
 
 ## How a command is built
 
-Every command has three parts, and `main.rs` connects them without logic of its own:
+Every command has three parts, and `flow.rs` connects them without logic of its own:
 
 ```text
 cli/command_line/args/tidy_args.rs   TidyArgs       what can be written on the command line
-cli/command_line/mod.rs              GitterCommand  the name of the command, and its line in the help
+cli/command_line/args/mod.rs         GitterCommand  the name of the command, and its line in the help
 cli/commands/tidy.rs                 tidy()         what it does
 ```
 
 The function takes the options that it needs by reference, always in this order. Only make it `async` if it awaits something, such as `find_repos`. It returns `Result<Outcome, Stop>`: `Good` or `Problems` if it did its work, and a `Stop` if it cannot go on.
 
 ```rust
-pub async fn list(repo: &RepoArgs, args: &ListArgs)                      // reads repositories
-pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs)      // runs something in each
-pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) // a subcommand of meta
+// Reads repositories.
+pub async fn list(repo: &RepoArgs, selection: &Selection, args: &ListArgs)
+// Runs something in each.
+pub async fn git(repo: &RepoArgs, selection: &Selection, cmd: &OutputArgs, args: &GitArgs)
+// A subcommand of meta.
+pub async fn status(repo: &RepoArgs, selection: &Selection, file: &Path, args: &MetaStatusArgs)
 ```
 
 ### Three kinds of command
@@ -199,9 +204,14 @@ pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) // a su
 **It runs a program in each repository**, like `git`, `exec`, `bash` and `script`. Build the command, and leave the rest to `run_per_repo`: printing, running several at once, `--dry-run`, `--timeout`, `--json`, failures and the outcome. Do not write another loop that runs commands. How the results look is in `show_text.rs` and `show_json.rs`: they must not decide what runs or what counts as failed.
 
 ```rust
-pub async fn git(repo: &RepoArgs, cmd: &OutputArgs, args: &GitArgs) -> Result<Outcome, Stop> {
+pub async fn git(
+    repo: &RepoArgs,
+    selection: &Selection,
+    cmd: &OutputArgs,
+    args: &GitArgs,
+) -> Result<Outcome, Stop> {
     let args_template = args.args.join(" ");
-    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args_template)).await?;
+    let repos = find_repos(repo, selection, cmd.shows_info(), needed_for(&args_template)).await?;
 
     run_per_repo(repo, cmd, &repos, |status| {
         let shown = render_template_args(&args.args, &status.without_passwords());
@@ -224,7 +234,7 @@ The line that is shown is built without passwords, but the command needs the rea
 
 A command that works on repositories does this, in this order. The [diagram](architecture.md#from-the-command-line-to-the-output) shows what `find_repos` and `run_per_repo` do.
 
-1. Refuse wrong combinations of options, if clap cannot.
+1. Before it starts, `validate` refuses a wrong filter or sort order, and options that do not go together. The command gets the checked `Selection`.
 2. `find_repos`: search, filter, read, sort and measure. With `--fetch`, it is `fetch_and_find_repos`, which also fetches at the right moment. Search only once. Before work that can take long without any output, as fetching does, print a note to standard error, but not with `--json`. Ask only for the details you use: `Needed::REMOTE`, not `Needed::ALL`.
 3. With `--json`, print and return, without notes or totals.
 4. `note_if_none`, which says why there is nothing.
@@ -249,7 +259,7 @@ pub struct RemotesArgs {
 }
 ```
 
-**2. Name:** add `mod remotes_args;` and `pub use remotes_args::RemotesArgs;` to `args/mod.rs` there. In `src/cli/command_line/mod.rs`, add `RemotesArgs` to `pub use args::{...}`, and in `GitterCommand`:
+**2. Name:** add `mod remotes_args;` and `pub use remotes_args::RemotesArgs;` to `args/mod.rs` there. In `src/cli/command_line/mod.rs`, add `RemotesArgs` to `pub use args::{...}`. In `GitterCommand`, which is in `args/mod.rs` too, add:
 
 ```rust
     /// Show the remote of each repository
@@ -263,11 +273,15 @@ use crate::address::without_password;
 use crate::cli::command_line::{RemotesArgs, RepoArgs};
 use crate::cli::find::{find_repos, note_if_none};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::repository::needed::Needed;
 
-pub async fn remotes(repo: &RepoArgs, args: &RemotesArgs) -> Result<Outcome, Stop> {
-    let repos = find_repos(repo, false, Needed::REMOTE).await?;
+pub async fn remotes(
+    repo: &RepoArgs,
+    selection: &Selection,
+    args: &RemotesArgs,
+) -> Result<Outcome, Stop> {
+    let repos = find_repos(repo, selection, false, Needed::REMOTE).await?;
     note_if_none(repo, &repos);
     if repos.props.is_empty() {
         return Ok(Outcome::Good);
@@ -301,10 +315,10 @@ ok       ./two  https://example.com/two.git
 1 ok, 1 missing
 ```
 
-**4. Connect it:** add `mod remotes;` and `pub use remotes::remotes;` to `src/cli/commands/mod.rs`, and to the `match` in `src/main.rs`:
+**4. Connect it:** add `mod remotes;` and `pub use remotes::remotes;` to `src/cli/commands/mod.rs`, and to the `match` in `src/flow.rs`. The one in `src/validate/mod.rs` needs it too: here `searched`, as the command looks for repositories.
 
 ```rust
-        GitterCommand::Remotes(args) => remotes(repo, &args).await,
+        GitterCommand::Remotes(args) => remotes(repo, selection, args).await,
 ```
 
 **5. Register it.** Neither the compiler nor most tests remind you of these. Only a missing or new `HelpTopic` makes one fail, in `completion_tests.rs`.
@@ -338,11 +352,11 @@ meta/                                the format of the file. It does not know ab
 ```
 
 1. In `meta_args.rs`, add `Meta<Name>Args` and a variant of `MetaCommand`, and re-export the struct in `args/mod.rs` and `cli/command_line/mod.rs`. If it changes something, it has `dry_run`, and an arm in `dry_run_mut`. If it prints JSON, add it to `merge`.
-2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(repo, file, args)`, and add it to the `match` in `mod.rs` there.
+2. Add `cli/commands/meta/<name>.rs`, with a function that takes `(repo, selection, file, args)`, the selection only if it uses the filter. Add it to the `match` in `mod.rs` there, and to the one in `validate/mod.rs`.
 3. In `command.rs`, `hide` the common options that it does not use. Its defaults go in `COMMAND_DEFAULTS` as `"meta <name>"`.
 4. Test it in `meta_tests.rs`, add it to `help_tests.rs`, and describe it in [metafile](metafile.md) and [all commands](commands.md).
 
-The function goes in this order: refuse, load, check everything, change the data in memory, write unless it is a dry run, report. `label.rs` is a good one to copy. `mod.rs` offers:
+The function goes in this order: load, check everything, change the data in memory, write unless it is a dry run, report. `label.rs` is a good one to copy. `mod.rs` offers:
 
 | Function | For |
 | --- | --- |
@@ -350,7 +364,7 @@ The function goes in this order: refuse, load, check everything, change the data
 | `matching`, `find_recorded` | `--filter`, and paths and names |
 | `warn`, `no_rows` | Messages |
 
-For options that do not fit together, return `Stop::refused`, with status 2, and for all else `Stop::failed`.
+Options that do not fit together are refused in `validate/meta.rs`. If the function cannot go on, it returns `Stop::failed`.
 
 ## Add an option
 
@@ -402,7 +416,7 @@ Prefer the first. The others are in the help of every command, and each command 
 ## Errors
 
 - **Outside `cli`**, code must return `Result<T, String>` with a finished message, or `Option` if there is nothing to explain. The command decides if that is an error, a warning or a row.
-- **In `cli`**, code that cannot go on returns a `Stop`: `Stop::failed` for the work, with status 1, and `Stop::refused` for the command line, with status 2. Do not print the message, as `main.rs` does that.
+- **In `cli`**, code that cannot go on returns a `Stop`: `Stop::failed`, with status 1. `validate` returns `Stop::refused` for the command line, with status 2. Do not print the message, as `main.rs` does that.
 - **Who may exit:** only `main.rs`, the parsing in `cli/command_line`, `help` through clap, and `println!` if it cannot print.
 - **A problem with one repository** is a row with `Mark::Failed`, not the end.
 - **Do not swallow** an error that changes the result. A metafile that cannot be read is an error, not an empty one.
@@ -490,7 +504,7 @@ For the author, before the pull request, and for the reviewer:
 - [ ] It follows the [ideas of the command line](#the-command-line): nothing is ignored, deleting is asked for, it never waits for an answer, it can be run again, and names match those that exist.
 - [ ] It breaks nothing that [must stay the same](#what-must-stay-the-same), or the changelog says so with `**Breaking:**`.
 - [ ] Results are on standard output, the rest on standard error, and the exit status is right.
-- [ ] Code is [where it belongs](#where-code-belongs), and nothing outside `cli` uses `cli`.
+- [ ] Code is [where it belongs](#where-code-belongs), and uses only what is below it.
 - [ ] Each new file has [one topic](#files-and-modules) and a name that says it, and only what others need is `pub`.
 - [ ] It uses `find_repos`, `run_per_repo` and `Report` instead of its own versions, and reads only the needed details.
 - [ ] A new command or option is [registered](#add-a-command) in the help, the hidden options and the defaults.

@@ -626,6 +626,20 @@ fn meta_sync_clones_only_what_matches_the_filter() {
     assert_eq!(sb.metafile(), before);
 }
 
+/// A mistake in the command line comes before one in a file, and stops before anything is written.
+#[test]
+fn a_wrong_filter_is_reported_before_the_metafile_is_read() {
+    let sb = Sandbox::new("filter-first");
+    let file = sb.ws.join(".gitter.meta.toml");
+    fs::write(&file, "nonsense").unwrap();
+    for args in [&["status"][..], &["list"], &["sync"], &["dump"], &["label", "x"]] {
+        let o = sb.gitter(&[args, &["--filter", "bad:x"]].concat());
+        assert_eq!(o.status.code(), Some(2), "{args:?}: {}", err(&o));
+        assert!(err(&o).starts_with("error: invalid filter"), "{args:?}: {}", err(&o));
+        assert_eq!(fs::read_to_string(&file).unwrap(), "nonsense");
+    }
+}
+
 #[test]
 fn meta_takes_dry_run_before_or_after_the_command() {
     let sb = Sandbox::new("dry-run-place");

@@ -1,7 +1,33 @@
 //! The types that the parts of the flow exchange.
 
+use crate::cli::command_line::args::{GitterCommand, OutputArgs, RepoArgs};
+use crate::workspace::filter::Filter;
 use std::fmt::Display;
 use std::process::ExitCode;
+
+/// What the user wants, as it was given.
+pub struct Request {
+    pub command: GitterCommand,
+    pub repo: RepoArgs,
+    /// Together with the options for how to run the command.
+    pub output: OutputArgs,
+}
+
+/// A request without mistakes, as far as it can tell by itself.
+pub struct Checked {
+    pub command: GitterCommand,
+    pub repo: RepoArgs,
+    pub output: OutputArgs,
+    pub selection: Selection,
+}
+
+/// Which repositories to take, and in which order. Empty if the command has no use for that.
+#[derive(Default)]
+pub struct Selection {
+    pub filter: Option<Filter>,
+    /// The template to sort by.
+    pub sort: String,
+}
 
 /// How a command ended that did its work.
 #[derive(Debug, Clone, Copy, PartialEq)]

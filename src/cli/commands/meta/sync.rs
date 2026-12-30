@@ -3,7 +3,7 @@ use super::{load, matching, no_rows, wrong_remote};
 use crate::STYLE;
 use crate::cli::command_line::{MetaSyncArgs, RepoArgs};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::repository::helper::get_remote;
@@ -13,9 +13,14 @@ use std::sync::Arc;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
 
-pub async fn sync(repo: &RepoArgs, file: &Path, args: &MetaSyncArgs) -> Result<Outcome, Stop> {
+pub async fn sync(
+    repo: &RepoArgs,
+    selection: &Selection,
+    file: &Path,
+    args: &MetaSyncArgs,
+) -> Result<Outcome, Stop> {
     let recorded = load(file)?.repos;
-    let mut repos = matching(repo, &recorded)?;
+    let mut repos = matching(repo, selection, &recorded)?;
     let (checkout, dry_run) = (!args.no_checkout, args.dry_run);
     let smaller = Smaller {
         blobs: args.filter_blobs,

@@ -10,8 +10,8 @@ mod sync;
 
 use crate::address::without_password;
 use crate::cli::command_line::{MetaArgs, MetaCommand, MetaStatusArgs, RepoArgs};
-use crate::cli::find::{directory, filter, warn_undecided};
-use crate::contract::{Outcome, Stop};
+use crate::cli::find::{directory, warn_undecided};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::crash::or_crashed;
 use crate::meta::{MetaFile, Metadata, normalize_path, store};
 use crate::print_warn;
@@ -21,12 +21,17 @@ use crate::repository::properties::{Properties, shown_path};
 use crate::style::{one_line, tip};
 use std::path::Path;
 
-pub async fn meta(repo: &RepoArgs, args: &MetaArgs) -> Result<Outcome, Stop> {
+pub async fn meta(
+    repo: &RepoArgs,
+    selection: &Selection,
+    args: &MetaArgs,
+) -> Result<Outcome, Stop> {
     let file = &store::resolve(&repo.directory, &args.file);
     match &args.command {
         None => {
             status::status(
                 repo,
+                selection,
                 file,
                 &MetaStatusArgs {
                     json: args.json,
@@ -38,12 +43,12 @@ pub async fn meta(repo: &RepoArgs, args: &MetaArgs) -> Result<Outcome, Stop> {
         Some(MetaCommand::Init(a)) => init::init(repo, file, a),
         Some(MetaCommand::Add(a)) => add::add(repo, file, a),
         Some(MetaCommand::Remove(a)) => remove::remove(repo, file, a),
-        Some(MetaCommand::Label(a)) => label::label(repo, file, a, true),
-        Some(MetaCommand::Unlabel(a)) => label::label(repo, file, a, false),
-        Some(MetaCommand::Dump(a)) => dump::dump(repo, file, a).await,
-        Some(MetaCommand::Sync(a)) => sync::sync(repo, file, a).await,
-        Some(MetaCommand::Status(a)) => status::status(repo, file, a).await,
-        Some(MetaCommand::List(a)) => list::list(repo, file, a),
+        Some(MetaCommand::Label(a)) => label::label(repo, selection, file, a, true),
+        Some(MetaCommand::Unlabel(a)) => label::label(repo, selection, file, a, false),
+        Some(MetaCommand::Dump(a)) => dump::dump(repo, selection, file, a).await,
+        Some(MetaCommand::Sync(a)) => sync::sync(repo, selection, file, a).await,
+        Some(MetaCommand::Status(a)) => status::status(repo, selection, file, a).await,
+        Some(MetaCommand::List(a)) => list::list(repo, selection, file, a),
     }
 }
 
@@ -78,8 +83,12 @@ fn write(path: &Path, data: &MetaFile) -> Result<(), Stop> {
 
 /// The recorded repositories that match `--filter`: all of them without one. Warns about those for
 /// which it cannot be checked.
-fn matching(repo: &RepoArgs, recorded: &[Metadata]) -> Result<Vec<Metadata>, Stop> {
-    let Some(filter) = filter(repo)? else {
+fn matching(
+    repo: &RepoArgs,
+    selection: &Selection,
+    recorded: &[Metadata],
+) -> Result<Vec<Metadata>, Stop> {
+    let Some(filter) = &selection.filter else {
         return Ok(recorded.to_vec());
     };
     let base = directory(repo)?;

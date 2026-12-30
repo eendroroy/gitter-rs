@@ -1,9 +1,9 @@
 use super::{load, matching, no_rows, wrong_remote};
 use crate::address::without_password;
 use crate::cli::command_line::{MetaStatusArgs, RepoArgs};
-use crate::cli::find::{Fetch, directory, filter, find_repos_with, warn_undecided};
+use crate::cli::find::{Fetch, directory, find_repos_with, warn_undecided};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::crash::or_crashed;
 use crate::meta::{Metadata, same_url};
 use crate::println;
@@ -18,22 +18,31 @@ use serde_json::json;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-pub async fn status(repo: &RepoArgs, file: &Path, args: &MetaStatusArgs) -> Result<Outcome, Stop> {
+pub async fn status(
+    repo: &RepoArgs,
+    selection: &Selection,
+    file: &Path,
+    args: &MetaStatusArgs,
+) -> Result<Outcome, Stop> {
     let recorded = load(file)?.repos;
     let base = directory(repo)?;
     // As in `find_repos_with`: the filter chooses where to fetch, unless fetching can change it.
-    let filter_first = filter(repo)?.is_none_or(|filter| filter.before_fetch());
-    let chosen = if filter_first { Some(matching(repo, &recorded)?) } else { None };
+    let filter_first = selection.filter.as_ref().is_none_or(|filter| filter.before_fetch());
+    let chosen = if filter_first {
+        Some(matching(repo, selection, &recorded)?)
+    } else {
+        None
+    };
     let to_fetch = chosen.as_ref().unwrap_or(&recorded);
     let fetch = Fetch {
         args: args.fetch,
         quiet: args.json,
         more: to_fetch.iter().map(|meta| base.join(&meta.path)).collect(),
     };
-    let found = find_repos_with(repo, file, fetch, false, Needed::NONE).await?;
+    let found = find_repos_with(repo, selection, file, fetch, false, Needed::NONE).await?;
     let repos = match chosen {
         Some(chosen) => chosen,
-        None => matching(repo, &recorded)?,
+        None => matching(repo, selection, &recorded)?,
     };
     let untracked = untracked(&found, &recorded, &base);
 

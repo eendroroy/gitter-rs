@@ -2,16 +2,21 @@ use super::{load, matching, no_rows};
 use crate::STYLE;
 use crate::cli::command_line::{BoolChoice, MetaListArgs, RepoArgs};
 use crate::cli::print::Columns;
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::repository::properties::or_missing;
 use crate::style::{display_width, padding};
 use crate::{eprintln, println};
 use serde_json::json;
 use std::path::Path;
 
-pub fn list(repo: &RepoArgs, file: &Path, args: &MetaListArgs) -> Result<Outcome, Stop> {
+pub fn list(
+    repo: &RepoArgs,
+    selection: &Selection,
+    file: &Path,
+    args: &MetaListArgs,
+) -> Result<Outcome, Stop> {
     let recorded = load(file)?.repos;
-    let repos = matching(repo, &recorded)?;
+    let repos = matching(repo, selection, &recorded)?;
     if args.json {
         let all = repos.iter().map(|meta| {
             json!({

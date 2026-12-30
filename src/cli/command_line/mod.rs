@@ -1,6 +1,6 @@
 //! Reads the command line, together with the configuration files.
 
-mod args;
+pub mod args;
 mod attached_values;
 mod check;
 mod command;
@@ -12,19 +12,19 @@ mod unused;
 
 pub use args::{
     BashArgs, BoolChoice, ColorChoice, Completion, CompletionArgs, ExecArgs, FetchArgs, GitArgs,
-    HelpArgs, HelpTopic, HowArgs, ListArgs, ManArgs, MetaAddArgs, MetaArgs, MetaCommand,
-    MetaDumpArgs, MetaInitArgs, MetaLabelArgs, MetaListArgs, MetaRemoveArgs, MetaStatusArgs,
-    MetaSyncArgs, OutputArgs, RepoArgs, RunArgs, ScriptArgs, Shell, TidyArgs, resolve_shell,
-    shell_bin,
+    GitterCommand, HelpArgs, HelpTopic, HowArgs, ListArgs, ManArgs, MetaAddArgs, MetaArgs,
+    MetaCommand, MetaDumpArgs, MetaInitArgs, MetaLabelArgs, MetaListArgs, MetaRemoveArgs,
+    MetaStatusArgs, MetaSyncArgs, OutputArgs, RepoArgs, RunArgs, ScriptArgs, Shell, TidyArgs,
+    resolve_shell, shell_bin,
 };
 pub use check::check_saved;
+use clap::Parser;
 use clap::builder::Styles;
 use clap::builder::styling::AnsiColor::{Blue, Cyan, Green, Red, Yellow};
 use clap::builder::styling::Color::Ansi;
 use clap::builder::styling::Style;
-use clap::{Parser, Subcommand};
 pub use command::{command, command_without_config, config};
-pub use parse::{argv, chosen_command, parse_args};
+pub use parse::{argv, receive};
 pub use saved::{expand, savable_options};
 
 pub const CLAP_STYLE: Styles = Styles::styled()
@@ -70,50 +70,4 @@ pub struct Gitter {
         value_hint = clap::ValueHint::Other
     )]
     pub git_args: Vec<String>,
-}
-
-#[derive(Subcommand, Debug)]
-pub enum GitterCommand {
-    /// List repositories
-    #[command(visible_aliases = ["ls", "l"])]
-    List(ListArgs),
-
-    /// Run a git command in each repository
-    #[command(visible_alias = "g")]
-    Git(GitArgs),
-
-    /// Run an arbitrary program in each repository
-    #[command(visible_alias = "e", override_usage = "gitter exec [OPTIONS] <PROGRAM> [ARGS]...")]
-    Exec(ExecArgs),
-
-    /// Evaluate a bash snippet in each repository (`bash -c`); use `script` for complex cases
-    #[command(visible_alias = "b")]
-    Bash(BashArgs),
-
-    /// Run a script file in each repository
-    #[command(visible_alias = "s")]
-    Script(ScriptArgs),
-
-    /// Run a command that you saved in your configuration file, or list them
-    ///
-    /// `gitter help config` shows where the files are and what they can have.
-    Run(RunArgs),
-
-    /// Show branches that are merged and can go, or delete them
-    Tidy(TidyArgs),
-
-    /// Record, sync and check the workspace repositories in a metafile
-    Meta(MetaArgs),
-
-    /// Generate shell completion
-    #[command(alias = "completions")]
-    Completion(CompletionArgs),
-
-    /// Generate man pages
-    ///
-    /// Without a directory, it prints the page of `gitter` itself.
-    Man(ManArgs),
-
-    /// Explain a command or a topic, e.g. `gitter help filters`
-    Help(HelpArgs),
 }

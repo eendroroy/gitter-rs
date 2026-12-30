@@ -6,6 +6,7 @@ use super::saved::saved_command_line;
 use super::unused::{merge_how, reject_unused};
 use super::{ColorChoice, GitArgs, Gitter, GitterCommand, HowArgs, command};
 use crate::config::ignore_defaults;
+use crate::contract::Request;
 use crate::print_error;
 use crate::style::{show_controls, tip};
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
@@ -22,8 +23,18 @@ pub fn argv() -> &'static [OsString] {
     COMMAND_LINE.get().map_or(&[], Vec::as_slice)
 }
 
+/// Reads what the user wants, or exits with a message.
+pub fn receive(args: impl IntoIterator<Item = OsString>) -> Request {
+    let cli = parse_args(args);
+    Request {
+        command: chosen_command(cli.command, cli.git_args),
+        output: cli.output.with(&cli.how),
+        repo: cli.repo,
+    }
+}
+
 /// Parses the command line, or exits with a message.
-pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
+fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
     let args: Vec<OsString> = args.into_iter().collect();
     let (matches, args) = match parse(&args, &[]) {
         matches if let Some((saved, off)) = saved_command_line(&matches) => {
@@ -42,7 +53,7 @@ pub fn parse_args(args: impl IntoIterator<Item = OsString>) -> Gitter {
 
 /// The command to run. Without one, the arguments are for git. Exits with a message if there is
 /// nothing to run, or if they look like a mistyped command.
-pub fn chosen_command(given: Option<GitterCommand>, git_args: Vec<String>) -> GitterCommand {
+fn chosen_command(given: Option<GitterCommand>, git_args: Vec<String>) -> GitterCommand {
     match (given, git_args) {
         (Some(command), _) => command,
         (None, args) if !args.is_empty() => {

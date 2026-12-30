@@ -1,7 +1,7 @@
 use crate::cli::command_line::{RepoArgs, TidyArgs};
 use crate::cli::find::{Fetch, fetch_and_find_repos, note_if_none};
 use crate::cli::print::{Columns, Mark, Report};
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::crash::or_crashed;
 use crate::eprintln;
 use crate::program::command;
@@ -11,12 +11,16 @@ use crate::style::{one_line, reason, show_controls, tip};
 use git2::Repository;
 use std::path::Path;
 
-pub async fn tidy(repo: &RepoArgs, args: &TidyArgs) -> Result<Outcome, Stop> {
+pub async fn tidy(
+    repo: &RepoArgs,
+    selection: &Selection,
+    args: &TidyArgs,
+) -> Result<Outcome, Stop> {
     let fetch = Fetch {
         args: args.fetch,
         ..Default::default()
     };
-    let repos = fetch_and_find_repos(repo, fetch, false, Needed::NONE).await?;
+    let repos = fetch_and_find_repos(repo, selection, fetch, false, Needed::NONE).await?;
     note_if_none(repo, &repos);
     if repos.props.is_empty() && repos.unreadable.is_empty() {
         return Ok(Outcome::Good);

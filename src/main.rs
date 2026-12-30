@@ -6,17 +6,16 @@ mod config;
 mod contract;
 mod crash;
 mod failed;
+mod flow;
 mod macros;
 mod meta;
 mod program;
 mod replace;
 mod repository;
 mod style;
+mod validate;
 mod workspace;
 
-use crate::cli::command_line::{GitterCommand, chosen_command, parse_args};
-use crate::cli::commands::{bash, completion, exec, git, help, list, man, meta, run, script, tidy};
-use crate::contract::Outcome;
 use crate::style::Palette;
 use std::process::ExitCode;
 use std::sync::LazyLock;
@@ -52,31 +51,7 @@ async fn main() -> ExitCode {
     // Text is always built with color. Printing it through `anstream` takes the color out again,
     // separately for stdout and stderr, where it is not wanted.
     colored::control::set_override(true);
-    let cli = parse_args(std::env::args_os());
-
-    let (repo, output) = (&cli.repo, &cli.output.with(&cli.how));
-    let command = chosen_command(cli.command, cli.git_args);
-
-    let result = match command {
-        GitterCommand::List(args) => list(repo, &args).await,
-        GitterCommand::Git(args) => git(repo, output, &args).await,
-        GitterCommand::Exec(args) => exec(repo, output, &args).await,
-        GitterCommand::Bash(args) => bash(repo, output, &args).await,
-        GitterCommand::Script(args) => script(repo, output, &args).await,
-        GitterCommand::Meta(args) => meta(repo, &args).await,
-        GitterCommand::Tidy(args) => tidy(repo, &args).await,
-        GitterCommand::Run(args) => run(&args, output.dry_run),
-        GitterCommand::Man(args) => man(repo, &args),
-        GitterCommand::Completion(args) => {
-            completion(&args);
-            Ok(Outcome::Good)
-        }
-        GitterCommand::Help(args) => {
-            help(&args);
-            Ok(Outcome::Good)
-        }
-    };
-    match result {
+    match flow::run(std::env::args_os()).await {
         Ok(outcome) => outcome.into(),
         Err(stop) => {
             print_error!("{}", stop.message);

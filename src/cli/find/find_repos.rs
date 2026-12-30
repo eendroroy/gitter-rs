@@ -1,7 +1,6 @@
 use super::fetch::{Fetch, fetch};
-use super::selection::{filter, sort_order};
 use crate::cli::command_line::RepoArgs;
-use crate::contract::Stop;
+use crate::contract::{Selection, Stop};
 use crate::eprintln;
 use crate::failed::last_failed;
 use crate::meta::store;
@@ -16,19 +15,25 @@ use std::path::{Path, PathBuf};
 
 /// `extra` lists the properties the caller needs beyond the sort template, and beyond the info
 /// template if `info` says that its line is shown. Some of them take time, such as `{_dirty_}`.
-pub async fn find_repos(repo: &RepoArgs, info: bool, extra: Needed) -> Result<Repositories, Stop> {
-    fetch_and_find_repos(repo, Fetch::default(), info, extra).await
+pub async fn find_repos(
+    repo: &RepoArgs,
+    selection: &Selection,
+    info: bool,
+    extra: Needed,
+) -> Result<Repositories, Stop> {
+    fetch_and_find_repos(repo, selection, Fetch::default(), info, extra).await
 }
 
 /// `find_repos` for a command that has `--fetch`.
 pub async fn fetch_and_find_repos(
     repo: &RepoArgs,
+    selection: &Selection,
     fetch: Fetch,
     info: bool,
     extra: Needed,
 ) -> Result<Repositories, Stop> {
     let metafile = store::resolve(&repo.directory, &None);
-    let repos = find_repos_with(repo, &metafile, fetch, info, extra).await?;
+    let repos = find_repos_with(repo, selection, &metafile, fetch, info, extra).await?;
     for Unreadable { props, reason } in &repos.undecided {
         warn_undecided(&props.shown_repo(), reason);
     }
@@ -49,14 +54,14 @@ pub fn warn_undecided(path: &str, reason: &str) {
 /// Leaves it to the caller to tell which repositories are `undecided`.
 pub async fn find_repos_with(
     repo: &RepoArgs,
+    selection: &Selection,
     metafile: &Path,
     to_fetch: Fetch,
     info: bool,
     extra: Needed,
 ) -> Result<Repositories, Stop> {
-    let sort = sort_order(repo)?;
+    let Selection { filter, sort } = selection;
     let base_path = directory(repo)?;
-    let filter = filter(repo)?;
     let found = find_repo_dirs(&base_path, repo.max_depth, repo.worktrees).map_err(Stop::failed)?;
     warn_unopened(&found.unopened, &base_path);
     let mut repositories = found.repositories;

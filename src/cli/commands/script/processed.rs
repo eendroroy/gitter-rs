@@ -3,7 +3,7 @@ use crate::STYLE;
 use crate::cli::command_line::{OutputArgs, RepoArgs, ScriptArgs, resolve_shell, shell_bin};
 use crate::cli::execute::{render_template_args, run_per_repo};
 use crate::cli::find::find_repos;
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::shell::{quote_powershell, render_shell};
 use crate::program::command;
@@ -37,6 +37,7 @@ fn shell_eval_args(bin: &str, script: &str, path: &str, args: &[String]) -> Vec<
 
 pub async fn script_processed(
     repo: &RepoArgs,
+    selection: &Selection,
     cmd: &OutputArgs,
     scpt: &ScriptArgs,
 ) -> Result<Outcome, Stop> {
@@ -50,6 +51,7 @@ pub async fn script_processed(
     };
     let repos = find_repos(
         repo,
+        selection,
         cmd.shows_info(),
         needed_for(&original) | needed_for(&scpt.args.join(" ")),
     )

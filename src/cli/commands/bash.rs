@@ -1,7 +1,7 @@
 use crate::cli::command_line::{BashArgs, OutputArgs, RepoArgs};
 use crate::cli::execute::run_per_repo;
 use crate::cli::find::find_repos;
-use crate::contract::{Outcome, Stop};
+use crate::contract::{Outcome, Selection, Stop};
 use crate::placeholder::processor::needed_for;
 use crate::placeholder::processor::render_placeholders;
 use crate::placeholder::shell::render_shell;
@@ -9,9 +9,14 @@ use crate::program::command;
 use crate::style::command_line;
 use clap_complete::Shell;
 
-pub async fn bash(repo: &RepoArgs, cmd: &OutputArgs, opts: &BashArgs) -> Result<Outcome, Stop> {
+pub async fn bash(
+    repo: &RepoArgs,
+    selection: &Selection,
+    cmd: &OutputArgs,
+    opts: &BashArgs,
+) -> Result<Outcome, Stop> {
     let args = opts.command.join(" ");
-    let repos = find_repos(repo, cmd.shows_info(), needed_for(&args)).await?;
+    let repos = find_repos(repo, selection, cmd.shows_info(), needed_for(&args)).await?;
 
     let bin = "bash";
 

@@ -14,10 +14,11 @@ cli/command_line           read the configuration files and the command line,
    │                       refuse options that the command does not use,
    │                       and without a command, take the arguments for git
    ▼
-main.rs                    choose the function in cli/commands
+validate                   check the sort order, the filter and combinations of options
+   ▼
+flow.rs                    choose the function in cli/commands
    ▼
 cli/find: find_repos       one search for each command, in this order:
-   │  check                the sort order, the directory and the filter
    │  search               follow .gitterignore, warn about what cannot be opened
    │  --failed             keep only those in which the last command failed
    │  labels               from the metafile, if they are needed
@@ -59,14 +60,15 @@ A repository that cannot be read does not stop the others. `find_repos` returns 
 | Status | Where | Because of |
 | --- | --- | --- |
 | 2 | `cli/command_line` | A mistake in the command line or in a configuration file, or an unknown saved command |
-| 2 | `find_repos`, `matching` | An invalid sort order or filter |
-| 2 | `meta` | Options that do not go together, if clap cannot check it |
+| 2 | `validate` | An invalid sort order or filter, or options of `meta` that do not go together, if clap cannot check it |
 | 1 | `find_repos` | The directory cannot be opened, a `.gitterignore` file is invalid, `--failed` knows no failure, or the filter needs labels and the metafile cannot be read |
 | 1 | `meta` | The metafile cannot be read or written |
 | 1 | `script` | The script cannot be read |
 | 1 | `run --init`, `man --write` | A file cannot be written |
 | 1 | `println!` | The output cannot be written |
 | 1 | The end of a command | Something failed in a repository, or `meta status` or `run --check` found a problem |
+
+`validate` checks what the request alone can tell, and only what the command uses. So a mistake in the command line is reported before one in a file, and before anything is done.
 
 After the command line is read, nothing else ends the program: a command returns a `Stop`, with the message and the status, or an `Outcome`. Both are in `contract.rs`. `main.rs` prints the message and ends with the status. The exceptions are `println!`, and `help`, for which clap prints and exits.
 
@@ -76,13 +78,15 @@ After the command line is read, nothing else ends the program: a command returns
 
 | Directory in `src` | What it does |
 | --- | --- |
-| `cli/command_line` | The commands in `mod.rs` and their options in `args`, defined with [clap](https://docs.rs/clap). `parse.rs` is where the flow starts: it reads the arguments, if needed more than once, as a saved command or the defaults for one command change them. `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
-| `cli/find` | Finds the repositories for a command, with `find_repos`. `fetch.rs` is for `--fetch`, and `selection.rs` checks the filter and the sort order. |
+| `flow.rs` | The way of a command through the program: receive the request, validate it, and call the command. `main.rs` only prepares the process, prints a `Stop` and sets the exit status. |
+| `validate` | Turns a `Request` into a `Checked`, or refuses it. `mod.rs` knows what each command uses, `selection.rs` checks the filter and the sort order, and `meta.rs` options that do not go together. |
+| `cli/command_line` | The commands in `mod.rs` and their options in `args`, defined with [clap](https://docs.rs/clap). `parse.rs` returns a `Request`: it reads the arguments, if needed more than once, as a saved command or the defaults for one command change them. `attached_values.rs` handles `-d1`, `mistyped.rs` the suggestions, `command.rs` hides the options that a command does not use from its help, and `unused.rs` stops if one of them is given. |
+| `cli/find` | Finds the repositories for a command, with `find_repos`. `fetch.rs` is for `--fetch`. |
 | `cli/commands` | The commands, one file or directory for each. `script` runs a file as it is with `raw.rs`, or with its placeholders filled in with `processed.rs`. `help` has the topics of `gitter help`. `completion.rs` takes the script for the Tab key from [clap_complete](https://docs.rs/clap_complete), and adds the saved commands with the code in `completion`. For their names, the script runs the hidden `gitter completion saved`. `man.rs` writes the man pages with [clap_mangen](https://docs.rs/clap_mangen). |
 | `cli/execute` | Runs a command in each repository, with `run_per_repo`, for `git`, `exec`, `bash` and `script`. `render_args.rs` and `shell_code.rs` help to build the command, and `show_text.rs` and `show_json.rs` show the results. |
 | `cli/print` | What commands print: lines, a tree, details or JSON about repositories, and in `report.rs` the rows and totals of `tidy`, `meta` and of failures. |
 | `config` | The configuration files, of the user and in the current directory. `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. It does not know the command line: `cli/command_line/command.rs` passes that in. [`global.toml`](../assets/config/global.toml) and [`local.toml`](../assets/config/local.toml) in `assets/config` are the ones that `gitter run --init` creates. `cli/command_line/saved.rs` turns `gitter run <NAME>` into the command line it stands for, which is then parsed like any other. `gitter run -v` shows that same line, and `cli/command_line/check.rs` looks for mistakes in it for `gitter run --check`. `cli/command_line/defaults.rs` adds the defaults for one command to the command line in the same way, except where an option was given. |
-| `contract.rs` | How a command ends: `Outcome` if it did its work, and `Stop` if it cannot go on. |
+| `contract.rs` | The types that these parts exchange: `Request`, `Checked` with the `Selection` of repositories, and how a command ends: `Outcome` if it did its work, and `Stop` if it cannot go on. |
 | `failed.rs` | Remembers where the last command failed, for `--failed`. |
 | `workspace` | The repositories of a directory. `find_repo_dirs.rs` finds them, and `ignore.rs` reads `.gitterignore`, with the patterns of the [ignore](https://docs.rs/ignore) library. `Repositories` has the details of all of them, `filter` those that match, and `sort.rs` the sort orders. |
 | `repository` | One repository. `Properties` has its details. It does not print them: that is in `cli/print`. `helper` reads each detail with [git2](https://docs.rs/git2), and `units.rs` has sizes, ages and durations as text. |
@@ -94,7 +98,7 @@ After the command line is read, nothing else ends the program: a command returns
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it. For the metafile and `failed.rs`. |
 | `address.rs` | Leaves out the password in the address of a remote. |
 
-The parts depend on each other in one direction: `cli` uses all others, and none of them uses `cli`. Only a unit test in `config` does, to compare the example files with the options. Below `cli`, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round: `tests/integration/layout_tests.rs` has the order of all parts, and checks it.
+The parts depend on each other in one direction. `flow.rs` is at the top, then come `cli`, `validate` and `contract.rs`, and the others do not use any of these. Only a unit test in `config` does, to compare the example files with the options. Of `cli`, `validate` and `contract.rs` use only the options in `cli/command_line/args`. Below that, `workspace` uses `placeholder`, as a sort order can be a template, and `placeholder` uses `repository`, as it shows details of a repository. Never the other way round: `tests/integration/layout_tests.rs` has the order of all parts, and checks it.
 
 ## Things to know
 

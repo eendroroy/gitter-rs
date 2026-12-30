@@ -136,6 +136,13 @@ pub struct MetaAddArgs {
     pub dry_run: bool,
 }
 
+impl MetaAddArgs {
+    /// Whether the addresses come from standard input.
+    pub fn reads_list(&self) -> bool {
+        self.url == "-"
+    }
+}
+
 #[derive(Args, Debug)]
 pub struct MetaRemoveArgs {
     /// Repository paths or names to remove
