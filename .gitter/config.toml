@@ -9,7 +9,7 @@
 # Every day
 
 [commands.status]
-about = "Changed files, and what is not pushed, published or released yet"
+about = "Changed files, and what is not pushed, published or released yet (as of the last fetch)"
 max-depth = 0
 plain = true
 run = ["bash", '''
@@ -23,9 +23,11 @@ echo "$(git rev-list --count "$tag"..) commits since $tag"
 
 [commands.sync]
 about = "Pull the current branch, if nothing is changed here"
-filter = "!dirty:"
 max-depth = 0
-run = ["git", "pull", "--ff-only", "--prune"]
+run = ["bash", '''
+[ -z "$(git status --porcelain)" ] || { echo "There are changed files" >&2; exit 1; }
+git pull --ff-only --prune
+''']
 
 [commands.unpushed]
 about = "Commits that are on no remote yet"
@@ -34,15 +36,21 @@ plain = true
 run = ["git", "log", "--oneline", "--branches", "--not", "--remotes"]
 
 # No checks run on GitHub before a release, so they run here first. Without changed files, they
-# test exactly what is pushed. The fetch moves master, and fails if that is not a fast-forward.
+# test exactly what is pushed: the commit from the start, also if there is a new one by the end.
+# Local master moves last, so it stays where it is if the push fails.
 [commands.publish]
-about = "Run all checks, then move master to development and push both"
-filter = "branch:development && !dirty:"
+about = "Run all checks, then push development, and master with it"
 max-depth = 0
 run = ["bash", '''
+stop() { echo "$1" >&2; exit 1; }
+[ "$(git branch --show-current)" = development ] || stop "Not on development"
+[ -z "$(git status --porcelain)" ] || stop "There are changed files"
+commit=$(git rev-parse HEAD) && git fetch origin || exit
+git merge-base --is-ancestor origin/development "$commit" ||
+    stop "origin has newer commits: gitter run sync"
 cargo xtask check &&
-git fetch . development:master &&
-git push --atomic origin development master
+git push --atomic origin "$commit:refs/heads/development" "$commit:refs/heads/master" &&
+git fetch . origin/master:master
 ''']
 
 # Releases. When the changelog is ready: `cargo release-check <VERSION>`
