@@ -1,5 +1,5 @@
-use super::report::{Columns, Mark, Report};
 use crate::cli::gitter::{ManArgs, RepoArgs, command_without_config};
+use crate::cli::print::{Columns, Mark, Report};
 use crate::print_error;
 use crate::style::{reason, tip};
 use clap::Command;

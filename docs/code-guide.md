@@ -75,9 +75,10 @@ Adding is fine, so prefer it to changing. Renaming or removing breaks scripts. I
 | --- | --- |
 | Options and commands, and which fit together | `cli/gitter` |
 | What a command does, step by step | `cli/processor/<command>.rs` |
-| Something that several commands do | `cli/processor/helper` |
-| How the details of a repository look | `cli/processor/print` |
-| Rows with a state and totals | `cli/processor/report.rs` |
+| How commands find their repositories | `cli/find` |
+| How commands run something in each repository | `cli/execute` |
+| How the details of a repository look | `cli/print` |
+| Rows with a state and totals | `cli/print/report.rs` |
 | Starting and stopping other programs | `program` |
 | Finding, filtering and sorting repositories | `workspace` |
 | Facts about one repository, read with `git2` | `repository/helper` |
@@ -254,10 +255,10 @@ pub struct RemotesArgs {
 **3. Work:** `src/cli/processor/remotes.rs`
 
 ```rust
-use super::helper::{find_repos, note_if_none};
-use super::report::{Columns, Mark, Report};
 use crate::address::without_password;
+use crate::cli::find::{find_repos, note_if_none};
 use crate::cli::gitter::{RemotesArgs, RepoArgs};
+use crate::cli::print::{Columns, Mark, Report};
 use crate::repository::needed::Needed;
 
 pub async fn remotes(repo: &RepoArgs, args: &RemotesArgs) {

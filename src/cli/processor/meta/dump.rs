@@ -1,8 +1,8 @@
 use super::{fail, write_or_fail};
 use crate::STYLE;
+use crate::cli::find::{Fetch, directory_or_exit, find_repos_with};
 use crate::cli::gitter::{MetaDumpArgs, RepoArgs};
-use crate::cli::processor::helper::{Fetch, directory_or_exit, find_repos_with};
-use crate::cli::processor::report::{Columns, Mark, Report};
+use crate::cli::print::{Columns, Mark, Report};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;

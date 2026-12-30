@@ -1,6 +1,6 @@
 use super::{fail, find_recorded, load_or_fail, matching, no_rows, refuse, write_or_fail};
 use crate::cli::gitter::{MetaLabelArgs, RepoArgs};
-use crate::cli::processor::report::{Columns, Mark, Report};
+use crate::cli::print::{Columns, Mark, Report};
 use crate::meta::Metadata;
 use crate::style::tip;
 use std::path::Path;

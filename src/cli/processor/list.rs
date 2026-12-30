@@ -1,9 +1,7 @@
 use crate::STYLE;
+use crate::cli::find::{Fetch, fetch_and_find_repos, note_if_none, warn_unknown_placeholders};
 use crate::cli::gitter::{BoolChoice, ListArgs, RepoArgs};
-use crate::cli::processor::helper::{
-    Fetch, fetch_and_find_repos, note_if_none, warn_unknown_placeholders,
-};
-use crate::cli::processor::print::{print_details, print_info_line, print_tree, to_json};
+use crate::cli::print::{print_details, print_info_line, print_tree, to_json};
 use crate::print_warn;
 use crate::println;
 use crate::repository::needed::Needed;

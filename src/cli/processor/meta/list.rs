@@ -1,7 +1,7 @@
 use super::{load_or_fail, matching, no_rows};
 use crate::STYLE;
 use crate::cli::gitter::{BoolChoice, MetaListArgs, RepoArgs};
-use crate::cli::processor::report::Columns;
+use crate::cli::print::Columns;
 use crate::repository::properties::or_missing;
 use crate::style::{display_width, padding};
 use crate::{eprintln, println};

@@ -1,7 +1,7 @@
 use super::{find_recorded, load_or_fail, write_or_fail};
 use crate::STYLE;
 use crate::cli::gitter::{MetaRemoveArgs, RepoArgs};
-use crate::cli::processor::report::{Columns, Mark, Report};
+use crate::cli::print::{Columns, Mark, Report};
 use std::path::Path;
 
 pub fn remove(repo: &RepoArgs, file: &Path, args: &MetaRemoveArgs) {

@@ -1,9 +1,8 @@
 use super::run_per_repo::{Run, Show, State};
-use super::{note_if_none, warn_unknown_placeholders};
 use crate::STYLE;
+use crate::cli::find::{note_if_none, warn_unknown_placeholders};
 use crate::cli::gitter::{BoolChoice, OutputArgs, RepoArgs};
-use crate::cli::processor::print::print_info_line;
-use crate::cli::processor::report::{Columns, Mark, Report};
+use crate::cli::print::{Columns, Mark, Report, print_info_line};
 use crate::macros::cannot_print;
 use crate::program::Finished;
 use crate::workspace::repositories::Repositories;

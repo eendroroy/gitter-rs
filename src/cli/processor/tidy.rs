@@ -1,6 +1,6 @@
-use super::helper::{Fetch, fetch_and_find_repos, note_if_none};
-use super::report::{Columns, Mark, Report};
+use crate::cli::find::{Fetch, fetch_and_find_repos, note_if_none};
 use crate::cli::gitter::{RepoArgs, TidyArgs};
+use crate::cli::print::{Columns, Mark, Report};
 use crate::crash::or_crashed;
 use crate::eprintln;
 use crate::program::command;
