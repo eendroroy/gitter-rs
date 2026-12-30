@@ -15,14 +15,29 @@ pub struct Process {
     started: String,
 }
 
+impl Process {
+    /// One that `gitter` itself has started, if the system does not tell more about it.
+    pub fn command(id: i32, group: i32) -> Self {
+        Process {
+            id,
+            parent: std::process::id() as i32,
+            group,
+            started: String::new(),
+        }
+    }
+}
+
 /// All that run now, without those that have ended and only wait for their parent to notice. `None`
-/// if the system does not tell.
+/// if the system does not tell, for example in a sandbox.
 pub fn running() -> Option<Vec<Process>> {
-    if cfg!(target_os = "linux") {
+    let all = if cfg!(target_os = "linux") {
         from_proc(Path::new("/proc"))
     } else {
         from_ps()
-    }
+    };
+    // A list without `gitter` itself is not complete.
+    let own = std::process::id() as i32;
+    all.filter(|all| all.iter().any(|process| process.id == own))
 }
 
 fn from_proc(directory: &Path) -> Option<Vec<Process>> {

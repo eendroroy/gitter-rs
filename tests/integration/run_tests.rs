@@ -536,10 +536,10 @@ fn timeout_stops_commands_that_resist() {
 }
 
 /// Ends `gitter` with `kill` once the command has written its process ID to `pid`, and checks that
-/// the command ends too.
+/// the command ends too. The caller decides where errors go.
 fn kill_ends_both(gitter: &mut Command, pid: &Path) {
     let start = std::time::Instant::now();
-    let mut gitter = gitter.stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    let mut gitter = gitter.stdout(Stdio::null()).spawn().unwrap();
     let command = (0..100).find_map(|_| {
         std::thread::sleep(std::time::Duration::from_millis(100));
         fs::read_to_string(pid).ok().filter(|pid| pid.ends_with('\n'))
@@ -576,6 +576,44 @@ fn killing_gitter_also_ends_what_commands_have_started() {
         let mut gitter = gitter_command(&root);
         gitter.args(["-f", "name:tool"]).args(args);
         kill_ends_both(&mut gitter, &pid);
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// In a sandbox that does not allow `ps`, `gitter` knows only the commands that it has started itself.
+#[test]
+#[cfg(target_os = "macos")]
+fn killing_gitter_ends_its_commands_also_without_ps() {
+    let sandbox = |rule: &str| {
+        let mut command = Command::new("sandbox-exec");
+        command.args(["-p", &format!("(version 1)(allow default){rule}")]);
+        command
+    };
+    // There can be no sandbox in another one.
+    if !sandbox("").arg("true").output().is_ok_and(|output| output.status.success()) {
+        return;
+    }
+    let root = workspace("kill-without-ps");
+    let pid = root.join("tool/pid");
+    let errors = root.join("errors");
+    let below = "sleep 60 & echo $! > pid; wait; true";
+    for (options, code) in [
+        (&["-q"][..], "echo $$ > pid; exec sleep 60"),
+        (&["-j2"], "echo $$ > pid; exec sleep 60"),
+        (&["-j2"], "trap '' TERM; echo $$ > pid; while :; do sleep 0.1; done"),
+        // With a time limit, a command shares a process group with what it has started.
+        (&["--timeout", "1mi"], below),
+    ] {
+        let inner = gitter_command(&root);
+        let mut gitter = sandbox("(deny process-exec (literal \"/bin/ps\"))");
+        gitter.arg(inner.get_program()).current_dir(&root);
+        gitter.envs(inner.get_envs().filter_map(|(name, value)| Some((name, value?))));
+        gitter.args(options).args(["-f", "name:tool", "bash", code]);
+        gitter.stderr(fs::File::create(&errors).unwrap());
+        kill_ends_both(&mut gitter, &pid);
+        let expected = "warning: cannot find out which programs run, so some that commands have \
+                        started may go on\n";
+        assert_eq!(fs::read_to_string(&errors).unwrap(), expected, "{options:?} {code}");
     }
     fs::remove_dir_all(root).unwrap();
 }

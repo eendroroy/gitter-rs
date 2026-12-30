@@ -166,6 +166,7 @@ On Linux and macOS, `gitter` ends last: it waits until its commands and the prog
 | `kill`, a closed terminal, or output that nobody reads any more, as with `\| head` | 5 seconds, or up to 10 for a closed terminal |
 
 - A program that a command has left in the background on purpose, such as a server or an editor, goes on once that command has ended.
+- In some sandboxes, `gitter` may not see which programs run. It then stops only the commands themselves, and says so: `cannot find out which programs run`. What they have started may go on.
 - `kill -9` ends `gitter` at once, so its commands go on. Use `kill` without an option. On Windows, commands also go on if `gitter` is ended from outside.
 
 ## Exit status

@@ -5,8 +5,8 @@ pub use system::{end_all, start, stop};
 
 #[cfg(unix)]
 mod system {
-    use crate::eprintln;
-    use crate::program::processes::{running, started_by};
+    use crate::program::processes::{Process, running, started_by};
+    use crate::{eprintln, print_warn};
     use std::collections::HashSet;
     use std::io::{self, Read};
     use std::os::fd::IntoRawFd;
@@ -27,6 +27,9 @@ mod system {
     static SIGNALS: AtomicI32 = AtomicI32::new(-1);
     /// Locked while a command starts, and for good once `gitter` ends. Has whether signals are watched.
     static STARTING: Mutex<bool> = Mutex::new(false);
+    /// The commands that `gitter` itself has started, with their process group. Enough to stop them if
+    /// the system does not tell what runs.
+    static COMMANDS: Mutex<Vec<(i32, i32)>> = Mutex::new(Vec::new());
 
     /// How long programs have to clean up after Ctrl-C. Some need it, such as those that stop
     /// containers. Who does not want to wait presses it again.
@@ -37,11 +40,14 @@ mod system {
     const SILENT: Duration = Duration::from_secs(1);
 
     /// Belongs to a command that runs.
-    pub struct Running;
+    pub struct Running(i32);
 
     impl Drop for Running {
         /// If `gitter` ends, its results do not matter any more, and nothing must follow.
         fn drop(&mut self) {
+            if let Ok(mut commands) = COMMANDS.lock() {
+                commands.retain(|(id, _)| *id != self.0);
+            }
             if ENDING.load(SeqCst) {
                 wait_for_the_end();
             }
@@ -64,7 +70,11 @@ mod system {
             watch_signals()?;
             *watches = true;
         }
-        Ok((command.spawn()?, Running))
+        let child = command.spawn()?;
+        let id = child.id() as i32;
+        let group = if own_group { id } else { group() };
+        COMMANDS.lock().expect("nothing panics while it has the lock").push((id, group));
+        Ok((child, Running(id)))
     }
 
     /// Ends all commands, and lets no more start. Only for right before `gitter` exits.
@@ -100,13 +110,46 @@ mod system {
         }
     }
 
-    /// Ends everything that `gitter` has started: asks first, and then forces. Returns when nothing is
-    /// left. A program that a command has left in the background on purpose is not found any more once
-    /// that command has ended.
+    /// The process group of `gitter`.
+    fn group() -> i32 {
+        // SAFETY: only returns a number.
+        unsafe { libc::getpgrp() }
+    }
+
+    /// The commands that `gitter` itself has started and that still run, without what they have started.
+    fn own_commands() -> Vec<Process> {
+        let commands = COMMANDS.lock().expect("nothing panics while it has the lock");
+        let left = commands.iter().filter(|(id, _)| !has_ended(*id));
+        left.map(|(id, group)| Process::command(*id, *group)).collect()
+    }
+
+    /// Whether a command has ended, also if nobody has waited for it yet.
+    fn has_ended(id: i32) -> bool {
+        // SAFETY: only zeros are a valid value, and `WNOWAIT` leaves the result to whoever waits.
+        unsafe {
+            let mut info: libc::siginfo_t = std::mem::zeroed();
+            let options = libc::WEXITED | libc::WNOHANG | libc::WNOWAIT;
+            let result = libc::waitid(libc::P_PID, id as libc::id_t, &raw mut info, options);
+            result != 0 || info.si_signo != 0
+        }
+    }
+
+    /// Ends everything that `gitter` has started, and says so if it cannot find all of that.
     fn end_commands(signal: libc::c_int) {
+        if !end_all_found(signal) {
+            print_warn!(
+                "cannot find out which programs run, so some that commands have started may go on"
+            );
+        }
+    }
+
+    /// Asks first, and then forces. Returns when nothing is left. A program that a command has left in
+    /// the background on purpose is not found any more once that command has ended. Returns `false` if
+    /// it could only end the commands themselves, as the system does not tell what they have started.
+    fn end_all_found(signal: libc::c_int) -> bool {
         let watches = STARTING.lock().expect("nothing panics while it has the lock");
         if !*watches {
-            return; // Nothing was ever started.
+            return true; // Nothing was ever started.
         }
         std::mem::forget(watches);
         // SAFETY: only changes what happens with a signal. A message must not end this thread.
@@ -121,29 +164,36 @@ mod system {
             libc::SIGHUP => vec![(signal, AFTER_SIGNAL), ask, force],
             _ => vec![ask, force],
         };
-        // SAFETY: only returns a number.
-        let own_group = unsafe { libc::getpgrp() };
+        let own_group = group();
         let mut known = HashSet::new();
+        let mut finds_all = true;
         for (signal, time) in steps {
             let (since, interrupts) = (Instant::now(), INTERRUPTS.load(SeqCst));
             let mut has_signal = HashSet::new();
             let mut is_silent = interrupted;
             while since.elapsed() < time && INTERRUPTS.load(SeqCst) == interrupts {
-                let Some(all) = running() else { return };
-                let left = started_by(std::process::id() as i32, &all, &known);
+                let all = running();
+                let left = match &all {
+                    Some(all) => started_by(std::process::id() as i32, all, &known),
+                    None => own_commands(),
+                };
                 if left.is_empty() {
-                    return;
+                    return finds_all;
                 }
+                finds_all &= all.is_some();
                 for process in &left {
                     if !has_signal.insert(process.id) {
                         continue;
                     }
+                    // What a command has started can only be reached through a group of its own.
+                    let is_group = all.is_none() && process.group == process.id;
+                    let target = if is_group { -process.id } else { process.id };
                     match signal {
                         // Those in the group of gitter already have it from the terminal, and a second
                         // one could keep them from cleaning up.
                         libc::SIGINT | libc::SIGQUIT if process.group == own_group => {}
-                        libc::SIGINT | libc::SIGQUIT => send(process.id, libc::SIGTERM),
-                        _ => send(process.id, signal),
+                        libc::SIGINT | libc::SIGQUIT => send(target, libc::SIGTERM),
+                        _ => send(target, signal),
                     }
                 }
                 if is_silent && since.elapsed() > SILENT {
@@ -156,6 +206,7 @@ mod system {
                 thread::sleep(Duration::from_millis(20));
             }
         }
+        finds_all
     }
 
     /// `kill` ends only gitter, and Ctrl-C only its group, so commands would go on without it.
