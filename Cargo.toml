@@ -11,7 +11,21 @@ repository = "https://github.com/eendroroy/gitter-rs"
 license = "AGPL-3.0"
 keywords = ["git"]
 categories = ["development-tools", "command-line-utilities"]
-exclude = ["target", ".github", ".cargo", ".cross", "Cross.toml", "xtask"]
+# The crate has what is needed to build and install gitter. The rest is only in the repository, and
+# crates.io points the links and the picture of the readme there. `assets/config` is built in.
+exclude = [
+    "/.*",
+    "/target",
+    "/xtask",
+    "/tests",
+    "/benches",
+    "/docs",
+    "/assets/demo.svg",
+    "/Cross.toml",
+    "/CODE_OF_CONDUCT.md",
+    "/CONTRIBUTING.md",
+    "/SECURITY.md",
+]
 
 [workspace]
 members = ["xtask"]
