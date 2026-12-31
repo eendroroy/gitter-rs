@@ -10,6 +10,7 @@ What changed in each version of `gitter`, newest first.
 
 - `has:` finds projects with a file or directory: `gitter exec -f 'has:Cargo.toml' cargo test`, or `gitter ls -f '!has:LICENSE'` for those without one. See [how](docs/filters.md#by-file).
 - `--group` prints each different result of a command once, below the projects that gave it: `gitter --group exec cat VERSION`. See [how](docs/running.md#compare-the-results).
+- `shallow:` finds shallow clones: `gitter -f 'shallow:' fetch --unshallow` gets the rest of their history.
 - `user:` finds projects by the name or email that Git would use for a new commit: `gitter ls -f 'path:work/ && !user:ada@example.com'` shows where it is the wrong one.
 - `tag:` finds projects that have a tag on the current commit, and `{_tag:n_}` shows it. `tags:` looks at all tags: `gitter ls -f '!tags:v1.2.0'` finds the projects in which that one is missing. See [the differences](docs/filters.md#by-tag-and-release).
 - `branches:` finds projects that have a local branch, also if they are not on it: `gitter -f 'branches:feature/login' switch feature/login`. `branch:` still means the current one.

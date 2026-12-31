@@ -29,6 +29,7 @@ macro_rules! help_template {
   - {literal}default{literal:#}  Filters by whether the current branch is the default one of the remote. (Takes no value. ie. - {literal}default:{literal:#})
   - {literal}dirty{literal:#}    Filters by uncommitted changes. (Takes no value. ie. - {literal}dirty:{literal:#})
   - {literal}bare{literal:#}     Filters by bare status. (Takes no value. ie. - {literal}bare:{literal:#})
+  - {literal}shallow{literal:#}  Filters by shallow clones, which lack older commits. (Takes no value. ie. - {literal}shallow:{literal:#})
   - {literal}language{literal:#} Filters by top language used.
   - {literal}has{literal:#}      Filters by a file or directory in the working tree, e.g. {literal}has:Cargo.toml{literal:#}. Takes a path, and no {literal}+{literal:#}.
   - {literal}active{literal:#}   Filters by the age of the last commit.(See: {usage}Active Filter Value Patterns{usage:#})

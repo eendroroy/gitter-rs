@@ -214,6 +214,11 @@ fn release_only_knows_the_history_that_is_there() {
     let url = format!("file://{}", root.join("a").display());
     git(&root, &["clone", "-q", "--depth", "2", &url, "b"]);
     assert_eq!(list(&root, "{_name_} {_release_}"), "a v1\nb untagged\n");
+
+    assert_eq!((names(&root, "shallow:"), names(&root, "!shallow:")), ("b".into(), "a".into()));
+    refuses(&root, "shallow:yes");
+    assert_eq!(gitter(&root, &["-f", "shallow:", "fetch", "-q", "--unshallow"]).0, 0);
+    assert_eq!((names(&root, "shallow:"), names(&root, "release:v1")), ("".into(), "a b".into()));
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -312,6 +317,7 @@ fn details_of_what_is_not_cloned_are_not_known() {
         "release:untagged",
         "unreleased:0",
         "user:",
+        "shallow:",
     ] {
         assert_eq!(list(filter), "", "{filter}");
         assert!(list(&format!("!{filter}")).starts_with("./gone"), "{filter}");

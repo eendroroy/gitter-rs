@@ -18,6 +18,7 @@ impl ParsedFilter {
             FilterType::Default => repo_prop.is_on_default(),
             FilterType::Dirty => repo_prop.is_dirty,
             FilterType::Bare => repo_prop.is_bare,
+            FilterType::Shallow => repo_prop.is_shallow,
             FilterType::Language => self.evaluate_condition(&repo_prop.top_lang),
             // Without an upstream there is no count, so nothing matches.
             FilterType::Ahead => self.evaluate_count(repo_prop.ahead.parse().ok()),
@@ -139,7 +140,7 @@ impl Expression {
                 FilterType::Release | FilterType::Unreleased => Needed::RELEASE,
                 FilterType::Label => Needed::LABELS,
                 FilterType::Stash => Needed::COUNTS,
-                FilterType::State => Needed::STATE,
+                FilterType::State | FilterType::Shallow => Needed::STATE,
                 FilterType::Remote => Needed::REMOTE,
                 FilterType::Path
                 | FilterType::Name

@@ -71,6 +71,7 @@ pub enum FilterType {
     Default,
     Dirty,
     Bare,
+    Shallow,
     Language,
     Active,
     Ahead,
@@ -102,6 +103,7 @@ impl FilterType {
             "active" => FilterType::Active,
             "dirty" => FilterType::Dirty,
             "bare" => FilterType::Bare,
+            "shallow" => FilterType::Shallow,
             "language" => FilterType::Language,
             "ahead" => FilterType::Ahead,
             "behind" => FilterType::Behind,
@@ -163,7 +165,7 @@ impl ParsedFilter {
 
         let filter_type = FilterType::from_prefix(prefix)?;
 
-        let condition = if filter_type == FilterType::Default {
+        let condition = if matches!(filter_type, FilterType::Default | FilterType::Shallow) {
             // `default:main` looks as if it would ask for a name.
             value_str.is_empty().then_some(FilterCondition::Any)?
         } else if filter_type == FilterType::Active {

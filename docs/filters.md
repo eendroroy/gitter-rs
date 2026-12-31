@@ -36,6 +36,7 @@ Some filters are easy to confuse:
 | `worktree:api` | The [linked worktrees](listing.md#linked-worktrees) of the repository `api`, and `worktree:` all of them. They are only found with `--worktrees` |
 | `has:Cargo.toml` | Repositories with this [file or directory](#by-file) |
 | `bare:` | Bare repositories |
+| `shallow:` | Shallow clones, which lack older commits. To get these: `gitter -f 'shallow:' fetch --unshallow` |
 
 ## By file
 
