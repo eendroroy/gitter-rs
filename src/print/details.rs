@@ -77,6 +77,9 @@ pub fn print_details(props: &Properties, style: &Palette) {
         field("remote", &optional(""));
     }
 
+    if !p.remote_web.is_empty() {
+        field("web", &p.remote_web);
+    }
     match p.fetched_age.as_str() {
         "" => field("fetched", &optional("")),
         age => field("fetched", &format!("{age} ago")),

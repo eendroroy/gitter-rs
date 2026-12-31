@@ -49,6 +49,7 @@ The full name of the command is `list`. It has other ways to show the repositori
   date      2026-12-24 09:30:12  4 d ago
   release   v1.4.0  12 commits since
   remote    origin  git@example.com:libs/api.git
+  web       https://example.com/libs/api
   fetched   2 h ago
   counts    182 commits, 4 contributors, 5 branches, 12 tags, 1 stash, 0 linked worktrees
   code      5120 lines  Rust 4800, TOML 200, Shell 120
@@ -64,6 +65,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | `status` | The number of files with uncommitted changes. Also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone |
 | `release` | The [latest tag](placeholders.md#tags-and-releases) in the history of the branch |
 | `remote` | One line for each remote, with its push URL if that is another one. [Passwords](metafile.md#passwords) are left out |
+| `web` | The [web page](placeholders.md#the-web-page) that probably belongs to the first remote, if it is on a server |
 | `fetched` | The last `git fetch` or `git pull`, if [that is known](filters.md#when-was-the-last-fetch) |
 | `counts` | Contributors are the authors of the commits in the current branch, told apart by email. A `.mailmap` file joins the addresses of one person |
 | `code` | The lines of code per language in the working tree, without empty lines, comments and ignored files |
@@ -84,7 +86,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | `commit` | The latest one: `hash`, `summary`, `author_name`, `author_email`, `time` in the local time zone, and `timestamp` in seconds since 1970 |
 | `tag` | The one on the current commit |
 | `release`, `unreleased` | The [latest tag](placeholders.md#tags-and-releases) in the history, and the number of commits after it |
-| `remotes`, `remote` | All remotes, and only the first by name. Each has `name`, `fetch_url` and `push_url`, without [passwords](metafile.md#passwords) |
+| `remotes`, `remote` | All remotes, and only the first by name. Each has `name`, `fetch_url` and `push_url`, without [passwords](metafile.md#passwords). `remote` also has `web_url`, its probable [web page](placeholders.md#the-web-page) |
 | `languages`, `language`, `lines_of_code` | Every language with its `name` and `lines_of_code`, the name of the first, and the total |
 | `size`, `size_bytes` | A text for people, and a number |
 | `labels` | From the [metafile](metafile.md#labels) |

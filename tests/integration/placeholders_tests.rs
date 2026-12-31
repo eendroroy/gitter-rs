@@ -16,6 +16,7 @@ fn script_prints_all_repository_placeholders() {
             r"\{ _remote:n_ \}   -- origin",
             r"\{ _remote:f_ \}   -- .*/\.local/repo_06",
             r"\{ _remote:p_ \}   -- .*/\.local/repo_06",
+            r"\{ _remote:w_ \}   -- $",
             r"\{ _repo_ \}       -- .local/repo_bare_06",
             r"\{ _name_ \}       -- repo_bare_06",
             r"\{ _path:r_ \}     -- .local/",

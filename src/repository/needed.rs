@@ -65,7 +65,7 @@ impl Needed {
     /// Flag for a placeholder tag as captured by the placeholder regex (without `{_` / `_}`).
     pub fn for_tag(tag: &str) -> Needed {
         match tag {
-            "remote:n" | "remote:f" | "remote:p" => Self::REMOTE,
+            "remote:n" | "remote:f" | "remote:p" | "remote:w" => Self::REMOTE,
             "branch:n" => Self::BRANCH,
             "default" => Self::DEFAULT_BRANCH,
             "branch:c" => Self::BRANCH_COUNT,

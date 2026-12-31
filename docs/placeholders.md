@@ -119,7 +119,24 @@ A -- B -- C -- D -- E
 | --- | --- |
 | `{_remote:n_}` | Name of the remote. If there are several, the first by name |
 | `{_remote:f_}`, `{_remote:p_}` | Its fetch and push URL. A password in it is only for commands: output leaves it out |
+| `{_remote:w_}` | [Web page](#the-web-page) that probably belongs to the fetch URL, without a password. Empty for a local path |
 | `{_user:n_}`, `{_user:e_}` | Configured `user.name` and `user.email` |
+
+### The web page
+
+```sh
+gitter -f 'name:api' exec open '{_remote:w_}'    # on Linux: xdg-open
+```
+
+`gitter` makes the address from the fetch URL, and does not check it:
+
+| `{_remote:f_}` | `{_remote:w_}` |
+| --- | --- |
+| `git@github.com:team/api.git` | `https://github.com/team/api` |
+| `ssh://git@git.example.com:2222/team/api.git` | `https://git.example.com/team/api` |
+| `https://example.com:8443/team/api.git` | `https://example.com:8443/team/api` |
+
+This fits GitHub, GitLab, Codeberg and many others. It is wrong if a server has its pages somewhere else, or if the host is a short name from your `~/.ssh/config`, such as `github-work`.
 
 ## Contents and numbers
 

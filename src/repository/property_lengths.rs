@@ -30,6 +30,7 @@ pub struct PropertyLengths {
     pub remote_name: usize,
     pub remote_fetch: usize,
     pub remote_push: usize,
+    pub remote_web: usize,
     pub name: usize,
     pub branch: usize,
     pub default_branch: usize,
@@ -86,6 +87,7 @@ impl PropertyLengths {
         self.remote_name = max(self.remote_name, display_width(or_missing(&s.remote_name)));
         self.remote_fetch = max(self.remote_fetch, display_width(or_missing(&s.remote_fetch)));
         self.remote_push = max(self.remote_push, display_width(or_missing(&s.remote_push)));
+        self.remote_web = max(self.remote_web, display_width(or_missing(&s.remote_web)));
         self.name = max(self.name, display_width(&s.name));
         self.branch = max(self.branch, display_width(s.branch_text()));
         self.default_branch =

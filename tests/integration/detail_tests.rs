@@ -408,6 +408,35 @@ fn changes_are_counted_by_file() {
 }
 
 #[test]
+fn web_page_comes_from_the_address_without_its_password() {
+    let root = workspace("web", &["https", "local", "none", "ssh"]);
+    for (repo, url) in [
+        ("https", "https://ada:secret@example.com:8443/team/api.git"),
+        ("local", "../none"),
+        ("ssh", "git@example.com:team/api.git"),
+    ] {
+        git(&root.join(repo), &["remote", "add", "origin", url]);
+    }
+    let expected = "https https://example.com:8443/team/api\nlocal -\nnone -\n\
+        ssh https://example.com/team/api\n";
+    assert_eq!(list(&root, "{_name_} {_remote:w_}"), expected);
+    // Commands get the password in the address, but not here.
+    assert!(value(&root, "https", "{_remote:f_}").contains("secret"));
+    assert_eq!(value(&root, "https", "{_remote:w_}"), "https://example.com:8443/team/api");
+    assert_eq!(value(&root, "local", "{_remote:w_}"), "");
+    assert_eq!(json(&root, "ssh")["remote"]["web_url"], "https://example.com/team/api");
+    assert!(json(&root, "local")["remote"]["web_url"].is_null());
+    let (_, out, _) = gitter(&root, &["ls", "-l"]);
+    let pages: Vec<_> = out.lines().filter(|line| line.starts_with("  web ")).collect();
+    let expected = [
+        "  web       https://example.com:8443/team/api",
+        "  web       https://example.com/team/api",
+    ];
+    assert_eq!(pages, expected);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn fetched_is_the_time_of_the_last_successful_fetch() {
     let root = workspace("fetched", &["remote"]);
     for repo in ["fresh", "new", "old"] {

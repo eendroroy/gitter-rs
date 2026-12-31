@@ -162,6 +162,13 @@ define_holders! {
         |s, _c, l| apply_optional(&s.remote_push, l.map(|i| i.remote_push), &STYLE.remote_push)
     }
     {
+        "remote:w", "{_remote:w_}", "Web page of the remote, guessed from its url (empty for a local path).",
+
+        |s, _c| s.remote_web.clone(),
+        |s, _c, l| apply_optional(&s.remote_web, l.map(|i| i.remote_web), &STYLE.remote_fetch)
+    }
+
+    {
         "name", "{_name_}", "The simple name of the repository directory.",
 
         |s, _c| s.name.clone(),

@@ -131,6 +131,14 @@ gitter --group --ok-status 1 config --get user.email
 
 [`--group`](running.md#compare-the-results) prints each answer once, with the repositories that gave it.
 
+## Open the web page of a repository
+
+```sh
+gitter -f 'name:api' exec open '{_remote:w_}'
+```
+
+This needs `xdg-open` instead of `open` on Linux. The address is [a guess](placeholders.md#the-web-page) from the one of the remote.
+
 ## Find old or large repositories
 
 ```sh

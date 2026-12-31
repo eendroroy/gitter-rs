@@ -22,6 +22,54 @@ pub fn without_password(url: &str) -> String {
     }
 }
 
+/// Where the page of the repository probably is, as on most servers: the same host and path. Without a
+/// password, and `None` for an address that is not on a server.
+pub fn web_page(url: &str) -> Option<String> {
+    if may_hide_password(url) {
+        return None;
+    }
+    let url = without_password(url);
+    // Git also knows `<helper>::<address>`.
+    let address = url.rsplit_once("::").filter(|(_, rest)| rest.contains("://"));
+    let address = address.map_or(url.as_str(), |(_, address)| address);
+    let (scheme, host, path) = match address.split_once("://") {
+        Some((scheme, rest)) => {
+            let scheme = scheme.to_ascii_lowercase();
+            let (host, path) = rest.split_at(end_of_host(rest));
+            match scheme.as_str() {
+                "http" | "https" => (scheme, host, path),
+                // Their port is not the one of the page.
+                "ssh" | "git" | "git+ssh" | "ssh+git" => {
+                    ("https".to_string(), without_port(host), path)
+                }
+                _ => return None,
+            }
+        }
+        // `git@host:path`, but not a path with a `:`, nor one with a drive, such as `C:/api`.
+        None => {
+            let (host, path) = address.split_once(':')?;
+            let is_helper = path.starts_with(':'); // `ext::<command>`
+            if is_helper || host.contains(['/', '\\', '[']) || host.len() < 2 {
+                return None;
+            }
+            ("https".to_string(), host, path)
+        }
+    };
+    let host = host.rsplit_once('@').map_or(host, |(_, host)| host);
+    let path = path.split(['?', '#']).next()?.trim_matches('/');
+    let path = path.strip_suffix(".git").unwrap_or(path);
+    let is_complete = !host.is_empty() && !path.is_empty();
+    is_complete.then(|| format!("{scheme}://{host}/{path}"))
+}
+
+fn without_port(host: &str) -> &str {
+    let port = |text: &str| text.chars().all(|c| c.is_ascii_digit());
+    match host.rsplit_once(':') {
+        Some((name, text)) if port(text) => name,
+        _ => host,
+    }
+}
+
 /// Whether nobody can tell if the address has a password with a `/` that is not encoded, or a port and
 /// a path with an `@`. `without_password` then takes it for the path.
 pub fn may_hide_password(url: &str) -> bool {
@@ -55,7 +103,7 @@ fn end_of_host(rest: &str) -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{may_hide_password, without_password};
+    use super::{may_hide_password, web_page, without_password};
 
     #[test]
     fn only_secrets_are_left_out() {
@@ -94,6 +142,40 @@ mod tests {
             "",
         ] {
             assert_eq!(without_password(same), same);
+        }
+    }
+
+    #[test]
+    fn a_page_is_on_the_same_host() {
+        for (url, expected) in [
+            ("git@github.com:team/api.git", "https://github.com/team/api"),
+            ("example.com:api", "https://example.com/api"),
+            ("ssh://git@git.example.com:2222/team/api.git", "https://git.example.com/team/api"),
+            ("ssh://git:secret@[::1]:22/api.git/", "https://[::1]/api"),
+            ("git://example.com/api.git", "https://example.com/api"),
+            ("https://user:token@example.com:8443/a/b.git", "https://example.com:8443/a/b"),
+            ("HTTP://token@example.com/api", "http://example.com/api"),
+            ("https://example.com/~a@b/x.git?c=d", "https://example.com/~a@b/x"),
+            ("helper::https://token@host/x", "https://host/x"),
+        ] {
+            assert_eq!(web_page(url).as_deref(), Some(expected), "{url}");
+        }
+        for url in [
+            "",
+            "/srv/git/api.git",
+            "../api",
+            "./a:b/c",
+            "C:/git/api.git",
+            r"C:\git\api.git",
+            "file:///srv/git/api.git",
+            "ext::sh -c x",
+            "https://example.com",
+            "https://example.com/",
+            "git@example.com:",
+            // Nobody can tell whether this is a password or a port and a path.
+            "https://user:12/ab@host/x.git",
+        ] {
+            assert_eq!(web_page(url), None, "{url}");
         }
     }
 

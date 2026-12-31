@@ -10,6 +10,7 @@ What changed in each version of `gitter`, newest first.
 
 - `has:` finds projects with a file or directory: `gitter exec -f 'has:Cargo.toml' cargo test`, or `gitter ls -f '!has:LICENSE'` for those without one. See [how](docs/filters.md#by-file).
 - `--group` prints each different result of a command once, below the projects that gave it: `gitter --group exec cat VERSION`. See [how](docs/running.md#compare-the-results).
+- `{_remote:w_}` is the web page that belongs to the remote, also for SSH addresses: `gitter -f 'name:api' exec open '{_remote:w_}'`. It is a guess that fits GitHub, GitLab and many others. `gitter ls --long` and `--json` show it too. See [how](docs/placeholders.md#the-web-page).
 - `fetched:` and `{_fetched:r_}` say how long ago the last fetch was, and so how old the numbers of `behind:` are: `gitter -j8 -f '!fetched:<7d' fetch`. Git does not always know this. See [more](docs/filters.md#when-was-the-last-fetch).
 - `{_changes_}` is the number of files with uncommitted changes. You can filter and sort by it: `gitter ls -f 'changes:>20' -s changes`. `gitter ls --long` and `--json` show it too.
 - `shallow:` finds shallow clones: `gitter -f 'shallow:' fetch --unshallow` gets the rest of their history.

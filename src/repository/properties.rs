@@ -1,6 +1,6 @@
 //! The details of one repository.
 
-use crate::address::without_password;
+use crate::address::{web_page, without_password};
 use crate::repository::helper::{
     Remote, Tags, Tracking, get_absolute_path, get_absolute_time, get_age, get_bare,
     get_branch_count, get_branch_name, get_changes, get_commit_count, get_commit_summary,
@@ -28,6 +28,7 @@ pub struct Properties {
     pub remote_name: String,
     pub remote_fetch: String,
     pub remote_push: String,
+    pub remote_web: String, // the page that belongs to `remote_fetch`, without a password
     pub remotes: Vec<Remote>, // all of them; the three fields above describe the first
     pub name: String,
     pub branch: String,
@@ -154,6 +155,7 @@ impl Properties {
             &mut shown.remote_name,
             &mut shown.remote_fetch,
             &mut shown.remote_push,
+            &mut shown.remote_web,
             &mut shown.branch,
             &mut shown.default_branch,
             &mut shown.tag,
@@ -279,6 +281,7 @@ impl Properties {
         if needed.has(Needed::REMOTE) {
             self.remotes = get_remotes(repository);
             let first = self.remotes.first().cloned().unwrap_or_default();
+            self.remote_web = web_page(&first.fetch_url).unwrap_or_default();
             (self.remote_name, self.remote_fetch, self.remote_push) =
                 (first.name, first.fetch_url, first.push_url);
         }

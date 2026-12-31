@@ -67,6 +67,7 @@ pub fn to_json(p: &Properties) -> Value {
             "name": text(&p.remote_name),
             "fetch_url": text(&p.remote_fetch),
             "push_url": text(&p.remote_push),
+            "web_url": text(&p.remote_web),
         },
         "remotes": remotes,
         "remote_count": p.remote_count,
