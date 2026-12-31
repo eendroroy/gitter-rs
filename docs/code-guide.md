@@ -100,7 +100,8 @@ Keep code that decides apart from code that reads or prints: `State` in `reposit
 
 - **Printing:** use `println!` and `eprintln!` of this crate, and import `crate::println`. They take the color out where it is not wanted, so always build text with color, and never check for a terminal yourself. If the output cannot be written, `println!` ends `gitter` properly, while those of the standard library and of `anstream` panic.
 - **Progress** goes through `show_progress`. What writes to the terminal without these macros, such as the output of a command, calls `status_line::clear` first.
-- **Colors** come from `STYLE`. Add a new one to `Palette`.
+- **Colors** come from `STYLE`. Add a new one to `Palette`. Only the progress bar mixes its own.
+- **Lines and symbols** that are not ASCII need a plain version for `unicode = false`. Ask `allows_unicode`, as `tree.rs` does. Messages use only ASCII.
 - **Rows** about repositories go through `Report`. For a new state, add a `Mark` with its word, its color, and whether it is a problem.
 - **Columns:** align with `display_width` and `padding`, never with `len` or `{:<10}`. Follow `--align never`.
 - **Addresses** have no passwords when they are saved or printed, also in JSON. Only commands and filters get the real one.

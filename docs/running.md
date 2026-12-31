@@ -111,7 +111,8 @@ After a second, the bottom of the terminal shows how much is done, and which res
 ```
 
 - Its color goes from red at 0% over yellow to green at 100%, gradually if the terminal has enough colors. [`--color never`](commands.md) and `NO_COLOR` turn that off.
-- At the end, it disappears. It is never in a file, a pipe or `--json`.
+- At the end, it disappears. It is never in a file, a pipe or `--json`, nor in a terminal that cannot take a line back (`TERM=dumb`).
+- After output without a line break at its end, it waits for the next result, as it would erase the last line of that output.
 - `--timeout`, [`--group`](#compare-the-results) and [`--fetch`](listing.md#fetch-first) have it too. Without any of these options, commands use the terminal themselves, so there is none.
 - Without UTF-8, in the console of Linux, or [if you turn Unicode off](configuration.md#without-unicode), it looks like `[#######------------]`. A narrow terminal shows only the percentage and the text.
 
@@ -244,6 +245,8 @@ The largest group comes first. As the groups are only known at the end, nothing 
 - **Results are the same** if the exit status, standard output and standard error are, down to the last space. So commands that print a time or their own path, such as `cargo test`, give a group for each repository.
 - **To compare large files**, print a checksum: `gitter --group exec bash -c 'shasum < Cargo.lock'`.
 - **If a setting may be missing**, accept the [status](#a-status-can-be-an-answer) for that: `gitter --group --ok-status 1 config --get pull.rebase`.
+- **Failures** have their status next to the repositories, instead of in a list at the end. What `--fail-fast` skipped is only in the totals, and a repository that [cannot be opened](#repositories-that-cannot-be-opened) has a row above them.
+- With `-q`, only the exit status and the errors are compared. A dry run looks as usual, as there are no results yet.
 - As with `--jobs`, commands get no input. Without `-j`, they still run one after another.
 - `--plain`, `--json`, `--show-info`, `--show-command` and `--info-template` cannot be used with it. It cannot be a default, but [saved commands](configuration.md#saved-commands) can have it.
 

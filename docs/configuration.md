@@ -142,7 +142,7 @@ gitter --no-defaults ls
 
 ### What cannot be a default
 
-Options that choose repositories, such as `filter`, `failed` and `pwd`, can only be set in a saved command. As a default, you could forget them, and then a command would run in other places than you think. `dry-run`, and options that delete or overwrite something, such as `tidy --delete`, cannot be a default either.
+Options that choose repositories, such as `filter`, `failed` and `pwd`, can only be set in a saved command. As a default, you could forget them, and then a command would run in other places than you think. `dry-run`, and options that delete or overwrite something, such as `tidy --delete`, cannot be a default either. The same goes for `ok-status`, which would hide failures, and `group`, with which commands get no input. Saved commands can have both.
 
 ## Saved commands
 

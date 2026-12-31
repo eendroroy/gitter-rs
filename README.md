@@ -12,7 +12,7 @@ Run a command in all your Git repositories, and see which ones have uncommitted 
 ## Features
 
 - Runs Git commands, programs, shell code and script files, one repository after another or several at once with `-j`
-- Picks repositories by name, path, branch, language, age, uncommitted or unpushed work, and more
+- Picks repositories by name, path, branch, language, files, age, uncommitted or unpushed work, and more
 - Fills in details of the repository, such as its name or branch, in commands and scripts
 - Shows what would run with `--dry-run`
 - Records your repositories in a file, to check them, clone them again later, or group them with labels

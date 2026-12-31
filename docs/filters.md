@@ -35,7 +35,7 @@ gitter ls -f 'has:.github/workflows'
 gitter ls -f '!has:LICENSE && !bare:'     # without a license
 ```
 
-- It looks at the files on disk. So those that Git ignores or does not track count too.
+- It looks at the files on disk. So those that Git ignores or does not track count too, and also a symbolic link whose target is missing.
 - Bare repositories have no files on disk, so `has:` never matches them, and `!has:` always does.
 - It takes no [`+`](#match-a-part-of-a-text), and no path that leaves the repository. If a name has a `+` at its start or end, put it in quotes: `has:"c++"`.
 - On macOS and Windows, upper and lower case usually do not matter.

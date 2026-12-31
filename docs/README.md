@@ -9,6 +9,7 @@ New here? Read [getting started](getting-started.md). It takes five minutes.
 | See my repositories, and what is not committed or pushed | [List repositories](listing.md) |
 | Run Git, a program or a script in all of them | [Run commands](running.md) |
 | Do it only in some of them, or never in others | [Filters](filters.md) and [`.gitterignore`](filters.md#ignore-repositories) |
+| See in which of them a file, a setting or a version differs | [Compare the results](running.md#compare-the-results) |
 | Delete branches that are merged | [Delete finished branches](running.md#delete-finished-branches) |
 | Clone the same repositories elsewhere, or group them with labels | [The metafile](metafile.md) |
 | Change the defaults, or give a long command a short name | [Configuration file](configuration.md) |

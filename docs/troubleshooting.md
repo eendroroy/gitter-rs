@@ -95,7 +95,7 @@ It looks in the current directory, or in the one of `--pwd`, but not in the dire
 
 ### `sync` does not update a repository
 
-`gitter meta sync` only clones what is missing. Update the others with `gitter pull`.
+`gitter meta sync` only clones what is missing. Update the others with `gitter pull`. If one is `wrong-remote`, because its address in the metafile has changed, `--update-urls` [gives it the new one](metafile.md#update-addresses).
 
 ### `sync` cannot sign in
 

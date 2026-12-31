@@ -189,6 +189,7 @@ updated  ./libs/api  main  https://old.example.com/team/api.git -> https://new.e
 - A name or password in the old address is not taken to the new one. See [how to sign in](#passwords).
 - With several remotes, it changes the first by name, which is also the one that is compared. A separate address for pushing stays, and the row says so.
 - A repository without a remote stays `wrong-remote`.
+- If Git replaces an address because of `url.<base>.insteadOf`, both count as right: the one in the configuration, and the one that Git uses.
 - `sync` still clones what is missing. To leave that out, use a filter such as `-f 'remote:+old.example.com+'`.
 
 ### Compare: status
@@ -223,13 +224,14 @@ The last column has the labels. It is only there if any repository has one.
 
 ### What the rows mean
 
-Each row has a word, the path, the recorded branch (`-` if there is none), and details. A dry run says `clone` where a real one says `cloned`. The last column here says which command exits with status 1 because of the row.
+Each row has a word, the path, the recorded branch (`-` if there is none), and details. A dry run says `clone` or `update` where a real one says `cloned` or `updated`. The last column here says which command exits with status 1 because of the row.
 
 | Word | Meaning | Status 1 |
 | --- | --- | --- |
 | `ok` | As recorded | |
 | `missing` | Not on disk | `status` |
 | `wrong-branch` | On another branch: `on <branch>`, `HEAD is detached`, or `no commits yet` | `status` |
+| `updated` | Got [the recorded address](#update-addresses) | |
 | `wrong-remote` | Has [another address](#update-addresses) | `status`, `sync` |
 | `failed` | `gitter` cannot open or clone it | `status`, `sync` |
 | `dirty` | Has uncommitted changes | |
