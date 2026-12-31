@@ -1,13 +1,16 @@
 use super::clone::{Smaller, clone};
-use super::{load, matching, no_rows, wrong_remote};
+use super::{has_address, load, matching, no_rows, wrong_remote};
 use crate::STYLE;
+use crate::address::without_password;
 use crate::cli::args::MetaSyncArgs;
 use crate::contract::{Outcome, Search, Stop, View};
 use crate::crash::or_crashed;
-use crate::meta::{Metadata, same_url};
+use crate::meta::Metadata;
 use crate::print::{Columns, Mark, Report};
-use crate::repository::helper::get_remote;
+use crate::repository::helper::{get_remote, get_written_urls};
 use crate::repository::open::open_if_there;
+use crate::style::{one_line, show_controls};
+use git2::Repository;
 use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::Semaphore;
@@ -21,7 +24,7 @@ pub async fn sync(
 ) -> Result<Outcome, Stop> {
     let recorded = load(file)?.repos;
     let mut repos = matching(search, &recorded)?;
-    let (checkout, dry_run) = (!args.no_checkout, args.dry_run);
+    let (checkout, update, dry_run) = (!args.no_checkout, args.update_urls, args.dry_run);
     let smaller = Smaller {
         blobs: args.filter_blobs,
         depth: args.depth,
@@ -46,7 +49,7 @@ pub async fn sync(
                 let _permit =
                     semaphore.acquire_owned().await.expect("nothing closes the semaphore");
                 tokio::task::spawn_blocking(move || {
-                    let sync = || Ok(sync_one(&meta, &base, smaller, checkout, dry_run));
+                    let sync = || Ok(sync_one(&meta, &base, smaller, checkout, update, dry_run));
                     let (mark, note) = or_crashed(sync).unwrap_or_else(|e| (Mark::Failed, e));
                     (meta, mark, note)
                 })
@@ -70,14 +73,17 @@ fn sync_one(
     base: &Path,
     smaller: Smaller,
     checkout: bool,
+    update: bool,
     dry_run: bool,
 ) -> (Mark, String) {
     let dir = base.join(&meta.path);
     match open_if_there(&dir) {
         Ok(Some(repository)) => {
-            let (_, remote, _) = get_remote(&repository);
-            return if same_url(&remote, &meta.url) {
+            let (name, remote, _) = get_remote(&repository);
+            return if has_address(&repository, &name, &remote, &meta.url) {
                 (Mark::Ok, "already cloned".to_string())
+            } else if update && !remote.is_empty() {
+                update_url(&repository, &name, &remote, meta, dry_run)
             } else {
                 (Mark::WrongRemote, wrong_remote(&remote, &meta.url))
             };
@@ -93,4 +99,29 @@ fn sync_one(
         Ok(()) => (Mark::Clone, STYLE.remote_fetch.apply(&meta.shown_url())),
         Err(e) => (Mark::Failed, e),
     }
+}
+
+/// Gives the remote the recorded address. The row has both, as Git pushes to the new one from now on.
+/// What signs in at the old server is not for the new one.
+fn update_url(
+    repository: &Repository,
+    remote: &str,
+    actual: &str,
+    meta: &Metadata,
+    dry_run: bool,
+) -> (Mark, String) {
+    let (written, push) = get_written_urls(repository, remote);
+    let old = written.as_deref().unwrap_or(actual);
+    if !dry_run && let Err(e) = repository.remote_set_url(remote, &meta.url) {
+        return (Mark::Failed, format!("cannot set the address: {}", show_controls(e.message())));
+    }
+    let shown = |url: &str| one_line(&without_password(url));
+    let mut note = format!("{} -> {}", shown(old), meta.shown_url());
+    if without_password(old) != old {
+        note += ", without the name or password of the old one";
+    }
+    if let Some(push) = push {
+        note += &format!(", still pushes to {}", shown(&push));
+    }
+    (Mark::Update, note)
 }

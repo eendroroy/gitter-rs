@@ -33,7 +33,7 @@ These are for [the metafile](metafile.md). All of them take `--file <FILE>`, and
 | [`meta add <URL>`](metafile.md#add-one-or-many-add) | Records an address, or with `-` a list of them | `--path` (`-p`), `--name` (`-N`), `--branch` (`-b`), `--label`, `--clone` |
 | [`meta remove <REPO>...`](metafile.md#forget-remove), `rm` | Forgets repositories, but leaves them on disk | |
 | [`meta label`, `meta unlabel`](metafile.md#labels) `<LABELS> [REPO]...` | Gives or takes away labels | |
-| [`meta sync`](metafile.md#clone-what-is-missing-sync) | Clones what is missing | `--jobs` (`-j`), `--no-checkout`, `--filter-blobs`, `--depth <N>` |
+| [`meta sync`](metafile.md#clone-what-is-missing-sync) | Clones what is missing | `--jobs` (`-j`), `--no-checkout`, `--filter-blobs`, `--depth <N>`, `--update-urls` |
 
 `-h` prints a short help, `--help` a longer one, and `-V` or `--version` the version.
 

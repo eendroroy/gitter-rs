@@ -34,7 +34,7 @@ pub use get_languages::get_languages;
 pub use get_main_repo::get_main_repo;
 pub use get_relative_path::get_relative_path;
 pub use get_relative_time::get_relative_time;
-pub use get_remote::{Remote, get_remote, get_remotes};
+pub use get_remote::{Remote, get_remote, get_remotes, get_written_urls};
 pub use get_repo_name::get_repo_name;
 pub use get_repo_size::get_repo_size;
 pub use get_repo_state::{get_repo_state, get_shallow};

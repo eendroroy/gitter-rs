@@ -687,3 +687,31 @@ fn clones_still_use_the_password() {
     run(&["meta", "sync"]);
     fs::remove_dir_all(root.parent().unwrap()).unwrap();
 }
+
+/// What signs in at the old server must not get to the new one, which can come from someone else.
+#[test]
+fn meta_sync_never_takes_a_password_to_another_address() {
+    let root = temp_dir("security-update-urls");
+    let repo = root.join("a");
+    init(&repo);
+    git(&repo, &["remote", "add", "origin", "https://user:secret@old.invalid/a.git"]);
+    let meta = "version = 1\n\n[[repos]]\npath = \"a\"\nurl = \"https://new.invalid/a.git\"\n";
+    fs::write(root.join(".gitter.meta.toml"), meta).unwrap();
+    let sync = |more: &[&str]| {
+        outcome(gitter_command(&root).args([&["meta", "sync", "--update-urls"], more].concat()))
+    };
+    for more in [&["-n"][..], &[]] {
+        let (status, out, err) = sync(more);
+        let note = "https://old.invalid/a.git -> https://new.invalid/a.git, without the name or password of the old one\n";
+        assert!(status == 0 && out.ends_with(note), "{out}{err}");
+        assert!(!format!("{out}{err}").contains("secret"));
+    }
+    assert_eq!(git(&repo, &["config", "remote.origin.url"]), "https://new.invalid/a.git");
+
+    // It cannot be a default, not even in the file of the user.
+    fs::create_dir(root.join(".gitter")).unwrap();
+    let config = "[defaults.meta.sync]\nupdate-urls = true\n";
+    fs::write(root.join(".gitter/config.toml"), config).unwrap();
+    assert_eq!(sync(&[]).0, 2);
+    fs::remove_dir_all(root).unwrap();
+}

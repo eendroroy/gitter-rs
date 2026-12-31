@@ -1256,3 +1256,102 @@ mod replacing {
         assert!(out(&o).contains("version = 1"), "{}", out(&o));
     }
 }
+
+/// Clones of the same repository with one address each, and a metafile with `https://new.invalid/`.
+fn moved(name: &str, clones: &[(&str, &str)]) -> Sandbox {
+    let sb = Sandbox::new(name);
+    for (repo, url) in clones {
+        git(&sb.ws, &["clone", "-q", &sb.remote, repo]);
+        git(&sb.ws.join(repo), &["remote", "set-url", "origin", url]);
+        sb.gitter(&["add", &format!("https://new.invalid/{repo}.git"), "-N", repo]);
+    }
+    sb
+}
+
+fn url(sb: &Sandbox, repo: &str) -> String {
+    git(&sb.ws.join(repo), &["config", "remote.origin.url"])
+}
+
+#[test]
+fn meta_sync_updates_addresses_only_if_asked_to() {
+    let old = "https://old.invalid/a.git";
+    let same = "https://user:secret@new.invalid/b";
+    let sb = moved("update-urls", &[("a", old), ("b", same), ("c", "https://old.invalid/c.git")]);
+    let row = |mark: &str, repo: &str| {
+        format!(
+            "{mark}  ./{repo}  -  https://old.invalid/{repo}.git -> https://new.invalid/{repo}.git\n"
+        )
+    };
+
+    let o = sb.gitter(&["sync", "--align", "never"]);
+    assert_eq!((o.status.code(), url(&sb, "a").as_str()), (Some(1), old));
+    let update = ["sync", "--update-urls", "--align", "never"];
+    let o = sb.gitter(&[&update[..], &["--dry-run"]].concat());
+    let ok = "ok  ./b  -  already cloned\n";
+    assert_eq!(out(&o), format!("{}{ok}{}", row("update", "a"), row("update", "c")));
+    assert_eq!((o.status.code(), url(&sb, "a").as_str()), (Some(0), old));
+
+    // Only what the filter matches.
+    let o = sb.gitter(&[&update[..], &["-f", "name:a"]].concat());
+    assert_eq!((o.status.code(), out(&o)), (Some(0), row("updated", "a")));
+    assert_eq!(err(&o), "1 updated\n");
+    assert_eq!(url(&sb, "a"), "https://new.invalid/a.git");
+    assert_eq!(url(&sb, "c"), "https://old.invalid/c.git");
+
+    // One that differs only in the password stays, and the rest is ok after that.
+    assert_eq!(sb.gitter(&update).status.code(), Some(0));
+    assert_eq!(url(&sb, "b"), same);
+    assert_eq!(err(&sb.gitter(&update)), "3 ok\n");
+    assert_eq!(sb.gitter(&["status"]).status.code(), Some(0));
+}
+
+#[test]
+fn meta_sync_updates_only_the_address_that_it_compares() {
+    let old = "https://old.invalid/x.git";
+    let sb =
+        moved("update-urls-other", &[("push", old), ("two", old), ("none", old), ("locked", old)]);
+    let push = "https://user:secret@push.invalid/x.git";
+    git(&sb.ws.join("push"), &["remote", "set-url", "--push", "origin", push]);
+    git(&sb.ws.join("two"), &["remote", "add", "upstream", "https://up.invalid/x.git"]);
+    git(&sb.ws.join("none"), &["remote", "remove", "origin"]);
+    fs::write(sb.ws.join("locked/.git/config.lock"), "").unwrap();
+
+    let o = sb.gitter(&["sync", "--update-urls"]);
+    let line = |repo: &str| {
+        let out = out(&o);
+        out.lines()
+            .find(|line| line.contains(&format!("./{repo} ")))
+            .unwrap()
+            .to_string()
+    };
+    assert!(line("push").ends_with("push.git, still pushes to https://push.invalid/x.git"));
+    assert!(line("two").starts_with("updated"));
+    assert!(line("none").starts_with("wrong-remote") && line("none").contains("no remote"));
+    assert!(line("locked").starts_with("failed"), "{}", line("locked"));
+    assert!(o.status.code() == Some(1) && !out(&o).contains("secret"), "{}", out(&o));
+    assert_eq!(url(&sb, "locked"), old);
+    let two = sb.ws.join("two");
+    assert_eq!(git(&two, &["config", "remote.upstream.url"]), "https://up.invalid/x.git");
+    assert_eq!(git(&sb.ws.join("push"), &["config", "remote.origin.pushurl"]), push);
+}
+
+/// Git then uses another address than the one in the configuration.
+#[test]
+fn meta_accepts_an_address_that_git_replaces() {
+    let sb = moved("instead-of", &[("a", "https://new.invalid/a.git")]);
+    let key = "url.https://mirror.invalid/.insteadOf";
+    git(&sb.ws.join("a"), &["config", key, "https://new.invalid/"]);
+    for args in [&["status"][..], &["sync"], &["sync", "--update-urls"]] {
+        let o = sb.gitter(args);
+        assert_eq!(
+            (o.status.code(), err(&o).as_str()),
+            (Some(0), "1 ok\n"),
+            "{args:?} {}",
+            out(&o)
+        );
+    }
+    // The other one is right too, as `meta dump` records it.
+    let meta = sb.metafile().replace("new.invalid", "mirror.invalid");
+    fs::write(sb.ws.join(".gitter.meta.toml"), meta).unwrap();
+    assert_eq!(sb.gitter(&["status"]).status.code(), Some(0));
+}

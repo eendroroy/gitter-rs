@@ -1,9 +1,9 @@
-use super::{load, matching, no_rows, wrong_remote};
+use super::{has_address, load, matching, no_rows, wrong_remote};
 use crate::address::without_password;
 use crate::cli::args::MetaStatusArgs;
 use crate::contract::{Fetch, Outcome, Plan, Search, Stop, View};
 use crate::crash::or_crashed;
-use crate::meta::{Metadata, same_url};
+use crate::meta::Metadata;
 use crate::print::{Columns, Mark, Report, warn_undecided};
 use crate::println;
 use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
@@ -172,8 +172,8 @@ fn inspect(meta: &Metadata, base: &Path) -> State {
 }
 
 fn compare(meta: &Metadata, repository: &Repository) -> State {
-    let (_, remote, _) = get_remote(repository);
-    if !same_url(&remote, &meta.url) {
+    let (name, remote, _) = get_remote(repository);
+    if !has_address(repository, &name, &remote, &meta.url) {
         let actual = (!remote.is_empty()).then(|| without_password(&remote));
         let reason = actual.is_none().then(|| NO_REMOTE.to_string());
         return State {

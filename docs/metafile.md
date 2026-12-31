@@ -163,13 +163,33 @@ gitter meta sync
 gitter meta sync -f 'path:libs/'   # only what belongs in libs
 ```
 
-This clones the recorded repositories that are missing, and checks out their branch. It does not update the others: use `gitter pull` for that. It never clones through a symbolic link or into a Git directory.
+This clones the recorded repositories that are missing, and checks out their branch. It does not pull in the others: use `gitter pull` for that. It never clones through a symbolic link or into a Git directory.
 
 | Option | Meaning |
 | --- | --- |
 | `-j`, `--jobs <N>` | How many to clone at once, instead of 4 |
 | `--no-checkout` | Do not check out the recorded branch |
 | `--filter-blobs`, `--depth <N>` | Make [smaller clones](#smaller-clones) |
+| `--update-urls` | [Update the addresses](#update-addresses) of existing clones |
+
+### Update addresses
+
+If the metafile has another address than a clone, for example after a server got another name, `status` and `sync` call it `wrong-remote`. `--update-urls` gives the clone the recorded one:
+
+```sh
+gitter meta sync --update-urls --dry-run
+gitter meta sync --update-urls
+```
+
+```text
+updated  ./libs/api  main  https://old.example.com/team/api.git -> https://new.example.com/team/api.git
+```
+
+- **Look at the dry run first**, above all if the metafile comes from someone else. Git then fetches from the new address, and pushes your work to it. So this cannot be a default.
+- A name or password in the old address is not taken to the new one. See [how to sign in](#passwords).
+- With several remotes, it changes the first by name, which is also the one that is compared. A separate address for pushing stays, and the row says so.
+- A repository without a remote stays `wrong-remote`.
+- `sync` still clones what is missing. To leave that out, use a filter such as `-f 'remote:+old.example.com+'`.
 
 ### Compare: status
 
@@ -210,7 +230,7 @@ Each row has a word, the path, the recorded branch (`-` if there is none), and d
 | `ok` | As recorded | |
 | `missing` | Not on disk | `status` |
 | `wrong-branch` | On another branch: `on <branch>`, `HEAD is detached`, or `no commits yet` | `status` |
-| `wrong-remote` | Has another address | `status`, `sync` |
+| `wrong-remote` | Has [another address](#update-addresses) | `status`, `sync` |
 | `failed` | `gitter` cannot open or clone it | `status`, `sync` |
 | `dirty` | Has uncommitted changes | |
 | `untracked` | On disk, but not in the metafile | |

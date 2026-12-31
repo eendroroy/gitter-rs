@@ -11,8 +11,13 @@ What changed in each version of `gitter`, newest first.
 - `has:` finds projects with a file or directory: `gitter exec -f 'has:Cargo.toml' cargo test`, or `gitter ls -f '!has:LICENSE'` for those without one. See [how](docs/filters.md#by-file).
 - `--group` prints each different result of a command once, and then which projects gave it: `gitter --group exec cat VERSION`. See [how](docs/running.md#compare-the-results).
 - `--ok-status` names exit statuses that are no failure: `gitter --ok-status 1 grep -n TODO` no longer reports the projects in which `git grep` finds nothing, but still those with a real error. See [how](docs/running.md#a-status-can-be-an-answer).
+- `gitter meta sync --update-urls` gives existing clones the addresses from the metafile, for example after a server got another name. Look at it with `--dry-run` first. See [how](docs/metafile.md#update-addresses).
 - `--jobs`, `--timeout` and `--fetch` show their progress in a terminal, such as `12/40 done, waiting for ./libs/api`, if they take longer than a second. The line stays at the bottom while results appear above it, and disappears at the end. Files, pipes and `--json` do not get it.
 - `gitter tidy` recognizes branches that look squash-merged or rebased: it says so, instead of `not merged`. With `--squashed`, it selects them too, and `gitter tidy --squashed --delete` deletes them. See [how](docs/running.md#squash-merges).
+
+### Fixed
+
+- `gitter meta status` and `sync` no longer report a wrong remote if the recorded address is the one in the configuration of the project, but Git replaces it because of `url.<base>.insteadOf`.
 
 ## [0.7.0] - 2026-12-30
 

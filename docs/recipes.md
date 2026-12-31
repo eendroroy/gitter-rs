@@ -109,12 +109,19 @@ gitter ls --sort size --reverse -t '{_size_}  {_repo_}' | head -5
 
 ## Change the address of a server
 
+With a [metafile](metafile.md), change the addresses in it, and then let `gitter` [update the clones](metafile.md#update-addresses):
+
+```sh
+gitter meta sync --update-urls --dry-run
+gitter meta sync --update-urls
+```
+
+Without one:
+
 ```sh
 gitter -f 'remote:+old.example.com+' exec bash -c \
   'git remote set-url origin "$(git remote get-url origin | sed s/old.example.com/new.example.com/)"'
 ```
-
-If you have a metafile, run `gitter meta dump` afterwards to record the new addresses.
 
 ## Use another email for some repositories
 

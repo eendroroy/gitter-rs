@@ -12,14 +12,15 @@ use crate::address::without_password;
 use crate::cli::args::{MetaArgs, MetaCommand, MetaStatusArgs};
 use crate::contract::{Plan, Search, Stop, View};
 use crate::crash::or_crashed;
-use crate::meta::{MetaFile, Metadata, normalize_path, store};
+use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
 use crate::print::warn_undecided;
 use crate::print_warn;
-use crate::repository::helper::Remote;
+use crate::repository::helper::{Remote, get_written_urls};
 use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
 use crate::style::{one_line, tip};
 use crate::workspace::find_repo_dirs::open_directory;
+use git2::Repository;
 use std::path::Path;
 
 pub fn meta<'a>(search: Search, view: &'a View, args: &'a MetaArgs) -> Result<Plan<'a>, Stop> {
@@ -189,6 +190,13 @@ fn no_rows(recorded: usize) -> String {
         0 => "No repositories recorded in the metafile.".to_string(),
         _ => format!("No repositories match the filter ({recorded} recorded)."),
     }
+}
+
+/// Whether the first remote, which is called `name` and has the address `actual`, has the `recorded`
+/// one. Git can use another address than the configuration has, because of `url.<base>.insteadOf`.
+fn has_address(repository: &Repository, name: &str, actual: &str, recorded: &str) -> bool {
+    let (written, _) = get_written_urls(repository, name);
+    same_url(actual, recorded) || written.is_some_and(|url| same_url(&url, recorded))
 }
 
 fn wrong_remote(actual: &str, expected: &str) -> String {

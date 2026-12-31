@@ -207,6 +207,13 @@ pub struct MetaSyncArgs {
     #[arg(long, value_name = "N", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u32).range(1..=i32::MAX as i64))]
     pub depth: Option<u32>,
 
+    /// Give repositories that are cloned already the recorded address
+    ///
+    /// For example after a server got another name. Look at --dry-run first: Git then fetches from
+    /// the new address, and pushes to it. A name or password in the old one is not kept.
+    #[arg(long)]
+    pub update_urls: bool,
+
     /// Number of repositories to clone at once [default: 4]
     #[arg(short, long, value_name = "N", value_hint = ValueHint::Other, value_parser = clap::value_parser!(u16).range(1..))]
     pub jobs: Option<u16>,

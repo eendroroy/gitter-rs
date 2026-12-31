@@ -33,3 +33,13 @@ pub fn get_remote(repository: &Repository) -> (String, String, String) {
     let first = get_remotes(repository).into_iter().next().unwrap_or_default();
     (first.name, first.fetch_url, first.push_url)
 }
+
+/// The addresses of a remote as they are in the configuration: for fetching, and for pushing if that is
+/// another one. `Remote` has them after `url.<base>.insteadOf` was applied, as Git uses them.
+pub fn get_written_urls(repository: &Repository, name: &str) -> (Option<String>, Option<String>) {
+    let read = |key: &str| {
+        let config = repository.config().ok()?;
+        config.get_string(&format!("remote.{name}.{key}")).ok()
+    };
+    (read("url"), read("pushurl"))
+}
