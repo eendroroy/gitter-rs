@@ -96,6 +96,7 @@ gitter exec -j4 cargo test
 
 With `-j` or `--jobs`, commands run in several repositories at the same time. The results still come in the usual order, and are not mixed up. So a repository is shown when its command and those of all before it are done.
 
+- **Progress:** if nothing happens for a second, the last line of the terminal says how many are done, and which one comes next: `12/40 done, waiting for ./libs/api`. It disappears again, and is never in a file, a pipe or `--json`. `--timeout` and [`--fetch`](listing.md#fetch-first) have it too.
 - **No input:** the commands cannot ask for anything, such as a password. Run those that do without `--jobs`.
 - **No colors:** the commands do not write to the terminal directly, so most leave out colors and progress bars. To get the colors of Git: `gitter -j8 -- -c color.ui=always status`.
 - **Not always faster:** programs that use the whole computer by themselves, such as builds, may take as long as before.

@@ -16,6 +16,7 @@ mod print;
 mod program;
 mod replace;
 mod repository;
+mod status_line;
 mod style;
 mod validate;
 mod workspace;

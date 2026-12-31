@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The parts of `src`, from top to bottom. Each may only use those below it.
-const PARTS: [&str; 21] = [
+const PARTS: [&str; 22] = [
     "flow",
     "commands",
     "find",
@@ -21,6 +21,7 @@ const PARTS: [&str; 21] = [
     "placeholder",
     "macros",
     "program",
+    "status_line",
     "repository",
     "meta",
     "crash",

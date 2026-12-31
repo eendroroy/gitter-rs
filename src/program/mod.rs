@@ -11,5 +11,5 @@ mod stop;
 pub use accepted::Accepted;
 pub use command::command;
 pub use limit::Limit;
-pub use run_parallel::{Finished, problem, run_parallel};
+pub use run_parallel::{Event, Finished, problem, run_parallel};
 pub use stop::{end_all, start};

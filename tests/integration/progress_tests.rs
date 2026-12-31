@@ -1,0 +1,164 @@
+//! The progress line, on a terminal of its own.
+#![cfg(unix)]
+
+use crate::support::{git, gitter_command, init, temp_dir};
+use std::fs::{self, File};
+use std::io::Read;
+use std::os::fd::{FromRawFd, OwnedFd};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+/// The repositories `a`, `b` and `c`.
+fn workspace(name: &str) -> PathBuf {
+    let root = temp_dir(&format!("progress-{name}"));
+    ["a", "b", "c"].iter().for_each(|repo| init(&root.join(repo)));
+    root
+}
+
+fn gitter(root: &Path, args: &[&str]) -> Command {
+    let mut command = gitter_command(root);
+    command.args(args).env("TERM", "xterm").env("NO_COLOR", "1");
+    command
+}
+
+/// Starts the command on a terminal with so many columns, which collects what is written to it.
+fn start(mut command: Command, columns: u16) -> (Child, JoinHandle<String>) {
+    let (mut master, mut slave) = (0, 0);
+    let mut size = libc::winsize {
+        ws_row: 24,
+        ws_col: columns,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    let none = std::ptr::null_mut();
+    // SAFETY: all pointers are valid or null, and both files are only owned here.
+    let (master, slave) = unsafe {
+        let result = libc::openpty(&mut master, &mut slave, none, none.cast(), &mut size);
+        assert_eq!(result, 0);
+        (File::from_raw_fd(master), OwnedFd::from_raw_fd(slave))
+    };
+    command.stdout(slave.try_clone().unwrap()).stderr(slave);
+    let child = command.spawn().unwrap();
+    drop(command); // it has the terminal open too
+    let reader = thread::spawn(move || {
+        let (mut master, mut all, mut buffer) = (master, Vec::new(), [0; 4096]);
+        // On Linux, the end is an error.
+        while let Ok(length @ 1..) = master.read(&mut buffer) {
+            all.extend(&buffer[..length]);
+        }
+        String::from_utf8(all).unwrap()
+    });
+    (child, reader)
+}
+
+/// All that was written.
+fn written(command: Command, columns: u16) -> String {
+    let (mut child, reader) = start(command, columns);
+    child.wait().unwrap();
+    reader.join().unwrap()
+}
+
+/// What is left to see, without spaces at the end of lines.
+fn screen(written: &str) -> String {
+    let line = |text: &str| {
+        let mut line: Vec<char> = Vec::new();
+        for part in text.split('\r') {
+            for (column, c) in part.chars().enumerate() {
+                if column < line.len() { line[column] = c } else { line.push(c) }
+            }
+        }
+        line.iter().collect::<String>().trim_end().to_string()
+    };
+    written.split('\n').map(line).collect::<Vec<_>>().join("\n")
+}
+
+const SLOW: &str = "[ {_name_} != a ] || sleep 1.6; echo {_name_} is done";
+
+#[test]
+fn progress_is_shown_while_it_waits_and_leaves_nothing_behind() {
+    let root = workspace("waits");
+    let args = ["-j3", "-t", "{_name_}", "-c", "never", "exec", "bash", "-c", SLOW];
+    let text = written(gitter(&root, &args), 80);
+    assert!(text.contains("2/3 done, waiting for ./a"), "{text:?}");
+    assert_eq!(screen(&text), "a\na is done\n\nb\nb is done\n\nc\nc is done\n");
+    // Not even once if it is quick.
+    let quick = ["-j3", "exec", "echo", "hi"];
+    assert!(!written(gitter(&root, &quick), 80).contains("waiting"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn progress_never_wraps() {
+    let root = workspace("narrow");
+    let long = "a-repository-with-a-very-long-name-in-a-narrow-terminal";
+    fs::rename(root.join("a"), root.join(long)).unwrap();
+    let args = ["-j3", "--plain", "exec", "bash", "-c", "[ {_name_} = b ] || sleep 1.6"];
+    let text = written(gitter(&root, &args), 40);
+    assert!(text.contains("1/3 done, waiting for ...row-terminal"), "{text:?}");
+    assert!(text.split(['\r', '\n']).all(|part| part.len() < 40), "{text:?}");
+    assert_eq!(screen(&text).trim(), "");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// It would erase the end of the output, which has no line break.
+#[test]
+fn progress_never_erases_output() {
+    let root = workspace("open-line");
+    let code = "[ {_name_} != b ] || sleep 1.6; printf {_name_}";
+    let text = written(gitter(&root, &["-j3", "--plain", "exec", "bash", "-c", code]), 80);
+    assert_eq!(text, "abc");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn progress_is_only_for_people() {
+    let root = workspace("people");
+    let bash = ["exec", "bash", "-c", SLOW];
+    let json = gitter(&root, &[&["--json", "-j3"], &bash[..]].concat());
+    let mut dumb = gitter(&root, &[&["-j3"], &bash[..]].concat());
+    dumb.env("TERM", "dumb");
+    let json = thread::spawn(|| written(json, 80));
+    assert!(!written(dumb, 80).contains("waiting"));
+    assert!(!json.join().unwrap().contains("waiting"));
+    let output = gitter(&root, &[&["-j3"], &bash[..]].concat()).output().unwrap();
+    assert_eq!(String::from_utf8(output.stderr).unwrap(), "");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn progress_disappears_with_ctrl_c() {
+    let root = workspace("interrupt");
+    // The command needs some time to end, in which no new line may appear.
+    let code = "trap 'sleep 1.5; exit' INT TERM; sleep 30 & wait";
+    let args = ["-j3", "--plain", "exec", "bash", "-c", code];
+    let (mut child, reader) = start(gitter(&root, &args), 80);
+    thread::sleep(Duration::from_millis(1800));
+    // SAFETY: only sends a signal to the process that this test has started.
+    unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
+    child.wait().unwrap();
+    let text = reader.join().unwrap();
+    assert!(text.contains("0/3 done, waiting for ./a"), "{text:?}");
+    assert!(!screen(&text).contains("waiting for"), "{text:?}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn progress_is_shown_while_it_fetches() {
+    let root = workspace("fetch");
+    for repo in ["a", "b"] {
+        git(&root.join(repo), &["remote", "add", "origin", "ssh://example.invalid/x"]);
+    }
+    let mut command = gitter(&root, &["ls", "--fetch", "-t", "{_name_}"]);
+    command.env("GIT_SSH_COMMAND", "sleep 1.6; false");
+    let text = written(command, 80);
+    assert!(text.contains("0/2 done, waiting for ./a"), "{text:?}");
+    let screen = screen(&text);
+    assert!(
+        screen.starts_with("Fetching in 2 repositories ...\nwarning: ./a not fetched"),
+        "{screen}"
+    );
+    assert!(screen.ends_with("\na\nb\nc\n") && !screen.contains("waiting"), "{screen}");
+    fs::remove_dir_all(root).unwrap();
+}

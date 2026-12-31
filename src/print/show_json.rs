@@ -55,6 +55,8 @@ impl Show for ShowJson<'_> {
         self.finished[index] = Some(finished);
     }
 
+    fn waits(&mut self, _ended: usize, _index: usize) {}
+
     fn end(&mut self, runs: &[Run]) {
         let entries = runs.iter().enumerate().map(|(index, run)| self.entry(index, run));
         let unreadable = self.repos.unreadable.iter().map(|failure| {

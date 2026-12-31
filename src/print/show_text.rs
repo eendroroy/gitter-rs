@@ -1,10 +1,12 @@
-use super::{Columns, Mark, Report, note_if_none, print_info_line, warn_unknown_placeholders};
+use super::{
+    Columns, Mark, Report, note_if_none, print_info_line, show_progress, warn_unknown_placeholders,
+};
 use crate::STYLE;
 use crate::contract::{HowToRun, Run, Search, Show, State, View};
 use crate::macros::cannot_print;
 use crate::program::Finished;
 use crate::workspace::repositories::Repositories;
-use crate::{eprintln, println};
+use crate::{eprintln, println, status_line};
 
 /// For people: a line about each repository and the command, then its output. Failures are listed at
 /// the end.
@@ -12,6 +14,8 @@ pub struct ShowText<'a> {
     view: &'a View,
     how: &'a HowToRun,
     repos: &'a Repositories,
+    /// Whether the last output has no line break at its end. Progress would erase that part of it.
+    is_open: bool,
 }
 
 impl<'a> ShowText<'a> {
@@ -25,7 +29,12 @@ impl<'a> ShowText<'a> {
         if view.shows_info {
             warn_unknown_placeholders("--info-template", &view.template);
         }
-        ShowText { view, how, repos }
+        ShowText {
+            view,
+            how,
+            repos,
+            is_open: false,
+        }
     }
 
     /// Whether an empty line comes between the repositories: only between outputs of commands, and
@@ -50,10 +59,19 @@ impl Show for ShowText<'_> {
     }
 
     fn output(&mut self, _index: usize, finished: Finished) {
+        status_line::clear();
+        self.is_open = !finished.ends_line();
         finished.print().unwrap_or_else(|e| cannot_print(&e));
     }
 
+    fn waits(&mut self, ended: usize, index: usize) {
+        if !self.is_open {
+            show_progress(ended, self.repos.props.len(), &self.repos.props[index].shown_repo());
+        }
+    }
+
     fn end(&mut self, runs: &[Run]) {
+        status_line::clear();
         let count = runs.len();
         if self.how.dry_run && count > 0 {
             let word = if count == 1 { "repository" } else { "repositories" };

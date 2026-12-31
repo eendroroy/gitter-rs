@@ -1,9 +1,10 @@
 use crate::contract::Fetch;
 use crate::eprintln;
-use crate::print_warn;
-use crate::program::{Accepted, command, problem, run_parallel};
+use crate::print::show_progress;
+use crate::program::{Accepted, Event, command, problem, run_parallel};
 use crate::repository::properties::shown_path;
-use crate::style::show_controls;
+use crate::style::{one_line, show_controls};
+use crate::{print_warn, status_line};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -38,24 +39,27 @@ pub fn fetch(Fetch { args, quiet, more }: &Fetch, found: &[PathBuf], base: &Path
         })
         .collect();
     let jobs = args.jobs.map_or(JOBS, usize::from).min(commands.len());
-    run_parallel(
-        commands,
-        jobs,
-        |_| false,
-        args.timeout,
-        |index, finished| {
-            if let Some(problem) = problem(&finished.status, Accepted::default()) {
-                let (_, errors) = finished.texts();
-                // The last thing git says is often only general advice. A limit says enough by itself.
-                let reason = errors
-                    .lines()
-                    .find_map(|line| line.strip_prefix("fatal: ").or(line.strip_prefix("error: ")))
-                    .filter(|_| finished.status.is_ok())
-                    .unwrap_or(&problem);
-                print_warn!("{} not fetched: {}", shown(&dirs[index], base), show_controls(reason));
+    let on = |event| {
+        let (index, finished) = match event {
+            Event::Ended(index, finished) => (index, finished),
+            Event::Waits { ended, index } if !quiet => {
+                return show_progress(ended, dirs.len(), &shown(&dirs[index], base));
             }
-        },
-    );
+            Event::Waits { .. } => return,
+        };
+        if let Some(problem) = problem(&finished.status, Accepted::default()) {
+            let (_, errors) = finished.texts();
+            // The last thing git says is often only general advice. A limit says enough by itself.
+            let reason = errors
+                .lines()
+                .find_map(|line| line.strip_prefix("fatal: ").or(line.strip_prefix("error: ")))
+                .filter(|_| finished.status.is_ok())
+                .unwrap_or(&problem);
+            print_warn!("{} not fetched: {}", shown(&dirs[index], base), show_controls(reason));
+        }
+    };
+    run_parallel(commands, jobs, |_| false, args.timeout, on);
+    status_line::clear();
 }
 
 /// Where the repository keeps its remote-tracking branches, or `None` if it has no remote.
@@ -70,6 +74,6 @@ fn shown(dir: &Path, base: &Path) -> String {
     match dir.strip_prefix(base) {
         Ok(path) if path.as_os_str().is_empty() => ".".to_string(),
         Ok(path) => shown_path(&path.to_string_lossy()),
-        Err(_) => dir.display().to_string(),
+        Err(_) => one_line(&dir.to_string_lossy()),
     }
 }

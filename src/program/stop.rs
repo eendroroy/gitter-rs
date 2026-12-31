@@ -6,7 +6,7 @@ pub use system::{end_all, start, stop};
 #[cfg(unix)]
 mod system {
     use crate::program::processes::{Process, running, started_by};
-    use crate::{eprintln, print_warn};
+    use crate::{eprintln, print_warn, status_line};
     use std::collections::HashSet;
     use std::io::{self, Read};
     use std::os::fd::IntoRawFd;
@@ -136,6 +136,7 @@ mod system {
 
     /// Ends everything that `gitter` has started, and says so if it cannot find all of that.
     fn end_commands(signal: libc::c_int) {
+        status_line::close();
         if !end_all_found(signal) {
             print_warn!(
                 "cannot find out which programs run, so some that commands have started may go on"

@@ -1,4 +1,5 @@
 use crate::program::end_all;
+use crate::status_line;
 use std::fmt::Arguments;
 use std::io::{self, Write};
 
@@ -36,6 +37,7 @@ macro_rules! eprintln {
 
 /// For `println!` and `print!`.
 pub fn print_stdout(text: Arguments) {
+    status_line::clear();
     let mut stdout = anstream::stdout();
     let result = stdout.write_fmt(text).and_then(|()| stdout.flush());
     result.unwrap_or_else(|e| cannot_print(&e));
@@ -43,6 +45,7 @@ pub fn print_stdout(text: Arguments) {
 
 /// For `eprintln!`.
 pub fn print_stderr(text: Arguments) {
+    status_line::clear();
     let _ = anstream::stderr().write_fmt(text);
 }
 

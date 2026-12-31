@@ -38,6 +38,11 @@ impl Finished {
         (text(stdout), text(stderr))
     }
 
+    /// Whether the output leaves the cursor at the start of a line.
+    pub fn ends_line(&self) -> bool {
+        self.output.last().is_none_or(|(_, bytes)| bytes.ends_with(b"\n"))
+    }
+
     /// Passes the output on unchanged, each part to the stream it was written to.
     pub fn print(&self) -> io::Result<()> {
         for (stream, bytes) in &self.output {
@@ -65,15 +70,27 @@ pub fn problem(status: &io::Result<ExitStatus>, accepted: Accepted) -> Option<St
     }
 }
 
-/// Runs `jobs` commands at a time. `done` gets them in their original order, each one as soon as
-/// it and all before it have ended. No more are started once `ends_all` is true for one.
+/// What happens while commands run.
+pub enum Event {
+    /// The command at this position has ended.
+    Ended(usize, Finished),
+    /// Nothing has ended in its order for a while: so many have `ended`, but the one at `index` runs.
+    Waits { ended: usize, index: usize },
+}
+
+/// When to say what `run_parallel` waits for. Quick commands need no progress.
+const SILENT: Duration = Duration::from_secs(1);
+
+/// Runs `jobs` commands at a time. `on` gets them in their original order, each one as soon as it
+/// and all before it have ended. No more are started once `ends_all` is true for one.
 pub fn run_parallel(
     commands: Vec<Command>,
     jobs: usize,
     ends_all: impl Fn(&io::Result<ExitStatus>) -> bool + Sync,
     limit: Option<Limit>,
-    mut done: impl FnMut(usize, Finished),
+    mut on: impl FnMut(Event),
 ) {
+    let total = commands.len();
     let queue = Mutex::new(commands.into_iter().enumerate());
     let stopped = AtomicBool::new(false);
     let next = || {
@@ -95,7 +112,7 @@ pub fn run_parallel(
             let sender = sender.clone();
             scope.spawn(move || {
                 while let Some((index, command)) = next() {
-                    // Nobody listens any more if `done` has crashed: do not go on without it.
+                    // Nobody listens any more if `on` has crashed: do not go on without it.
                     if sender.send((index, run(command))).is_err() {
                         break;
                     }
@@ -106,11 +123,31 @@ pub fn run_parallel(
 
         let mut waiting = BTreeMap::new();
         let mut index = 0;
-        for (finished_index, finished) in receiver {
-            waiting.insert(finished_index, finished);
-            while let Some(finished) = waiting.remove(&index) {
-                done(index, finished);
-                index += 1;
+        let mut since = Instant::now();
+        let mut is_silent = true;
+        loop {
+            let received = if is_silent {
+                receiver.recv_timeout(SILENT.saturating_sub(since.elapsed()))
+            } else {
+                receiver.recv().map_err(|_| RecvTimeoutError::Disconnected)
+            };
+            match received {
+                Ok((finished_index, finished)) => {
+                    waiting.insert(finished_index, finished);
+                    while let Some(finished) = waiting.remove(&index) {
+                        on(Event::Ended(index, finished));
+                        index += 1;
+                        since = Instant::now();
+                    }
+                }
+                Err(RecvTimeoutError::Timeout) => is_silent = false,
+                Err(RecvTimeoutError::Disconnected) => break,
+            }
+            if !is_silent && index < total {
+                on(Event::Waits {
+                    ended: index + waiting.len(),
+                    index,
+                });
             }
         }
     });

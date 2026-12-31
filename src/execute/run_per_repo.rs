@@ -1,5 +1,5 @@
 use crate::contract::{HowToRun, Outcome, Run, Show, State};
-use crate::program::{problem, run_parallel, start};
+use crate::program::{Event, problem, run_parallel, start};
 use crate::repository::properties::Properties;
 use crate::workspace::repositories::Repositories;
 use std::process::{Command, Stdio};
@@ -46,10 +46,13 @@ fn run_all(how: &HowToRun, mut commands: Vec<Command>, runs: &mut [Run], show: &
     let ends_all = |status: &_| how.fail_fast && problem(status, how.accepted).is_some();
     if how.captured {
         let jobs = how.jobs.min(commands.len());
-        run_parallel(commands, jobs, ends_all, how.timeout, |index, finished| {
-            runs[index].state = state(&finished.status);
-            show.header(index, &runs[index].shown);
-            show.output(index, finished);
+        run_parallel(commands, jobs, ends_all, how.timeout, |event| match event {
+            Event::Ended(index, finished) => {
+                runs[index].state = state(&finished.status);
+                show.header(index, &runs[index].shown);
+                show.output(index, finished);
+            }
+            Event::Waits { ended, index } => show.waits(ended, index),
         });
     } else {
         // Directly on the terminal, where commands can also ask for input.
