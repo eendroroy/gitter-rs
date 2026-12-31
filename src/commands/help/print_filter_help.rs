@@ -25,6 +25,7 @@ macro_rules! help_template {
   - {literal}path{literal:#}     Filters by the folder that contains the repository, relative to the workspace, with a {literal}/{literal:#} at the end.
   - {literal}name{literal:#}     Filters by the name of the repository.
   - {literal}branch{literal:#}   Filters by the current branch name.
+  - {literal}default{literal:#}  Filters by whether the current branch is the default one of the remote. (Takes no value. ie. - {literal}default:{literal:#})
   - {literal}dirty{literal:#}    Filters by uncommitted changes. (Takes no value. ie. - {literal}dirty:{literal:#})
   - {literal}bare{literal:#}     Filters by bare status. (Takes no value. ie. - {literal}bare:{literal:#})
   - {literal}language{literal:#} Filters by top language used.

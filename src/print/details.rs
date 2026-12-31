@@ -22,6 +22,11 @@ pub fn print_details(props: &Properties, style: &Palette) {
         _ => &style.missing,
     };
     field("branch", &branch_style.apply(p.branch_text()));
+    let default = match p.default_branch.as_str() {
+        "" => optional(""),
+        name => style.branch.apply(name),
+    };
+    field("default", &default);
     if !p.upstream_gone.is_empty() {
         field("upstream", &format!("{}  deleted", style.upstream.apply(&p.upstream_gone)));
     } else if p.upstream.is_empty() {

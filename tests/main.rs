@@ -349,6 +349,7 @@ mod support;
 mod integration {
     pub mod bash_tests;
     pub mod completion_tests;
+    mod detail_tests;
     pub mod exec_tests;
     pub mod feature_tests;
     pub mod filter_tests;

@@ -19,6 +19,7 @@ Some filters are easy to confuse:
 | Filters | The difference |
 | --- | --- |
 | [`name:`, `path:`, `has:`](#by-name-and-place) | The directory of the repository, the directory that contains it, or a file or directory in it. For `libs/api/Cargo.toml`, these are `name:api`, `path:libs/` and `has:Cargo.toml` |
+| [`branch:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, or it is the default one of the remote, whatever that is called |
 
 ## By name and place
 
@@ -67,6 +68,7 @@ gitter ls -f '!has:LICENSE && !bare:'     # without a license
 | Filter | Matches |
 | --- | --- |
 | `branch:main` | The current branch. `branch:detached` matches if there is none, which includes repositories without commits |
+| `default:` | The current branch is the [default one](placeholders.md#the-default-branch) of the remote, such as `main` or `master`. If that is not known, it does not match |
 | `upstream:origin/main` | The upstream of the current branch. `upstream:` matches if there is one |
 | `upstream:gone` | An upstream that was deleted, which often means that the branch was merged |
 | `author:+ada+` | The name or email of the author of the latest commit. `author:` alone matches repositories without commits, so `!author:` leaves them out |

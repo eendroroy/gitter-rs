@@ -32,6 +32,7 @@ pub struct PropertyLengths {
     pub remote_push: usize,
     pub name: usize,
     pub branch: usize,
+    pub default_branch: usize,
     pub branch_count: usize,
     pub commit_hash: usize,
     pub commit_count: usize,
@@ -82,6 +83,8 @@ impl PropertyLengths {
         self.remote_push = max(self.remote_push, display_width(or_missing(&s.remote_push)));
         self.name = max(self.name, display_width(&s.name));
         self.branch = max(self.branch, display_width(s.branch_text()));
+        self.default_branch =
+            max(self.default_branch, display_width(or_missing(&s.default_branch)));
         self.branch_count = max(self.branch_count, digit_len(s.branch_count));
         self.commit_hash = max(self.commit_hash, display_width(or_missing(&s.commit_hash)));
         self.commit_count = max(self.commit_count, digit_len(s.commit_count));

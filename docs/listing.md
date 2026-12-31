@@ -41,6 +41,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 ./libs/api
   path      /home/ada/work/libs/api
   branch    dev
+  default   main
   upstream  origin/dev  2 ahead, 0 behind
   status    uncommitted changes
   commit    f2e91f8e  Read the port from the settings
@@ -57,6 +58,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 
 | Line | What it is |
 | --- | --- |
+| `default` | The [default branch](placeholders.md#the-default-branch) of the remote |
 | `status` | Also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone |
 | `remote` | One line for each remote, with its push URL if that is another one. [Passwords](metafile.md#passwords) are left out |
 | `counts` | Contributors are the authors of the commits in the current branch, told apart by email. A `.mailmap` file joins the addresses of one person |
@@ -72,7 +74,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | --- | --- |
 | `name`, `path`, `absolute_path`, `nesting` | `path` is relative to the workspace, without the `./` of the other output. `.` is the workspace itself |
 | `branch`, `detached` | `branch` is `null` if `HEAD` is detached (`detached` is `true`), or if there are no commits (`false`) |
-| `upstream`, `upstream_gone`, `ahead`, `behind`, `unpushed` | As in the [placeholders](placeholders.md#branch-and-upstream) |
+| `default_branch`, `upstream`, `upstream_gone`, `ahead`, `behind`, `unpushed` | As in the [placeholders](placeholders.md#branch-and-upstream) |
 | `dirty`, `state`, `bare`, `shallow` | `state` is an operation in progress, such as `merge` |
 | `commit` | The latest one: `hash`, `summary`, `author_name`, `author_email`, `time` in the local time zone, and `timestamp` in seconds since 1970 |
 | `remotes`, `remote` | All remotes, and only the first by name. Each has `name`, `fetch_url` and `push_url`, without [passwords](metafile.md#passwords) |

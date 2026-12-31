@@ -57,6 +57,14 @@ gitter -f 'path:services/' switch -c release/1.2
 gitter -f 'branch:release/1.2' push -u origin release/1.2
 ```
 
+## Go back to the default branch
+
+```sh
+gitter -f 'branch:release/1.2 && !dirty:' switch '{_default_}'
+```
+
+This switches to `main`, `master` or whatever [the default branch](placeholders.md#the-default-branch) is.
+
 ## Search the code of all repositories
 
 ```sh

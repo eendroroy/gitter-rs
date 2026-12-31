@@ -4,10 +4,10 @@ use crate::address::without_password;
 use crate::repository::helper::{
     Remote, Tracking, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
     get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
-    get_current_branch, get_current_commit_info, get_dirty, get_languages, get_main_repo,
-    get_relative_path, get_relative_time, get_remote_count, get_remotes, get_repo_name,
-    get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count, get_tracking,
-    get_unpushed, get_user, get_worktree_count,
+    get_current_branch, get_current_commit_info, get_default_branch, get_dirty, get_languages,
+    get_main_repo, get_relative_path, get_relative_time, get_remote_count, get_remotes,
+    get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count,
+    get_tracking, get_unpushed, get_user, get_worktree_count,
 };
 use crate::repository::needed::Needed;
 use crate::repository::open::open;
@@ -33,6 +33,8 @@ pub struct Properties {
     // `branch` alone cannot tell these apart: a real branch may be named "detached".
     pub on_branch: bool,
     pub is_detached: bool,
+    /// The one of the remote, without the name of that. Empty if it is not known.
+    pub default_branch: String,
     pub branch_count: usize,
     pub commit_hash: String,
     pub commit_count: usize,
@@ -135,6 +137,7 @@ impl Properties {
             &mut shown.remote_fetch,
             &mut shown.remote_push,
             &mut shown.branch,
+            &mut shown.default_branch,
             &mut shown.upstream,
             &mut shown.upstream_gone,
             &mut shown.author_name,
@@ -173,6 +176,10 @@ impl Properties {
         } else {
             shown_path(&self.worktree_of)
         }
+    }
+
+    pub fn is_on_default(&self) -> bool {
+        self.on_branch && self.branch == self.default_branch
     }
 
     /// The branch as info lines show it.
@@ -249,6 +256,9 @@ impl Properties {
             self.on_branch = get_branch_name(repository).is_some();
             self.branch = get_current_branch(repository);
             self.is_detached = repository.head_detached().unwrap_or(false);
+        }
+        if needed.has(Needed::DEFAULT_BRANCH) {
+            self.default_branch = get_default_branch(repository);
         }
         if needed.has(Needed::BRANCH_COUNT) {
             self.branch_count = get_branch_count(repository);

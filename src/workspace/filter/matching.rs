@@ -14,6 +14,7 @@ impl ParsedFilter {
             FilterType::Path => self.evaluate_condition(&repo_prop.relative_path),
             FilterType::Name => self.evaluate_condition(&repo_prop.name),
             FilterType::Branch => self.evaluate_condition(&repo_prop.branch),
+            FilterType::Default => repo_prop.is_on_default(),
             FilterType::Dirty => repo_prop.is_dirty,
             FilterType::Bare => repo_prop.is_bare,
             FilterType::Language => self.evaluate_condition(&repo_prop.top_lang),
@@ -111,6 +112,7 @@ impl Expression {
         match self {
             Expression::Filter(f) => match f.filter_type {
                 FilterType::Branch => Needed::BRANCH,
+                FilterType::Default => Needed::BRANCH | Needed::DEFAULT_BRANCH,
                 FilterType::Dirty => Needed::DIRTY,
                 FilterType::Language => Needed::LANGUAGE,
                 FilterType::Active | FilterType::Author => Needed::COMMIT,

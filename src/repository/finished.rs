@@ -1,5 +1,6 @@
 //! Finds branches that are no longer needed, for `gitter tidy`.
 
+use crate::repository::helper::{default_branch, remote_of};
 use git2::{BranchType, ErrorCode, Oid, Repository};
 use std::collections::HashSet;
 use std::fs;
@@ -113,25 +114,6 @@ fn names_in(directory: &Path) -> HashSet<String> {
             }
         })
         .collect()
-}
-
-/// The remote that the branch follows, or else the usual one.
-fn remote_of(repository: &Repository, branch: &str, remotes: &[&str]) -> Option<String> {
-    let own = repository.branch_upstream_remote(branch).ok();
-    let own = own.as_ref().and_then(|name| name.as_str().ok());
-    let usual = || match remotes {
-        [only] => Some(*only),
-        _ => remotes.iter().copied().find(|name| *name == "origin"),
-    };
-    own.filter(|name| remotes.contains(name)).or_else(usual).map(str::to_string)
-}
-
-/// The default branch of the remote, such as `origin/main`, and its commit.
-fn default_branch(repository: &Repository, remote: &str) -> Option<(String, Oid)> {
-    let head = repository.find_reference(&format!("refs/remotes/{remote}/HEAD")).ok()?;
-    let default = head.resolve().ok()?;
-    let name = default.name().ok()?.strip_prefix("refs/remotes/")?.to_string();
-    Some((name, default.target()?))
 }
 
 /// Whether merging `commit` into `target` would change nothing, so that its work is there already. An

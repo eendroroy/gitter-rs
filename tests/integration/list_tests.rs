@@ -237,6 +237,7 @@ mod long {
         git(&api, &["fetch", "-q", "origin", "main"]);
         git(&api, &["update-ref", "refs/remotes/origin/main", "FETCH_HEAD"]);
         git(&api, &["branch", "-q", "-u", "origin/main"]);
+        git(&api, &["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
         git(&api, &["commit", "-q", "--allow-empty", "-m", "second commit"]);
         git(&api, &["tag", "v1"]);
         git(&api, &["tag", "v2"]);
@@ -250,6 +251,7 @@ mod long {
 ./libs/api
   path      {}
   branch    main
+  default   main
   upstream  origin/main  1 ahead, 0 behind
   status    uncommitted changes, 1 unpushed commit
   commit    HASH  second commit
@@ -257,7 +259,7 @@ mod long {
   date      2020-02-03 04:05:06  AGE ago
   remote    origin  ../../origin.git
             up      https://example.com/up.git  (push: https://example.com/push.git)
-  counts    2 commits, 1 contributor, 2 branches, 2 tags, 1 stash, 0 linked worktrees
+  counts    2 commits, 1 contributor, 3 branches, 2 tags, 1 stash, 0 linked worktrees
   code      -
   size      SIZE
   user      Grace <grace@example.com>
@@ -300,6 +302,7 @@ mod long {
 ./c-empty
   path      {}
   branch    no commits
+  default   -
   upstream  -
   status    clean
   commit    -

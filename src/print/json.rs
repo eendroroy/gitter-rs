@@ -18,6 +18,7 @@ pub fn to_json(p: &Properties) -> Value {
         "state": text(&p.repo_state),
         "branch": p.on_branch.then(|| text(&p.branch)).flatten(),
         "detached": p.is_detached,
+        "default_branch": text(&p.default_branch),
         "branch_count": p.branch_count,
         "upstream": text(&p.upstream),
         "ahead": count(&p.ahead),

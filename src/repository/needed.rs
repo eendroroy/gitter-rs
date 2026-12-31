@@ -24,7 +24,9 @@ impl Needed {
     /// From the metafile, not from the repository.
     pub const LABELS: Needed = Needed(1 << 15);
 
-    pub const ALL: Needed = Needed((1 << 16) - 1);
+    pub const DEFAULT_BRANCH: Needed = Needed(1 << 16);
+
+    pub const ALL: Needed = Needed((1 << 17) - 1);
 
     /// What `git fetch` does not change, so it can be read before. Only add what surely belongs here:
     /// anything else is read after. In a mirror, a fetch can also create or delete the branch that
@@ -59,6 +61,7 @@ impl Needed {
         match tag {
             "remote:n" | "remote:f" | "remote:p" => Self::REMOTE,
             "branch:n" => Self::BRANCH,
+            "default" => Self::DEFAULT_BRANCH,
             "branch:c" => Self::BRANCH_COUNT,
             "hash" | "hash:f" | "author:e" | "author:n" | "time:r" | "time:rc" | "time:a" => {
                 Self::COMMIT

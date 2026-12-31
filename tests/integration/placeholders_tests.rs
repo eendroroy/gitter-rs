@@ -22,6 +22,7 @@ fn script_prints_all_repository_placeholders() {
             r"\{ _path:a_ \}     -- .*/\.local/",
             r"\{ _nesting_ \}    -- 1",
             r"\{ _branch:n_ \}   -- detached",
+            r"\{ _default_ \}    -- $",
             r"\{ _branch:c_ \}   -- 1",
             r"\{ _hash:f_ \}     -- [0-9a-f]{40}",
             r"\{ _hash:8_ \}     -- [0-9a-f]{8}",

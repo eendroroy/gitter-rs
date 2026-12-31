@@ -204,6 +204,13 @@ define_holders! {
     }
 
     {
+        "default", "{_default_}", "Default branch of the remote (empty if it is not known).",
+
+        |s, _c| s.default_branch.clone(),
+        |s, _c, l| apply_optional(&s.default_branch, l.map(|i| i.default_branch), &STYLE.branch)
+    }
+
+    {
         "branch:c", "{_branch:c_}", "Total number of branches.",
 
         |s, _c| s.branch_count.to_string(),

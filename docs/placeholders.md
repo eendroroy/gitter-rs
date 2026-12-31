@@ -41,10 +41,27 @@ For the repository `/home/ada/work/libs/api` in the workspace `/home/ada/work`, 
 | Placeholder | Value |
 | --- | --- |
 | `{_branch:n_}` | Current branch |
+| `{_default_}` | [Default branch](#the-default-branch) of the remote, such as `main` |
 | `{_upstream_}` | Its upstream, empty if there is none |
 | `{_ahead_}`, `{_behind_}` | Commits ahead of and behind the upstream, empty if there is none |
 | `{_unpushed_}` | Commits of all local branches that are on no remote, empty for a mirror |
 | `{_state_}` | Operation in progress: `merge`, `rebase`, `cherry-pick`, `revert`, `bisect` or `mailbox` |
+
+### The default branch
+
+Some repositories have `main`, and others `master`. `{_default_}` fits all of them:
+
+```sh
+gitter -f 'branch:feature/login' switch '{_default_}'
+gitter ls -f '!default:'                  # where am I on another branch?
+gitter log --oneline origin/HEAD..        # what is not in it?
+```
+
+As in the last line, `origin/HEAD` is enough where Git takes any commit. `switch` needs the name.
+
+- It is what the remote said when you cloned or fetched, as `gitter` does not ask it. If there are several remotes, the one of the current branch counts, or else `origin`.
+- If it is not known, as without a remote, the value is empty. Commands such as `git switch ''` then fail, and change nothing.
+- If the remote has renamed it, you still get the old name. To update it everywhere: `gitter -f '!remote:' remote set-head origin --auto`.
 
 ## Latest commit
 

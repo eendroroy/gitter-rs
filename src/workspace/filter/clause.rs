@@ -67,6 +67,7 @@ pub enum FilterType {
     Path,
     Name,
     Branch,
+    Default,
     Dirty,
     Bare,
     Language,
@@ -90,6 +91,7 @@ impl FilterType {
             "path" => FilterType::Path,
             "name" => FilterType::Name,
             "branch" => FilterType::Branch,
+            "default" => FilterType::Default,
             "active" => FilterType::Active,
             "dirty" => FilterType::Dirty,
             "bare" => FilterType::Bare,
@@ -149,7 +151,10 @@ impl ParsedFilter {
 
         let filter_type = FilterType::from_prefix(prefix)?;
 
-        let condition = if filter_type == FilterType::Active {
+        let condition = if filter_type == FilterType::Default {
+            // `default:main` looks as if it would ask for a name.
+            value_str.is_empty().then_some(FilterCondition::Any)?
+        } else if filter_type == FilterType::Active {
             let (op, duration_str) = if let Some(stripped) = value_str.strip_prefix('<') {
                 (Some('<'), stripped)
             } else if let Some(stripped) = value_str.strip_prefix('>') {
