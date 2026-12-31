@@ -217,3 +217,124 @@ fn tidy_says_that_git_cannot_be_started() {
     assert!(branches(&work).contains("merged"));
     fs::remove_dir_all(root).unwrap();
 }
+
+/// Writes `text` to a file, and commits it.
+fn write(dir: &Path, file: &str, text: &str) {
+    fs::write(dir.join(file), text).unwrap();
+    git(dir, &["add", "."]);
+    git(dir, &["commit", "-q", "-m", file]);
+}
+
+/// Pushes the current branch, deletes it on the remote, and goes back to `main`.
+fn push_and_delete(work: &Path, name: &str) {
+    git(work, &["push", "-q", "-u", "origin", name]);
+    git(work, &["push", "-q", "origin", "--delete", name]);
+    git(work, &["switch", "-q", "main"]);
+}
+
+/// The message differs, as the commit could be the same as the one of the branch otherwise.
+fn squash(work: &Path, name: &str) {
+    git(work, &["merge", "-q", "--squash", name]);
+    git(work, &["commit", "-q", "-m", &format!("squash {name}")]);
+}
+
+fn lines(third: &str, last: &str) -> String {
+    let middle = "line\n".repeat(20);
+    format!("one\n{third}\n{middle}{last}\n")
+}
+
+/// The names of all objects that Git has stored.
+fn objects(dir: &Path) -> String {
+    git(dir, &["cat-file", "--batch-all-objects", "--batch-check"])
+}
+
+#[test]
+fn tidy_recognizes_squash_merges_and_deletes_them_only_if_asked_to() {
+    let (root, work) = workspace("squashed");
+    write(&work, "text", &lines("two", "end"));
+    git(&work, &["push", "-q"]);
+    let start = |name: &str| git(&work, &["switch", "-q", "-c", name, "main"]);
+
+    // A squash merge of two commits, and a rebase merge.
+    start("squashed");
+    write(&work, "text", &lines("TWO", "end"));
+    write(&work, "new", "new");
+    push_and_delete(&work, "squashed");
+    start("rebased");
+    write(&work, "other", "other");
+    push_and_delete(&work, "rebased");
+    squash(&work, "squashed");
+    git(&work, &["cherry-pick", "rebased"]);
+    // The default branch goes on in the same file, so that its content must be merged.
+    write(&work, "text", &lines("TWO", "END"));
+
+    // Not merged: one more commit, work that was taken back, and a squash merge that was reverted.
+    git(&work, &["switch", "-q", "-c", "more", "squashed"]);
+    write(&work, "more", "more");
+    push_and_delete(&work, "more");
+    start("undone");
+    write(&work, "undone", "undone");
+    git(&work, &["rm", "-q", "undone"]);
+    git(&work, &["commit", "-q", "-m", "take it back"]);
+    push_and_delete(&work, "undone");
+    start("reverted");
+    write(&work, "reverted", "reverted");
+    push_and_delete(&work, "reverted");
+    squash(&work, "reverted");
+    git(&work, &["revert", "--no-edit", "HEAD"]);
+    // Merged, but the same line has changed again since. This cannot be recognized.
+    start("conflict");
+    write(&work, "line", "a\n");
+    push_and_delete(&work, "conflict");
+    squash(&work, "conflict");
+    write(&work, "line", "b\n");
+    // Still on the remote, so somebody may work on it.
+    start("open");
+    write(&work, "open", "open");
+    git(&work, &["push", "-q", "-u", "origin", "open"]);
+    git(&work, &["switch", "-q", "main"]);
+    squash(&work, "open");
+    git(&work, &["push", "-q"]);
+
+    let found = |out: &str, note: &str| -> Vec<String> {
+        let rows = out.lines().filter(|line| line.ends_with(note));
+        rows.map(|line| {
+            let words: Vec<_> = line.split_whitespace().collect();
+            format!("{} {}", words[0], words[2])
+        })
+        .collect()
+    };
+    let looks = "looks squash-merged into origin/main";
+    let (all, stored) = (branches(&work), objects(&work));
+
+    let (status, out, err) = gitter(&root, &["tidy"]);
+    assert_eq!(status, 0, "{err}");
+    assert_eq!(found(&out, looks), ["keep rebased", "keep squashed"], "{out}");
+    let unmerged = ["keep conflict", "keep more", "keep reverted", "keep undone"];
+    assert_eq!(found(&out, "not merged"), unmerged, "{out}");
+    assert_eq!(out.lines().count(), 6, "{out}");
+    assert_eq!(
+        err,
+        "6 to keep (dry run, nothing changed)\n  \
+         tip: --squashed also selects those that look squash-merged\n"
+    );
+
+    let (_, out, err) = gitter(&root, &["tidy", "--squashed"]);
+    assert_eq!(found(&out, looks), ["delete rebased", "delete squashed"], "{out}");
+    assert!(err.ends_with("tip: `gitter tidy --squashed --delete` deletes them\n"), "{err}");
+    gitter(&root, &["-n", "tidy", "--squashed", "--delete"]);
+    let (_, out, _) = gitter(&root, &["tidy", "--delete"]);
+    assert_eq!(found(&out, looks), ["kept rebased", "kept squashed"], "{out}");
+    // Looking neither deletes nor writes anything.
+    assert_eq!(branches(&work), all);
+    assert_eq!(objects(&work), stored);
+
+    // One that a working tree is on stays.
+    let tree = root.join("linked");
+    git(&work, &["worktree", "add", "-q", tree.to_str().unwrap(), "rebased"]);
+    let (status, out, err) = gitter(&root, &["tidy", "--squashed", "--delete"]);
+    assert_eq!((status, err.as_str()), (0, "1 deleted, 4 kept\n"), "{out}");
+    assert_eq!(found(&out, looks), ["deleted squashed"], "{out}");
+    assert_eq!(branches(&work), "conflict main more open rebased reverted undone");
+    fs::remove_dir_all(root).unwrap();
+}

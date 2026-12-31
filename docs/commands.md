@@ -17,7 +17,7 @@ Everything on one page, to look it up. The links lead to the explanations. `gitt
 | [`run <NAME> [-- ARGS]`](configuration.md#saved-commands) | Runs a saved command | `--verbose` (`-v`), and [how commands run](#how-commands-run) |
 | [`run --init`](configuration.md#create-the-files) | Creates a configuration file | `--local`, `--dry-run` |
 | [`run --check`](configuration.md#check-your-files) | Looks for mistakes in the configuration files | |
-| [`tidy`](running.md#delete-finished-branches) | Shows branches that are merged | `--delete`, `--fetch` |
+| [`tidy`](running.md#delete-finished-branches) | Shows branches that are merged | `--delete`, `--squashed`, `--fetch` |
 | [`completion [SHELL]`](getting-started.md#the-tab-key) | Prints the completions for `bash`, `elvish`, `fish`, `powershell` or `zsh`. Without a name, for the one in `$SHELL`, or else Bash | |
 | [`man`](getting-started.md#man-pages) | Prints a man page, or writes all of them | `--write <DIRECTORY>`, `--force`, `--dry-run` |
 | `help [COMMAND]` | Explains a command, such as `help meta sync`, or a topic: `filters`, `placeholders`, `config`, `gitterignore` or `completions` | |

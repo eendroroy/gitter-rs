@@ -56,6 +56,7 @@ fn tidy_found(Found { search, repos, .. }: &Found, view: &View, args: &TidyArgs)
 
     let mut unknown = false;
     let mut to_delete = false;
+    let mut left_out = false;
     for (path, directory, finished) in &found {
         let Finished { branches, unknown: remotes } = match finished {
             Ok(finished) => finished,
@@ -70,10 +71,19 @@ fn tidy_found(Found { search, repos, .. }: &Found, view: &View, args: &TidyArgs)
                     let commits = if *count == 1 { "commit" } else { "commits" };
                     (Mark::Keep, format!("upstream is gone, {count} {commits} not merged"))
                 }
-                State::Merged(into) => match args.delete.then(|| delete(directory, branch)) {
-                    Some(Err(e)) => (Mark::Failed, e),
-                    _ => (Mark::Delete, format!("merged into {}", one_line(into))),
-                },
+                State::Squashed(into) if !args.squashed => {
+                    left_out = true;
+                    (Mark::Keep, looks_squashed(into))
+                }
+                State::Merged(into) => delete_if(
+                    args.delete,
+                    directory,
+                    branch,
+                    format!("merged into {}", one_line(into)),
+                ),
+                State::Squashed(into) => {
+                    delete_if(args.delete, directory, branch, looks_squashed(into))
+                }
             };
             to_delete |= mark == Mark::Delete;
             let note = format!("{}  {note}", short(&branch.commit.to_string()));
@@ -95,7 +105,13 @@ fn tidy_found(Found { search, repos, .. }: &Found, view: &View, args: &TidyArgs)
         eprintln!("{}", tip(text).trim_start_matches('\n'));
     }
     if to_delete && !args.delete {
-        eprintln!("{}", tip("`gitter tidy --delete` deletes them").trim_start_matches('\n'));
+        let squashed = if args.squashed { "--squashed " } else { "" };
+        let text = format!("`gitter tidy {squashed}--delete` deletes them");
+        eprintln!("{}", tip(&text).trim_start_matches('\n'));
+    }
+    if left_out {
+        let text = "--squashed also selects those that look squash-merged";
+        eprintln!("{}", tip(text).trim_start_matches('\n'));
     }
     Outcome::of(report.has_problems())
 }
@@ -103,6 +119,18 @@ fn tidy_found(Found { search, repos, .. }: &Found, view: &View, args: &TidyArgs)
 /// Long enough to be the only one with this start, also in a large repository.
 fn short(commit: &str) -> &str {
     &commit[..12]
+}
+
+fn looks_squashed(into: &str) -> String {
+    format!("looks squash-merged into {}", one_line(into))
+}
+
+/// The row of a branch that can go, for this `reason`. Deletes it if `asked` to.
+fn delete_if(asked: bool, directory: &Path, branch: &Branch, reason: String) -> (Mark, String) {
+    match asked.then(|| delete(directory, branch)) {
+        Some(Err(e)) => (Mark::Failed, e),
+        _ => (Mark::Delete, reason),
+    }
 }
 
 /// Leaves it to git, which refuses if the branch is in use after all.

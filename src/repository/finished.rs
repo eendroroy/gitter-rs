@@ -14,8 +14,11 @@ pub struct Branch {
 pub enum State {
     /// All its commits are in this branch, the default one of a remote.
     Merged(String),
-    /// Its upstream was deleted, but so many commits are not in the default branch. That can be a
-    /// squash merge, or work that is nowhere else, which look the same.
+    /// Its upstream was deleted, and merging it into this branch, the default one of a remote, would
+    /// change nothing. That is so after a squash or rebase merge, but it is no proof of one.
+    Squashed(String),
+    /// Its upstream was deleted, but so many commits are not in the default branch, and neither is
+    /// what they change.
     Unmerged(usize),
 }
 
@@ -27,6 +30,9 @@ pub struct Finished {
     pub unknown: Vec<String>,
 }
 
+/// The priority of the store in memory. Those of Git's own files are 1 and 2.
+const FIRST: i32 = 1000;
+
 pub fn finished_branches(repository: &Repository) -> Result<Finished, git2::Error> {
     let mut finished = Finished::default();
     let remotes = repository.remotes()?;
@@ -36,6 +42,8 @@ pub fn finished_branches(repository: &Repository) -> Result<Finished, git2::Erro
     if remotes.is_empty() || !is_copy {
         return Ok(finished);
     }
+    // Merging can create objects. This keeps them in memory, as looking must not write anything.
+    repository.odb()?.add_new_mempack_backend(FIRST)?;
     let in_use = branches_in_use(repository);
 
     for branch in repository.branches(Some(BranchType::Local))? {
@@ -61,13 +69,15 @@ pub fn finished_branches(repository: &Repository) -> Result<Finished, git2::Erro
         }
         let state = if commit == target || repository.graph_descendant_of(target, commit)? {
             State::Merged(default)
-        } else if is_gone(repository, full) {
+        } else if !is_gone(repository, full) {
+            continue; // work in progress
+        } else if adds_nothing(repository, commit, target).unwrap_or(false) {
+            State::Squashed(default)
+        } else {
             let mut walk = repository.revwalk()?;
             walk.push(commit)?;
             walk.hide(target)?;
             State::Unmerged(walk.count())
-        } else {
-            continue; // work in progress
         };
         finished.branches.push(Branch {
             name: name.to_string(),
@@ -122,6 +132,18 @@ fn default_branch(repository: &Repository, remote: &str) -> Option<(String, Oid)
     let default = head.resolve().ok()?;
     let name = default.name().ok()?.strip_prefix("refs/remotes/")?.to_string();
     Some((name, default.target()?))
+}
+
+/// Whether merging `commit` into `target` would change nothing, so that its work is there already. An
+/// error means that nobody knows, for example because a partial clone lacks an object.
+fn adds_nothing(repository: &Repository, commit: Oid, target: Oid) -> Result<bool, git2::Error> {
+    let base = repository.find_commit(repository.merge_base(commit, target)?)?;
+    let (branch, default) = (repository.find_commit(commit)?, repository.find_commit(target)?);
+    if branch.tree_id() == base.tree_id() {
+        return Ok(false); // work that was taken back on the branch, and is only in its history
+    }
+    let mut merged = repository.merge_commits(&default, &branch, None)?;
+    Ok(!merged.has_conflicts() && merged.write_tree_to(repository)? == default.tree_id())
 }
 
 fn is_gone(repository: &Repository, branch: &str) -> bool {

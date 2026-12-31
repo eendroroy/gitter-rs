@@ -6,6 +6,10 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
+### New
+
+- `gitter tidy` recognizes branches that look squash-merged or rebased: it says so, instead of `not merged`. With `--squashed`, it selects them too, and `gitter tidy --squashed --delete` deletes them. See [how](docs/running.md#squash-merges).
+
 ## [0.7.0] - 2026-12-30
 
 Commands can have defaults of their own, passwords in addresses are no longer saved or shown, and `gitter` copes better with projects and directories that it cannot open.

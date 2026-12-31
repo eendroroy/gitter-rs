@@ -235,16 +235,32 @@ gitter tidy --delete    # delete them
 
 ```text
 delete  ./apps/web  fix/login    1d86c6ac52f0  merged into origin/main
+keep    ./libs/api  feature/new  0a4c1be27d93  looks squash-merged into origin/main
 keep    ./libs/api  feature/old  f2e91f8e0c5b  upstream is gone, 2 commits not merged
-1 to delete, 1 to keep (dry run, nothing changed)
+1 to delete, 2 to keep (dry run, nothing changed)
 ```
 
 | Word | What it means | What you can do |
 | --- | --- | --- |
 | `delete` | All commits of the branch are in the default branch of its remote, such as `origin/main`. This also finds a branch that still exists on the remote, or that has no commits of its own yet | To get a deleted branch back, use the commit that is shown: `git branch fix/login 1d86c6ac52f0` |
-| `keep` | The branch was deleted on the remote, but some of its commits are not in the default branch. That can be a squash merge, or work that exists nowhere else. Git cannot tell them apart, so `tidy` never deletes these | Check them, and delete them with `git branch -D` |
+| `keep`, `looks squash-merged` | The branch was deleted on the remote, and merging it would change nothing in the default branch | Select it with [`--squashed`](#squash-merges) |
+| `keep`, `not merged` | The branch was deleted on the remote, but has work that the default branch does not have. It may exist nowhere else, so `tidy` never deletes these | Check them, and delete them with `git branch -D` |
 | `skip` | Git does not know the default branch of the remote | Run `git remote set-head origin --auto` in that repository, which asks the remote |
 
 `tidy` never touches the default branch, a branch that a working tree is on (also a [linked one](https://git-scm.com/docs/git-worktree)), repositories without a remote, or anything on the remote.
+
+### Squash merges
+
+A squash or rebase merge makes new commits, so those of the branch never get into the default branch. `tidy` compares the contents instead, and deletes such branches only with `--squashed`:
+
+```sh
+gitter tidy --squashed            # show them as well
+gitter tidy --squashed --delete   # delete them
+```
+
+- **It is no proof.** Somebody can have made the same change separately, and earlier versions of the work are only in the branch. The commit that is shown brings it back.
+- **Some are not recognized**, for example if the default branch has changed the same lines again since. They stay `not merged`.
+
+### Fetch before tidy
 
 `gitter tidy --fetch` [fetches first](listing.md#fetch-first), but unlike `gitter fetch --prune`, it does not notice branches that were deleted on the remote.

@@ -26,6 +26,8 @@ gitter tidy
 gitter tidy --delete
 ```
 
+If your team squashes its merges, add [`--squashed`](running.md#squash-merges).
+
 ## Update everything
 
 ```sh
