@@ -37,6 +37,7 @@ macro_rules! help_template {
   - {literal}ahead{literal:#}    Filters by commits ahead of upstream. (See: {usage}Count Value Patterns{usage:#})
   - {literal}behind{literal:#}   Filters by commits behind upstream.
   - {literal}unpushed{literal:#} Filters by commits of all local branches that are on no remote.
+  - {literal}fetched{literal:#}  Filters by the time since the last fetch, with the patterns of {literal}active{literal:#}. Use {literal}!fetched:<7d{literal:#} for old and unknown ones.
   - {literal}upstream{literal:#} Filters by the upstream of the current branch, e.g. {literal}upstream:origin/main{literal:#}; {literal}upstream:{literal:#} matches any,
              and {literal}upstream:gone{literal:#} one that was deleted.
   - {literal}tag{literal:#}      Filters by the tags on the current commit. {literal}tag:{literal:#} matches any, and {literal}tag:untagged{literal:#} repositories without one there.
@@ -62,7 +63,7 @@ macro_rules! help_template {
   Ex: {literal}-f 'author:\"Ada Lovelace\" || author:+\"van R\"+'{literal:#}
 
 {usage}Active Filter Value Patterns:{usage:#}
-  These patterns are used with the {literal}active{literal:#} prefix to filter by commit age.
+  These patterns are used with the {literal}active{literal:#} prefix to filter by commit age, and with {literal}fetched{literal:#}.
   Duration units: {literal}y{literal:#} (years), {literal}mo{literal:#} (months), {literal}d{literal:#} (days), {literal}h{literal:#} (hours), {literal}mi{literal:#} (minutes), {literal}s{literal:#} (seconds).
   Units can be combined (e.g., {literal}1y3mo2d{literal:#}).
 

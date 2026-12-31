@@ -77,6 +77,11 @@ pub fn print_details(props: &Properties, style: &Palette) {
         field("remote", &optional(""));
     }
 
+    match p.fetched_age.as_str() {
+        "" => field("fetched", &optional("")),
+        age => field("fetched", &format!("{age} ago")),
+    }
+
     let counts = [
         (p.commit_count, "commit", "commits"),
         (p.contributor_count, "contributor", "contributors"),

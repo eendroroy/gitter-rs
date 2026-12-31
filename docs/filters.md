@@ -22,6 +22,7 @@ Some filters are easy to confuse:
 | [`ahead:`, `unpushed:`](#by-work-that-is-not-finished), [`unreleased:`](#by-tag-and-release) | Commits of the current branch that its upstream does not have, commits of any local branch that are on no remote, or commits after the latest tag |
 | [`dirty:`, `changes:`, `stash:`](#by-work-that-is-not-finished) | There is something uncommitted, how many files that is, or work that was put aside |
 | [`tag:`, `tags:`, `release:`](#by-tag-and-release) | A tag on the current commit, any tag at all, or the latest one in the history |
+| `active:`, [`fetched:`](#when-was-the-last-fetch), `behind:` | The age of the latest commit, the age of the last fetch, or how many commits were missing then |
 | [`author:`, `user:`](#by-branch-author-and-age) | Who made the latest commit, or as whom you would commit |
 | [`branch:`, `branches:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, a local branch with that name exists, or the current branch is the default one of the remote, whatever that is called |
 
@@ -63,11 +64,28 @@ gitter ls -f '!has:LICENSE && !bare:'     # without a license
 | `unpushed:` | Commits of any local branch, or of a detached `HEAD`, that are on no remote. Also finds a branch that was never pushed. In a repository without a remote, that is every commit. Never matches a mirror |
 | `ahead:` | Commits that the upstream does not have |
 | `behind:` | Commits that are only in the upstream |
+| `fetched:<7d` | The last fetch was less than 7 days ago. See [below](#when-was-the-last-fetch) |
 | `stash:` | Stashed work |
 | `state:` | An operation in progress. `state:rebase` matches only that one. The others are `merge`, `cherry-pick`, `revert`, `bisect` and `mailbox` (`git am`) |
 
 - `changes:`, `ahead:`, `behind:`, `unpushed:` and `stash:` can have a number: `behind:3` for exactly 3, `behind:>5` for more, and `behind:<5` for fewer.
 - `ahead:` and `behind:` never match a branch without an upstream.
+
+### When was the last fetch?
+
+`behind:` and others only know what was fetched last. `fetched:` says how old that is, with the same [ages](#by-branch-author-and-age) as `active:`:
+
+```sh
+gitter -j8 -f '!fetched:<7d && !remote:' fetch    # where it is older, or not known
+```
+
+Git does not always know the time, and `fetched:` never matches then:
+
+- A new clone has none until the first `git fetch` or `git pull`.
+- A fetch that fails removes the one before.
+- Some programs fetch without leaving a time.
+
+So write `!fetched:<7d`, which also finds these, and not `fetched:>7d`. Linked worktrees share what was fetched, so the latest time of all of them counts.
 
 ## By tag and release
 
@@ -106,7 +124,7 @@ These four are different questions. For a project with the tags `v1.0.0` and `v2
 | `user:ada@example.com` | The name or email that Git would use for a new commit, also from your global configuration. `user:` matches if there is any |
 | `active:<7d` | A latest commit that is newer than 7 days. `active:>1y3mo` matches older ones, and `active:2d` those of that age, within one minute |
 
-The units for `active:` are `y`, `mo`, `d`, `h`, `mi` (minutes) and `s`. You can combine them.
+The units for `active:` and `fetched:` are `y`, `mo`, `d`, `h`, `mi` (minutes) and `s`. You can combine them.
 
 `behind:`, `ahead:`, `unpushed:`, `upstream:`, `default:`, `tags:`, `release:` and `unreleased:` only know what was fetched last. Run `gitter fetch --prune` first, or use [`gitter ls --fetch`](listing.md#fetch-first).
 

@@ -75,6 +75,7 @@ pub enum FilterType {
     Shallow,
     Language,
     Active,
+    Fetched,
     Ahead,
     Behind,
     Unpushed,
@@ -102,6 +103,7 @@ impl FilterType {
             "branches" => FilterType::Branches,
             "default" => FilterType::Default,
             "active" => FilterType::Active,
+            "fetched" => FilterType::Fetched,
             "dirty" => FilterType::Dirty,
             "changes" => FilterType::Changes,
             "bare" => FilterType::Bare,
@@ -170,7 +172,7 @@ impl ParsedFilter {
         let condition = if matches!(filter_type, FilterType::Default | FilterType::Shallow) {
             // `default:main` looks as if it would ask for a name.
             value_str.is_empty().then_some(FilterCondition::Any)?
-        } else if filter_type == FilterType::Active {
+        } else if matches!(filter_type, FilterType::Active | FilterType::Fetched) {
             let (op, duration_str) = if let Some(stripped) = value_str.strip_prefix('<') {
                 (Some('<'), stripped)
             } else if let Some(stripped) = value_str.strip_prefix('>') {

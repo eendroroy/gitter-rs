@@ -27,11 +27,12 @@ impl Needed {
     pub const DEFAULT_BRANCH: Needed = Needed(1 << 16);
     pub const RELEASE: Needed = Needed(1 << 17);
     pub const TAGS: Needed = Needed(1 << 18);
+    pub const FETCHED: Needed = Needed(1 << 19);
 
-    pub const ALL: Needed = Needed((1 << 19) - 1);
+    pub const ALL: Needed = Needed((1 << 20) - 1);
 
     /// Names that only a filter uses, so that no output has to wait for them.
-    pub const LOCAL_BRANCHES: Needed = Needed(1 << 19);
+    pub const LOCAL_BRANCHES: Needed = Needed(1 << 20);
 
     /// What `git fetch` does not change, so it can be read before. Only add what surely belongs here:
     /// anything else is read after. In a mirror, a fetch can also create or delete the branch that
@@ -78,6 +79,7 @@ impl Needed {
             "upstream" | "ahead" | "behind" => Self::TRACKING,
             "tag:n" => Self::TAGS,
             "release" | "unreleased" => Self::RELEASE,
+            "fetched:r" => Self::FETCHED,
             "labels" => Self::LABELS,
             "unpushed" => Self::UNPUSHED,
             "state" | "shallow" => Self::STATE,

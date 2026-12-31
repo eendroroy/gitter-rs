@@ -5,7 +5,7 @@ use crate::repository::properties::Properties;
 pub const BY_PATH: &str = "{_nesting_}{_path:r_}{_name_}";
 
 /// Short names for common orders. Where a filter has the same name, both mean the same detail.
-const NAMES: [(&str, &str); 15] = [
+const NAMES: [(&str, &str); 16] = [
     ("path", BY_PATH),
     ("name", "{_name_}"),
     ("branch", "{_branch:n_}"),
@@ -13,6 +13,7 @@ const NAMES: [(&str, &str); 15] = [
     ("language", "{_language_}"),
     ("remote", "{_remote:f_}"),
     ("time", "{_time:a_}"),
+    ("fetched", "{_fetched:r_}"),
     ("size", "{_size_}"),
     ("commits", "{_commit:c_}"),
     ("changes", "{_changes_}"),
@@ -56,6 +57,7 @@ impl SortValue {
             "time:a" => props.timestamp,
             // An age, which is less for a later time.
             "time:r" | "time:rc" => props.timestamp.map(|time| -time),
+            "fetched:r" => props.fetched.map(|time| -time),
             "nesting" | "branch:c" | "commit:c" | "remote:c" | "tag:c" | "worktree:c"
             | "stash:c" | "ahead" | "behind" | "unpushed" | "unreleased" | "changes" => {
                 render_placeholders(tag, props).parse().ok()

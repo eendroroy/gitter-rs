@@ -49,6 +49,7 @@ The full name of the command is `list`. It has other ways to show the repositori
   date      2026-12-24 09:30:12  4 d ago
   release   v1.4.0  12 commits since
   remote    origin  git@example.com:libs/api.git
+  fetched   2 h ago
   counts    182 commits, 4 contributors, 5 branches, 12 tags, 1 stash, 0 linked worktrees
   code      5120 lines  Rust 4800, TOML 200, Shell 120
   size      4.2M
@@ -63,6 +64,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | `status` | The number of files with uncommitted changes. Also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone |
 | `release` | The [latest tag](placeholders.md#tags-and-releases) in the history of the branch |
 | `remote` | One line for each remote, with its push URL if that is another one. [Passwords](metafile.md#passwords) are left out |
+| `fetched` | The last `git fetch` or `git pull`, if [that is known](filters.md#when-was-the-last-fetch) |
 | `counts` | Contributors are the authors of the commits in the current branch, told apart by email. A `.mailmap` file joins the addresses of one person |
 | `code` | The lines of code per language in the working tree, without empty lines, comments and ignored files |
 | `size` | What Git stores, without the files in the working tree |
@@ -77,6 +79,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | `name`, `path`, `absolute_path`, `nesting` | `path` is relative to the workspace, without the `./` of the other output. `.` is the workspace itself |
 | `branch`, `detached` | `branch` is `null` if `HEAD` is detached (`detached` is `true`), or if there are no commits (`false`) |
 | `default_branch`, `upstream`, `upstream_gone`, `ahead`, `behind`, `unpushed` | As in the [placeholders](placeholders.md#branch-and-upstream) |
+| `fetched_at` | The last fetch in seconds since 1970, or `null` if it is [not known](filters.md#when-was-the-last-fetch) |
 | `dirty`, `changes`, `state`, `bare`, `shallow` | `changes` is the number of files with uncommitted changes. `state` is an operation in progress, such as `merge` |
 | `commit` | The latest one: `hash`, `summary`, `author_name`, `author_email`, `time` in the local time zone, and `timestamp` in seconds since 1970 |
 | `tag` | The one on the current commit |
@@ -105,10 +108,11 @@ gitter ls -s '{_language_}{_commit:c_}'
 | `name`, `branch`, `author`, `language` | By text |
 | `remote` | By the fetch URL, with a password if it has one |
 | `time` | Oldest latest commit first |
+| `fetched` | Latest fetch first, unlike `time` |
 | `size`, `commits`, `changes`, `ahead`, `behind`, `unpushed`, `unreleased`, `stash` | Smallest first |
 
 - A template is compared one placeholder after the other: numbers, sizes and times by their value, everything else as text. Any other text in it makes no difference.
-- The ages `{_time:r_}` and `{_time:rc_}` put the latest commit first, unlike `time` and `{_time:a_}`.
+- The ages `{_time:r_}`, `{_time:rc_}` and `{_fetched:r_}` put the latest one first, unlike `time` and `{_time:a_}`.
 - Repositories without a value come first, and those with equal values are sorted by path. `--reverse` turns all of this around.
 
 ## Change the line

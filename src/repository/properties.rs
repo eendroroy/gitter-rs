@@ -2,13 +2,13 @@
 
 use crate::address::without_password;
 use crate::repository::helper::{
-    Remote, Tags, Tracking, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
-    get_branch_name, get_changes, get_commit_count, get_commit_summary, get_contributor_count,
-    get_current_branch, get_current_commit_info, get_default_branch, get_languages,
-    get_local_branches, get_main_repo, get_relative_path, get_relative_time, get_release,
-    get_remote_count, get_remotes, get_repo_name, get_repo_size, get_repo_state, get_shallow,
-    get_stash_count, get_tag_count, get_tags, get_tracking, get_unpushed, get_user,
-    get_worktree_count,
+    Remote, Tags, Tracking, get_absolute_path, get_absolute_time, get_age, get_bare,
+    get_branch_count, get_branch_name, get_changes, get_commit_count, get_commit_summary,
+    get_contributor_count, get_current_branch, get_current_commit_info, get_default_branch,
+    get_fetched, get_languages, get_local_branches, get_main_repo, get_relative_path,
+    get_relative_time, get_release, get_remote_count, get_remotes, get_repo_name, get_repo_size,
+    get_repo_state, get_shallow, get_stash_count, get_tag_count, get_tags, get_tracking,
+    get_unpushed, get_user, get_worktree_count,
 };
 use crate::repository::needed::Needed;
 use crate::repository::open::open;
@@ -55,6 +55,8 @@ pub struct Properties {
     pub upstream: String,
     pub ahead: String,
     pub behind: String,
+    pub fetched: Option<i64>, // seconds since 1970
+    pub fetched_age: String,
     pub upstream_gone: String, // configured, but it does not exist
     pub unpushed: String,
     pub all_tags: Vec<String>,     // only for filters
@@ -318,6 +320,10 @@ impl Properties {
             let Tracking { upstream, ahead, behind, gone } = get_tracking(repository);
             (self.upstream, self.ahead, self.behind) = (upstream, ahead, behind);
             self.upstream_gone = gone;
+        }
+        if needed.has(Needed::FETCHED) {
+            self.fetched = get_fetched(repository);
+            self.fetched_age = self.fetched.map(get_age).unwrap_or_default();
         }
         if needed.has(Needed::UNPUSHED) {
             self.unpushed = get_unpushed(repository).map(|n| n.to_string()).unwrap_or_default();

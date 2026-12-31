@@ -71,6 +71,11 @@ fn format_relative_time(commit_time_epoch: i64) -> (String, String) {
     (non_combined, combined)
 }
 
+/// The age of a time in seconds since 1970, in one unit.
+pub fn get_age(time: i64) -> String {
+    format_relative_time(time).0
+}
+
 pub fn get_relative_time(commit: Option<&Commit>) -> (String, String) {
     commit
         .map(|commit| format_relative_time(commit.time().seconds()))

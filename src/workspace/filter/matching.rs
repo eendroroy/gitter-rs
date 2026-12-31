@@ -74,19 +74,13 @@ impl ParsedFilter {
                             return false;
                         }
                     };
-                let now = Utc::now();
-                let age = now.signed_duration_since(commit_time);
-
-                match &self.condition {
-                    FilterCondition::ActiveLessThan(duration) => age < *duration,
-                    FilterCondition::ActiveGreaterThan(duration) => age > *duration,
-                    FilterCondition::ActiveExact(duration) => {
-                        let tolerance = Duration::minutes(1);
-                        age >= *duration - tolerance && age <= *duration + tolerance
-                    }
-                    _ => false,
-                }
+                self.evaluate_age(commit_time)
             }
+            // Usually it is not known, for example after cloning, so there is no warning.
+            FilterType::Fetched => repo_prop
+                .fetched
+                .and_then(|seconds| DateTime::from_timestamp(seconds, 0))
+                .is_some_and(|time| self.evaluate_age(time)),
         };
 
         if self.negate { !matched } else { matched }
@@ -103,6 +97,19 @@ impl ParsedFilter {
             FilterCondition::EndsWith(s) => target_string.ends_with(s),
             FilterCondition::Contains(s) => target_string.contains(s),
             FilterCondition::Any => !target_string.is_empty(),
+            _ => false,
+        }
+    }
+
+    fn evaluate_age(&self, time: DateTime<Utc>) -> bool {
+        let age = Utc::now().signed_duration_since(time);
+        match &self.condition {
+            FilterCondition::ActiveLessThan(duration) => age < *duration,
+            FilterCondition::ActiveGreaterThan(duration) => age > *duration,
+            FilterCondition::ActiveExact(duration) => {
+                let tolerance = Duration::minutes(1);
+                age >= *duration - tolerance && age <= *duration + tolerance
+            }
             _ => false,
         }
     }
@@ -139,6 +146,7 @@ impl Expression {
                 FilterType::Unpushed => Needed::UNPUSHED,
                 FilterType::Tag | FilterType::Tags => Needed::TAGS,
                 FilterType::Release | FilterType::Unreleased => Needed::RELEASE,
+                FilterType::Fetched => Needed::FETCHED,
                 FilterType::Label => Needed::LABELS,
                 FilterType::Stash => Needed::COUNTS,
                 FilterType::State | FilterType::Shallow => Needed::STATE,

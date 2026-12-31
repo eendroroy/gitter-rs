@@ -37,6 +37,8 @@ gitter -f 'behind: && !dirty:' pull --ff-only
 
 `behind:` compares with what was fetched last, and `--fetch` fetches first. The filter also leaves out repositories without an upstream, in which `git pull` would fail.
 
+To fetch only where [the last fetch](filters.md#when-was-the-last-fetch) is older than a day: `gitter -j8 -f '!fetched:<1d && !remote:' fetch`.
+
 If some of them failed, for example because of the network, try only those again: `gitter --failed pull --ff-only`.
 
 ## Work with a group of repositories

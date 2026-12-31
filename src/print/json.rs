@@ -7,6 +7,36 @@ pub fn to_json(p: &Properties) -> Value {
     let text = |s: &str| (!s.is_empty()).then(|| s.to_string());
     let count = |s: &str| s.parse::<usize>().ok();
 
+    let commit = json!({
+        "hash": text(&p.commit_hash),
+        "summary": text(&p.commit_summary),
+        "author_name": text(&p.author_name),
+        "author_email": text(&p.author_email),
+        "time": text(&p.absolute_time),
+        "timestamp": p.timestamp,
+    });
+    let remotes = p
+        .remotes
+        .iter()
+        .map(|r| {
+            json!({
+                "name": text(&r.name),
+                "fetch_url": text(&r.fetch_url),
+                "push_url": text(&r.push_url),
+            })
+        })
+        .collect::<Vec<_>>();
+    let languages = p
+        .languages
+        .iter()
+        .map(|(name, lines)| {
+            json!({
+                "name": name,
+                "lines_of_code": lines,
+            })
+        })
+        .collect::<Vec<_>>();
+
     json!({
         "name": p.name,
         "path": p.json_path(),
@@ -24,19 +54,13 @@ pub fn to_json(p: &Properties) -> Value {
         "upstream": text(&p.upstream),
         "ahead": count(&p.ahead),
         "behind": count(&p.behind),
+        "fetched_at": p.fetched,
         "upstream_gone": text(&p.upstream_gone),
         "unpushed": count(&p.unpushed),
         "tag": p.has_tag.then_some(&p.tag),
         "release": p.has_release.then_some(&p.release),
         "unreleased": count(&p.unreleased),
-        "commit": {
-            "hash": text(&p.commit_hash),
-            "summary": text(&p.commit_summary),
-            "author_name": text(&p.author_name),
-            "author_email": text(&p.author_email),
-            "time": text(&p.absolute_time),
-            "timestamp": p.timestamp,
-        },
+        "commit": commit,
         "commit_count": p.commit_count,
         "contributor_count": p.contributor_count,
         "remote": {
@@ -44,11 +68,7 @@ pub fn to_json(p: &Properties) -> Value {
             "fetch_url": text(&p.remote_fetch),
             "push_url": text(&p.remote_push),
         },
-        "remotes": p.remotes.iter().map(|r| json!({
-            "name": text(&r.name),
-            "fetch_url": text(&r.fetch_url),
-            "push_url": text(&r.push_url),
-        })).collect::<Vec<_>>(),
+        "remotes": remotes,
         "remote_count": p.remote_count,
         "tag_count": p.tag_count,
         "worktree_of": text(&p.worktree_of),
@@ -60,10 +80,7 @@ pub fn to_json(p: &Properties) -> Value {
         "size": text(&p.repo_size),
         "size_bytes": p.size_bytes,
         "language": text(&p.top_lang),
-        "languages": p.languages.iter().map(|(name, lines)| json!({
-            "name": name,
-            "lines_of_code": lines,
-        })).collect::<Vec<_>>(),
+        "languages": languages,
         "lines_of_code": p.lines_of_code(),
     })
 }

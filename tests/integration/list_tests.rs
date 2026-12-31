@@ -171,7 +171,7 @@ mod sorting {
             let expected = format!("\
 error: invalid sort order: {problem}
   tip: use a template such as `{{_name_}}`, or one of path, name, branch, author, language, remote, \
-time, size, commits, changes, ahead, behind, unpushed, unreleased, stash
+time, fetched, size, commits, changes, ahead, behind, unpushed, unreleased, stash
 ");
             assert_eq!(err, expected);
         }
@@ -223,6 +223,7 @@ mod long {
         };
         let out = replace(&out, r"(?m)^  commit    [0-9a-f]{8}  ", "  commit    HASH  ");
         let out = replace(&out, r"(?m)^(  date      .*)  \d+ y ago$", "$1  AGE ago");
+        let out = replace(&out, r"(?m)^  fetched   \d+ s ago$", "  fetched   AGE ago");
         replace(&out, r"(?m)^  size      [\d.]+[BKM]$", "  size      SIZE")
     }
 
@@ -260,6 +261,7 @@ mod long {
   release   v1  0 commits since
   remote    origin  ../../origin.git
             up      https://example.com/up.git  (push: https://example.com/push.git)
+  fetched   AGE ago
   counts    2 commits, 1 contributor, 3 branches, 2 tags, 1 stash, 0 linked worktrees
   code      -
   size      SIZE
@@ -311,6 +313,7 @@ mod long {
   date      -
   release   -
   remote    -
+  fetched   -
   counts    0 commits, 0 contributors, 0 branches, 0 tags, 0 stashes, 0 linked worktrees
   code      -
   size      SIZE
@@ -585,7 +588,9 @@ mod long {
         ] {
             let (status, out, err) = gitter(&root, &[args, &["--fetch"]].concat());
             assert_eq!((status, out.as_str()), (code, ""), "{args:?}: {err}");
-            assert!(err.starts_with("error: ") && !err.contains("fetched"), "{args:?}: {err}");
+            assert!(err.starts_with("error: "), "{args:?}: {err}");
+            let fetched = err.contains("Fetching") || err.contains("not fetched");
+            assert!(!fetched, "{args:?}: {err}");
         }
         fs::remove_dir_all(root).unwrap();
     }

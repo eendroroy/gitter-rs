@@ -319,6 +319,7 @@ fn details_of_what_is_not_cloned_are_not_known() {
         "user:",
         "shallow:",
         "changes:0",
+        "fetched:<1y",
     ] {
         assert_eq!(list(filter), "", "{filter}");
         assert!(list(&format!("!{filter}")).starts_with("./gone"), "{filter}");
@@ -403,5 +404,60 @@ fn changes_are_counted_by_file() {
     assert!(bare["changes"].is_null() && bare["dirty"] == false);
     let (_, out, _) = gitter(&root, &["ls", "-l", "-f", "name:many"]);
     assert!(out.contains("\n  status    12 uncommitted changes, 1 unpushed commit\n"), "{out}");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn fetched_is_the_time_of_the_last_successful_fetch() {
+    let root = workspace("fetched", &["remote"]);
+    for repo in ["fresh", "new", "old"] {
+        git(&root, &["clone", "-q", "remote", repo]);
+    }
+    let fetch_head = |repo: &str| root.join(repo).join(".git/FETCH_HEAD");
+    let made = |path: &Path, days: u64| {
+        let time = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86400);
+        fs::File::options().append(true).open(path).unwrap().set_modified(time).unwrap();
+    };
+    for repo in ["new", "old"] {
+        git(&root.join(repo), &["fetch", "-q"]);
+    }
+    made(&fetch_head("new"), 1);
+    made(&fetch_head("old"), 20);
+
+    let expected = "fresh -\nnew 24 h\nold 20 d\nremote -\n";
+    assert_eq!(list(&root, "{_name_} {_fetched:r_}"), expected);
+    assert_eq!(value(&root, "fresh", "{_fetched:r_}"), "");
+    for (filter, expected) in [
+        ("fetched:<7d", "new"),
+        ("fetched:>7d", "old"),
+        ("fetched:20d", "old"),
+        ("!fetched:<7d", "fresh old remote"),
+    ] {
+        assert_eq!(names(&root, filter), expected, "{filter}");
+    }
+    refuses(&root, "fetched:");
+    refuses(&root, "fetched:soon");
+    // What is not known, and then the latest.
+    let (_, out, _) = gitter(&root, &["ls", "-s", "fetched", "-t", "{_name_}"]);
+    assert_eq!(out, "fresh\nremote\nnew\nold\n");
+    let day = json(&root, "new")["fetched_at"].as_i64().unwrap()
+        - json(&root, "old")["fetched_at"].as_i64().unwrap();
+    assert!((day - 19 * 86400).abs() < 60, "{day}");
+    assert!(json(&root, "fresh")["fetched_at"].is_null());
+
+    // A linked worktree has a file of its own, but what it fetches is for all of them.
+    git(&root.join("old"), &["worktree", "add", "-q", "--detach", "../linked"]);
+    assert_eq!(names(&root, "fetched:<7d"), "new");
+    git(&root.join("linked"), &["fetch", "-q"]);
+    let args = ["--worktrees", "ls", "-f", "fetched:<1h", "-t", "{_name_}"];
+    assert_eq!(gitter(&root, &args).1, "linked\nold\n");
+
+    // A fetch that fails removes the time.
+    git(&root.join("new"), &["remote", "set-url", "origin", "../nowhere"]);
+    assert_eq!(gitter(&root, &["-f", "name:new", "fetch", "-q"]).0, 1);
+    assert_eq!(names(&root, "!fetched:<7d"), "fresh new remote");
+    // One of gitter counts too.
+    assert_eq!(gitter(&root, &["ls", "--fetch", "-f", "name:fresh"]).0, 0);
+    assert_eq!(names(&root, "fetched:<1h"), "fresh old");
     fs::remove_dir_all(root).unwrap();
 }

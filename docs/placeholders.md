@@ -44,6 +44,7 @@ For the repository `/home/ada/work/libs/api` in the workspace `/home/ada/work`, 
 | `{_default_}` | [Default branch](#the-default-branch) of the remote, such as `main` |
 | `{_upstream_}` | Its upstream, empty if there is none |
 | `{_ahead_}`, `{_behind_}` | Commits ahead of and behind the upstream, empty if there is none |
+| `{_fetched:r_}` | Time since the last `git fetch` or `git pull`, such as `2 h`. Empty if it is [not known](filters.md#when-was-the-last-fetch) |
 | `{_unpushed_}` | Commits of all local branches that are on no remote, empty for a mirror |
 | `{_state_}` | Operation in progress: `merge`, `rebase`, `cherry-pick`, `revert`, `bisect` or `mailbox` |
 

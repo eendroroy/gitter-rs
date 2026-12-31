@@ -365,6 +365,13 @@ define_holders! {
     }
 
     {
+        "fetched:r", "{_fetched:r_}", "Time since the last fetch in one unit (empty if it is not known).",
+
+        |s, _c| s.fetched_age.clone(),
+        |s, _c, l| apply_age_style(&s.fetched_age, l.map(|i| i.fetched_age))
+    }
+
+    {
         "unpushed", "{_unpushed_}", "Commits of all local branches that are on no remote (empty for a mirror).",
 
         |s, _c| s.unpushed.clone(),

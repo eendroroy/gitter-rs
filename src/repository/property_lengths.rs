@@ -40,6 +40,7 @@ pub struct PropertyLengths {
     pub author_email: usize,
     pub relative_time: AgeWidths,
     pub relative_time_combined: AgeWidths,
+    pub fetched_age: AgeWidths,
     pub absolute_time: usize,
     pub dirty: usize,
     pub changes: usize,
@@ -96,6 +97,7 @@ impl PropertyLengths {
         self.author_email = max(self.author_email, display_width(or_missing(&s.author_email)));
         self.relative_time.fit(or_missing(&s.relative_time));
         self.relative_time_combined.fit(or_missing(&s.relative_time_combined));
+        self.fetched_age.fit(or_missing(&s.fetched_age));
         self.absolute_time = max(self.absolute_time, display_width(or_missing(&s.absolute_time)));
         self.dirty = max(self.dirty, display_width(s.dirty_marker()));
         self.changes = max(self.changes, display_width(or_missing(&s.changes)));
