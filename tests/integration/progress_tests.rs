@@ -7,8 +7,9 @@ use std::io::Read;
 use std::os::fd::{FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The repositories `a`, `b` and `c`.
 fn workspace(name: &str) -> PathBuf {
@@ -27,8 +28,12 @@ fn gitter(root: &Path, args: &[&str]) -> Command {
     command
 }
 
-/// Starts the command on a terminal with so many columns, which collects what is written to it.
-fn start(mut command: Command, columns: u16) -> (Child, JoinHandle<String>) {
+/// What was written so far.
+type Written = Arc<Mutex<Vec<u8>>>;
+
+/// Starts the command on a terminal with so many columns, which collects what is written to it, until
+/// the thread ends.
+fn start(mut command: Command, columns: u16) -> (Child, JoinHandle<()>, Written) {
     let (mut master, mut slave) = (0, 0);
     let mut size = libc::winsize {
         ws_row: 24,
@@ -46,22 +51,28 @@ fn start(mut command: Command, columns: u16) -> (Child, JoinHandle<String>) {
     command.stdout(slave.try_clone().unwrap()).stderr(slave);
     let child = command.spawn().unwrap();
     drop(command); // it has the terminal open too
+    let written = Written::default();
+    let all = written.clone();
     let reader = thread::spawn(move || {
-        let (mut master, mut all, mut buffer) = (master, Vec::new(), [0; 4096]);
+        let (mut master, mut buffer) = (master, [0; 4096]);
         // On Linux, the end is an error.
         while let Ok(length @ 1..) = master.read(&mut buffer) {
-            all.extend(&buffer[..length]);
+            all.lock().unwrap().extend(&buffer[..length]);
         }
-        String::from_utf8(all).unwrap()
     });
-    (child, reader)
+    (child, reader, written)
 }
 
 /// All that was written.
 fn written(command: Command, columns: u16) -> String {
-    let (mut child, reader) = start(command, columns);
+    let (mut child, reader, written) = start(command, columns);
     child.wait().unwrap();
-    reader.join().unwrap()
+    reader.join().unwrap();
+    text(&written)
+}
+
+fn text(written: &Written) -> String {
+    String::from_utf8(written.lock().unwrap().clone()).unwrap()
 }
 
 /// What is left to see, without spaces at the end of lines. Knows what `gitter` uses: going to the
@@ -171,6 +182,36 @@ fn progress_uses_plain_characters_where_others_may_not_work() {
 }
 
 #[test]
+fn progress_has_the_color_of_how_much_is_done() {
+    let root = workspace("colors");
+    let args = ["-j3", "--plain", "exec", "bash", "-c", "[ {_name_} != a ] || sleep 1.6"];
+    let run = |term: &str, depth: &str, no_color: bool, more: &[&str]| {
+        let mut command = gitter(&root, &[more, &args].concat());
+        command.env("TERM", term).env("COLORTERM", depth).env_remove("NO_COLOR");
+        if no_color {
+            command.env("NO_COLOR", "1");
+        }
+        thread::spawn(|| written(command, 100))
+    };
+    let bar = format!("|{}{}|", "█".repeat(16), " ".repeat(8));
+    // Two of three are done.
+    let runs = [
+        (run("xterm-256color", "truecolor", false, &[]), "\u{1b}[38;2;149;220;0m"),
+        (run("xterm-256color", "", false, &[]), "\u{1b}[38;5;190m"),
+        (run("xterm", "", false, &[]), "\u{1b}[33m"),
+        (run("xterm", "truecolor", true, &[]), ""),
+        (run("xterm", "truecolor", false, &["--color", "never"]), ""),
+    ];
+    for (run, color) in runs {
+        let text = run.join().unwrap();
+        let end = if color.is_empty() { "" } else { "\u{1b}[0m" };
+        let expected = format!("\r\n{color}{bar}{end}  66%  2/3 done, waiting for ./a\u{1b}[K");
+        assert!(text.contains(&expected), "{expected:?} {text:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn progress_never_wraps() {
     let root = workspace("narrow");
     let long = "a-repository-with-a-very-long-name-in-a-narrow-terminal";
@@ -214,12 +255,19 @@ fn progress_disappears_with_ctrl_c() {
     // The command needs some time to end, in which no new line may appear.
     let code = "trap 'sleep 1.5; exit' INT TERM; sleep 30 & wait";
     let args = ["-j3", "--plain", "exec", "bash", "-c", code];
-    let (mut child, reader) = start(gitter(&root, &args), 80);
-    thread::sleep(Duration::from_millis(1800));
+    let (mut child, reader, written) = start(gitter(&root, &args), 80);
+    let since = Instant::now();
+    // `lossy`, as only a part of a character may have arrived.
+    let is_shown = || String::from_utf8_lossy(&written.lock().unwrap()).contains("for ./a");
+    while !is_shown() {
+        assert!(since.elapsed() < Duration::from_secs(20), "no progress");
+        thread::sleep(Duration::from_millis(20));
+    }
     // SAFETY: only sends a signal to the process that this test has started.
     unsafe { libc::kill(child.id() as i32, libc::SIGINT) };
     child.wait().unwrap();
-    let text = reader.join().unwrap();
+    reader.join().unwrap();
+    let text = text(&written);
     assert!(text.contains("0/3 done, waiting for ./a"), "{text:?}");
     assert!(!screen(&text).contains("waiting for"), "{text:?}");
     fs::remove_dir_all(root).unwrap();

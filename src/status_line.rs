@@ -1,7 +1,7 @@
 //! A line at the bottom of the terminal that disappears again, for progress. An empty line is above it.
 //! Whatever `gitter` prints clears both first, so that it appears in their place.
 
-use anstream::AutoStream;
+use anstream::{AutoStream, ColorChoice};
 use std::io::{self, IsTerminal, Write};
 use std::sync::{LazyLock, Mutex};
 use terminal_size::terminal_size_of;
@@ -38,6 +38,11 @@ pub fn width() -> Option<usize> {
     }
     let columns = terminal_size_of(io::stderr()).map_or(80, |(width, _)| usize::from(width.0));
     (columns >= LEAST).then(|| columns - 1 - ECHO)
+}
+
+/// Whether a text for `show` may have colors: they are not taken out again.
+pub fn is_colored() -> bool {
+    AutoStream::choice(&io::stderr()) != ColorChoice::Never
 }
 
 /// Shows `text`, in place of the one before. The cursor must be at the start of a line.

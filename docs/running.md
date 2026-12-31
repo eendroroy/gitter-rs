@@ -110,6 +110,7 @@ After a second, the bottom of the terminal shows how much is done, and which res
 |███████▌           |  40%  16/40 done, waiting for ./libs/api
 ```
 
+- Its color goes from red at 0% over yellow to green at 100%, gradually if the terminal has enough colors. [`--color never`](commands.md) and `NO_COLOR` turn that off.
 - At the end, it disappears. It is never in a file, a pipe or `--json`.
 - `--timeout`, [`--group`](#compare-the-results) and [`--fetch`](listing.md#fetch-first) have it too. Without any of these options, commands use the terminal themselves, so there is none.
 - Without UTF-8, in the console of Linux, or [if you turn Unicode off](configuration.md#without-unicode), it looks like `[#######------------]`. A narrow terminal shows only the percentage and the text.
