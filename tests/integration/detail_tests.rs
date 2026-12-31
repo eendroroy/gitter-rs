@@ -311,9 +311,41 @@ fn details_of_what_is_not_cloned_are_not_known() {
         "release:",
         "release:untagged",
         "unreleased:0",
+        "user:",
     ] {
         assert_eq!(list(filter), "", "{filter}");
         assert!(list(&format!("!{filter}")).starts_with("./gone"), "{filter}");
     }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn user_is_who_would_commit() {
+    let root = workspace("user", &["global", "work"]);
+    git(&root.join("work"), &["config", "user.name", "Ada Lovelace"]);
+    git(&root.join("work"), &["config", "user.email", "ada@work.example"]);
+    fs::write(root.join(".gitconfig"), "[user]\nemail = me@home.example\n").unwrap();
+    let names = |filter: &str| {
+        let mut command = gitter_command(&root);
+        command.args(["ls", "-f", filter, "-t", "{_name_}"]);
+        // The user of the tests would hide those in the files.
+        command.env("HOME", &root).env("XDG_CONFIG_HOME", &root);
+        command.env("GIT_CONFIG_COUNT", "0").env("GIT_CONFIG_NOSYSTEM", "1");
+        outcome(&mut command).1
+    };
+    for (filter, expected) in [
+        ("user:ada@work.example", "work\n"),
+        ("user:\"Ada Lovelace\"", "work\n"),
+        ("user:+@home.example", "global\n"),
+        ("!user:ada@work.example", "global\n"),
+        ("user:", "global\nwork\n"),
+        ("user:nobody", ""),
+    ] {
+        assert_eq!(names(filter), expected, "{filter}");
+    }
+    // Unlike the author, it does not depend on the commits.
+    assert_eq!(names("author:ada@work.example"), "");
+    fs::write(root.join(".gitconfig"), "").unwrap();
+    assert_eq!(names("!user:"), "global\n");
     fs::remove_dir_all(root).unwrap();
 }

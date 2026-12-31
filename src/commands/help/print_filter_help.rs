@@ -48,6 +48,7 @@ macro_rules! help_template {
   - {literal}state{literal:#}    Filters by in-progress operation, e.g. {literal}state:rebase{literal:#}; {literal}state:{literal:#} matches any.
   - {literal}remote{literal:#}   Filters by the fetch url of any remote.
   - {literal}author{literal:#}   Filters by name or email of the latest commit author.
+  - {literal}user{literal:#}     Filters by the name or email that Git would use for a new commit. {literal}user:{literal:#} matches any.
 
 {header}Value Patterns:{header:#}
   - {literal}value{literal:#}    Exact match.

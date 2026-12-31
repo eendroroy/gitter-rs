@@ -48,6 +48,10 @@ impl ParsedFilter {
                 self.evaluate_condition(&repo_prop.author_name)
                     || self.evaluate_condition(&repo_prop.author_email)
             }
+            FilterType::User => {
+                self.evaluate_condition(&repo_prop.user_name)
+                    || self.evaluate_condition(&repo_prop.user_email)
+            }
             FilterType::Has => match &self.condition {
                 FilterCondition::Exact(path) => repo_prop.has_path(path),
                 _ => false,
@@ -128,6 +132,7 @@ impl Expression {
                 FilterType::Dirty => Needed::DIRTY,
                 FilterType::Language => Needed::LANGUAGE,
                 FilterType::Active | FilterType::Author => Needed::COMMIT,
+                FilterType::User => Needed::USER,
                 FilterType::Ahead | FilterType::Behind | FilterType::Upstream => Needed::TRACKING,
                 FilterType::Unpushed => Needed::UNPUSHED,
                 FilterType::Tag | FilterType::Tags => Needed::TAGS,

@@ -87,6 +87,7 @@ pub enum FilterType {
     State,
     Remote,
     Author,
+    User,
     Has,
 }
 
@@ -116,6 +117,7 @@ impl FilterType {
             "state" => FilterType::State,
             "remote" => FilterType::Remote,
             "author" => FilterType::Author,
+            "user" => FilterType::User,
             "has" => FilterType::Has,
             _ => return None,
         })
@@ -208,6 +210,7 @@ impl ParsedFilter {
                 | FilterType::Upstream
                 | FilterType::Label
                 | FilterType::Worktree
+                | FilterType::User
         ) && value_str.is_empty()
         {
             FilterCondition::Any

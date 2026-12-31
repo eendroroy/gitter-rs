@@ -21,6 +21,7 @@ Some filters are easy to confuse:
 | [`name:`, `path:`, `has:`](#by-name-and-place) | The directory of the repository, the directory that contains it, or a file or directory in it. For `libs/api/Cargo.toml`, these are `name:api`, `path:libs/` and `has:Cargo.toml` |
 | [`ahead:`, `unpushed:`](#by-work-that-is-not-finished), [`unreleased:`](#by-tag-and-release) | Commits of the current branch that its upstream does not have, commits of any local branch that are on no remote, or commits after the latest tag |
 | [`tag:`, `tags:`, `release:`](#by-tag-and-release) | A tag on the current commit, any tag at all, or the latest one in the history |
+| [`author:`, `user:`](#by-branch-author-and-age) | Who made the latest commit, or as whom you would commit |
 | [`branch:`, `branches:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, a local branch with that name exists, or the current branch is the default one of the remote, whatever that is called |
 
 ## By name and place
@@ -99,6 +100,7 @@ These four are different questions. For a project with the tags `v1.0.0` and `v2
 | `upstream:origin/main` | The upstream of the current branch. `upstream:` matches if there is one |
 | `upstream:gone` | An upstream that was deleted, which often means that the branch was merged |
 | `author:+ada+` | The name or email of the author of the latest commit. `author:` alone matches repositories without commits, so `!author:` leaves them out |
+| `user:ada@example.com` | The name or email that Git would use for a new commit, also from your global configuration. `user:` matches if there is any |
 | `active:<7d` | A latest commit that is newer than 7 days. `active:>1y3mo` matches older ones, and `active:2d` those of that age, within one minute |
 
 The units for `active:` are `y`, `mo`, `d`, `h`, `mi` (minutes) and `s`. You can combine them.

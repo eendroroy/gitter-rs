@@ -156,7 +156,7 @@ gitter -f 'remote:+old.example.com+' exec bash -c \
 
 ```sh
 gitter -f 'remote:+github.com+' config user.email ada@example.com
-gitter ls -t '{_repo_}  {_user:e_}'   # check
+gitter ls -f 'remote:+github.com+ && !user:ada@example.com'   # is another one left?
 ```
 
 ## Move your workspace to another computer
