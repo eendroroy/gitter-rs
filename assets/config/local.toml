@@ -76,7 +76,7 @@ fail-fast = false
 # Saved commands. Besides `run`, which is required, and `about`, they can have these options:
 #   Which repositories: filter, pwd, max-depth, failed, worktrees
 #   How they are shown: sort, reverse, info-template, align
-#   How to run:         jobs, timeout, fail-fast, dry-run, no-defaults
+#   How to run:         jobs, timeout, fail-fast, ok-status, dry-run, no-defaults
 #   What is printed:    show-info, show-command, plain, quiet, json
 # `pwd` is a directory such as "/home/ada/projects". Options that only one command has go into
 # `run`, as in ["list", "--fetch"].

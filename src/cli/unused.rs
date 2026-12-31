@@ -108,6 +108,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
                 (how.dry_run, "dry-run", "it only shows something, and changes nothing"),
                 (how.jobs.is_some(), "jobs", "it is for git, exec, script, meta sync and --fetch"),
                 (how.fail_fast, "fail-fast", RUNS),
+                (how.ok_status.is_some(), "ok-status", RUNS),
                 (how.timeout.is_some(), "timeout", "it is for git, exec, script and --fetch"),
                 (how.plain, "plain", RUNS),
                 (how.json, "json", "it is for commands that list or run something"),
@@ -121,6 +122,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
     how.dry_run |= own.dry_run;
     how.jobs = own.jobs.or(how.jobs);
     how.fail_fast |= own.fail_fast;
+    how.ok_status = own.ok_status.or(how.ok_status);
     how.timeout = own.timeout.or(how.timeout);
     how.plain |= own.plain;
     how.json |= own.json;

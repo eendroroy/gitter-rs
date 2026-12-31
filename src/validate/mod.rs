@@ -59,6 +59,7 @@ fn how_to_run(output: &OutputArgs, how: &HowArgs) -> HowToRun {
         dry_run: how.dry_run,
         jobs,
         fail_fast: how.fail_fast,
+        accepted: how.ok_status.unwrap_or_default(),
         timeout: how.timeout,
         quiet: output.quiet,
         // Also with a time limit: a command that waits for input, or a pager, would only run into

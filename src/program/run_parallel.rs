@@ -1,3 +1,4 @@
+use super::accepted::Accepted;
 use super::limit::Limit;
 use super::stop::{start, stop};
 use crate::style::reason;
@@ -24,10 +25,6 @@ pub struct Finished {
 }
 
 impl Finished {
-    fn failed(&self) -> bool {
-        !self.status.as_ref().is_ok_and(ExitStatus::success)
-    }
-
     /// Standard output and standard error on their own. Bytes that are not UTF-8 are replaced.
     pub fn texts(&self) -> (String, String) {
         let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
@@ -58,9 +55,9 @@ impl Finished {
 }
 
 /// Why a command counts as failed, or `None` if it does not.
-pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
+pub fn problem(status: &io::Result<ExitStatus>, accepted: Accepted) -> Option<String> {
     match status {
-        Ok(status) if status.success() => None,
+        Ok(status) if accepted.has(*status) => None,
         // `exit status: 1` or `signal: 9 (SIGKILL)`
         Ok(status) => Some(status.to_string().replacen(": ", " ", 1)),
         Err(e) if e.kind() == io::ErrorKind::TimedOut => Some(e.to_string()),
@@ -69,11 +66,11 @@ pub fn problem(status: &io::Result<ExitStatus>) -> Option<String> {
 }
 
 /// Runs `jobs` commands at a time. `done` gets them in their original order, each one as soon as
-/// it and all before it have ended. With `fail_fast`, no more are started once one has failed.
+/// it and all before it have ended. No more are started once `ends_all` is true for one.
 pub fn run_parallel(
     commands: Vec<Command>,
     jobs: usize,
-    fail_fast: bool,
+    ends_all: impl Fn(&io::Result<ExitStatus>) -> bool + Sync,
     limit: Option<Limit>,
     mut done: impl FnMut(usize, Finished),
 ) {
@@ -85,7 +82,7 @@ pub fn run_parallel(
     };
     let run = |command| {
         let finished = run_captured(command, limit);
-        if fail_fast && finished.failed() {
+        if ends_all(&finished.status) {
             stopped.store(true, Ordering::SeqCst);
         }
         finished

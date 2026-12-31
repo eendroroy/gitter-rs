@@ -69,6 +69,7 @@ For `git`, `exec`, `script` and `run <NAME>`:
 | `-j`, `--jobs <N>` | Run in [`N` repositories at once](running.md#run-in-several-at-once), instead of 1 | `meta sync`, which clones 4 at once without it, and `--fetch`, which fetches in 8 |
 | `--timeout <TIME>` | [Stop a command](running.md#set-a-time-limit) that takes longer, such as `30s` or `5mi` | `--fetch` |
 | `--fail-fast` | Skip the rest [after a failure](running.md#if-a-command-fails) | |
+| `--ok-status <LIST>` | Exit statuses that [count as success](running.md#a-status-can-be-an-answer) besides 0, such as `1` or `1,3` | |
 | `--plain` | [Print only](running.md#choose-what-is-printed) what the commands print | |
 | `--json` | Print the [results as JSON](running.md#get-the-results-as-json) | `list`, `meta status` and `meta list` |
 | `-i`, `--show-info <WHEN>` | Show the line about each repository: `always` or `never` | |

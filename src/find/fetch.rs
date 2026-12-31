@@ -1,7 +1,7 @@
 use crate::contract::Fetch;
 use crate::eprintln;
 use crate::print_warn;
-use crate::program::{command, problem, run_parallel};
+use crate::program::{Accepted, command, problem, run_parallel};
 use crate::repository::properties::shown_path;
 use crate::style::show_controls;
 use std::collections::HashSet;
@@ -38,18 +38,24 @@ pub fn fetch(Fetch { args, quiet, more }: &Fetch, found: &[PathBuf], base: &Path
         })
         .collect();
     let jobs = args.jobs.map_or(JOBS, usize::from).min(commands.len());
-    run_parallel(commands, jobs, false, args.timeout, |index, finished| {
-        if let Some(problem) = problem(&finished.status) {
-            let (_, errors) = finished.texts();
-            // The last thing git says is often only general advice. A limit says enough by itself.
-            let reason = errors
-                .lines()
-                .find_map(|line| line.strip_prefix("fatal: ").or(line.strip_prefix("error: ")))
-                .filter(|_| finished.status.is_ok())
-                .unwrap_or(&problem);
-            print_warn!("{} not fetched: {}", shown(&dirs[index], base), show_controls(reason));
-        }
-    });
+    run_parallel(
+        commands,
+        jobs,
+        |_| false,
+        args.timeout,
+        |index, finished| {
+            if let Some(problem) = problem(&finished.status, Accepted::default()) {
+                let (_, errors) = finished.texts();
+                // The last thing git says is often only general advice. A limit says enough by itself.
+                let reason = errors
+                    .lines()
+                    .find_map(|line| line.strip_prefix("fatal: ").or(line.strip_prefix("error: ")))
+                    .filter(|_| finished.status.is_ok())
+                    .unwrap_or(&problem);
+                print_warn!("{} not fetched: {}", shown(&dirs[index], base), show_controls(reason));
+            }
+        },
+    );
 }
 
 /// Where the repository keeps its remote-tracking branches, or `None` if it has no remote.

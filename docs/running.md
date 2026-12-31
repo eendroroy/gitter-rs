@@ -165,7 +165,20 @@ On Linux and macOS, `gitter` waits until its commands and the programs that they
 | `1` | A command failed or could not be started in at least one repository, `meta` found [a problem](metafile.md#what-the-rows-mean), or `gitter` could not do its work, for example because a script file does not exist |
 | `2` | The options or arguments are wrong, including an invalid filter or sort order, or there is a mistake in a configuration file. Nothing was run |
 
-**A status can be an answer.** `grep` without a match and `git diff --quiet` with changes also end with status 1, and so count as failed. If that is fine, say so: `gitter exec bash -c 'grep -rn TODO src || true'`.
+### A status can be an answer
+
+`git grep` ends with status 1 if it finds nothing, and `git diff --quiet` if there are changes. To not count that as failed, name the status:
+
+```sh
+gitter --ok-status 1 grep -n TODO
+```
+
+- 0 is always fine. For several others, use commas: `--ok-status 1,3`.
+- Any other status still counts as failed, such as 128 for an error of Git. So this is safer than `|| true` in shell code.
+- So does a command that is stopped, runs into the [time limit](#set-a-time-limit), or cannot be started.
+- [`--json`](#get-the-results-as-json) still shows the real status.
+
+### What goes where
 
 Results go to standard output. Notes, totals, warnings and errors go to standard error, so you can pass on the results alone.
 

@@ -961,3 +961,59 @@ fn directory_names_need_not_be_valid_text() {
     assert_eq!(run(&["--failed", "exec", "echo", "{_name_}"]).1, "w\u{fffd}b\n");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn ok_status_names_what_else_counts_as_success() {
+    let root = workspace("ok-status");
+    // Status 0, 1 and 3, in this order.
+    let code = "case {_name_} in tool) exit 0;; web) exit 1;; api) exit 3;; esac";
+    let quiet = ["-i", "never", "-c", "never"];
+    let bash = ["exec", "bash", "-c", code];
+    let with = |more: &[&str]| run(&root, &[&quiet[..], more, &bash].concat());
+
+    for more in [&[][..], &["-j3"], &["--timeout", "9s"]] {
+        let (status, _, err) = with(&[&["--ok-status", "1"], more].concat());
+        let expected = "failed  ./libs/api  exit status 3\n2 ok, 1 failed\n";
+        assert_eq!((status, err.as_str()), (1, expected), "{more:?}");
+        assert_eq!(with(&[&["--ok-status=1,3"], more].concat()), (0, String::new(), String::new()));
+    }
+    // Nothing failed, so there is nothing to run again.
+    assert_eq!(run(&root, &["--failed", "status"]).0, 1);
+
+    // It goes on after a status that is fine.
+    for more in [&["--fail-fast"][..], &["--fail-fast", "-j2"]] {
+        let (_, _, err) = with(&[&["--ok-status", "1"], more].concat());
+        assert!(err.ends_with("2 ok, 1 failed\n"), "{more:?} {err}");
+    }
+
+    // After `exec` too, and the JSON keeps the real status.
+    let json = ["--json", "exec", "--ok-status", "1,3", "bash", "-c", code];
+    let (status, out, _) = outcome(gitter_command(&root).args(json));
+    let results: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let statuses = [0, 1, 2].map(|index| results[index]["status"].as_i64());
+    assert_eq!((status, statuses), (0, [Some(0), Some(1), Some(3)]));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn ok_status_never_hides_what_has_no_status() {
+    let root = workspace("ok-status-none");
+    let all = (0..=255).map(|n| n.to_string()).collect::<Vec<_>>().join(",");
+    for command in [
+        &["exec", "gitter-no-such-program"][..],
+        &["exec", "bash", "-c", "kill -9 $$"],
+        &["--timeout", "1s", "exec", "sleep", "30"],
+    ] {
+        let (status, _, err) = run(&root, &[&["--ok-status", &all, "-j3"], command].concat());
+        assert!(status == 1 && err.ends_with("3 failed\n"), "{command:?} {err}");
+    }
+    for wrong in ["256", "-1", "x", "", "1,"] {
+        let (status, out, _) =
+            run(&root, &[&format!("--ok-status={wrong}"), "exec", "touch", "ran"]);
+        assert_eq!((status, out.as_str()), (2, ""), "{wrong}");
+    }
+    assert!(!root.join("tool/ran").exists());
+    let (status, _, err) = run(&root, &["--ok-status", "1", "list"]);
+    assert!(status == 2 && err.contains("does not use --ok-status"), "{err}");
+    fs::remove_dir_all(root).unwrap();
+}

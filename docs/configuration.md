@@ -184,6 +184,7 @@ Use the long name of an [option that many commands share](commands.md#which-repo
 | `sort` | `"time"` | The order of the repositories |
 | `jobs` | `8` | Run in several repositories at once |
 | `timeout` | `"30s"` | Stop a command that takes longer |
+| `ok-status` | `1` or `"1,3"` | Exit statuses that [count as success](running.md#a-status-can-be-an-answer) |
 | `info-template` | `"{_repo_}  {_branch:n_}"` | The line about each repository |
 | `align`, `show-info`, `show-command` | `"always"` or `"never"` | What the output looks like |
 | `plain`, `quiet`, `json` | `true` or `false` | How much of the output to print |

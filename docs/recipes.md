@@ -69,7 +69,7 @@ Each line starts with the path of the repository:
 libs/api/main.py:1:TODO: tidy up
 ```
 
-`git grep` alone ends with status 1 if it finds nothing, which `gitter` would report as a failure. Here, the status is the one of `sed`.
+`git grep` ends with status 1 if it finds nothing, but here, the status is the one of `sed`. Without the paths, `gitter --ok-status 1 grep -n TODO` is [enough](running.md#a-status-can-be-an-answer).
 
 ## List your commits of the last week
 

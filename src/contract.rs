@@ -1,7 +1,7 @@
 //! The types that the parts of the flow exchange.
 
 use crate::cli::args::{FetchArgs, GitterCommand, HowArgs, OutputArgs, RepoArgs};
-use crate::program::{Finished, Limit};
+use crate::program::{Accepted, Finished, Limit};
 use crate::repository::needed::Needed;
 use crate::repository::properties::Properties;
 use crate::workspace::filter::Filter;
@@ -91,6 +91,8 @@ pub struct HowToRun {
     /// How many at once.
     pub jobs: usize,
     pub fail_fast: bool,
+    /// The exit statuses that count as success.
+    pub accepted: Accepted,
     pub timeout: Option<Limit>,
     /// Without the standard output of the commands.
     pub quiet: bool,

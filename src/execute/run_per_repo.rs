@@ -2,8 +2,7 @@ use crate::contract::{HowToRun, Outcome, Run, Show, State};
 use crate::program::{problem, run_parallel, start};
 use crate::repository::properties::Properties;
 use crate::workspace::repositories::Repositories;
-use std::io;
-use std::process::{Command, ExitStatus, Stdio};
+use std::process::{Command, Stdio};
 
 /// Shared execution of commands that run once per discovered repository. `build` returns the
 /// command as it is shown, and the one to run. `show` prints the results, except for its `end`.
@@ -43,9 +42,11 @@ fn run_all(how: &HowToRun, mut commands: Vec<Command>, runs: &mut [Run], show: &
         }
     }
 
+    let state = |status: &_| problem(status, how.accepted).map_or(State::Ok, State::Failed);
+    let ends_all = |status: &_| how.fail_fast && problem(status, how.accepted).is_some();
     if how.captured {
         let jobs = how.jobs.min(commands.len());
-        run_parallel(commands, jobs, how.fail_fast, how.timeout, |index, finished| {
+        run_parallel(commands, jobs, ends_all, how.timeout, |index, finished| {
             runs[index].state = state(&finished.status);
             show.header(index, &runs[index].shown);
             show.output(index, finished);
@@ -56,13 +57,9 @@ fn run_all(how: &HowToRun, mut commands: Vec<Command>, runs: &mut [Run], show: &
             show.header(index, &runs[index].shown);
             let status = start(&mut command, false).and_then(|(mut child, _running)| child.wait());
             runs[index].state = state(&status);
-            if how.fail_fast && !runs[index].succeeded() {
+            if ends_all(&status) {
                 break;
             }
         }
     }
-}
-
-fn state(status: &io::Result<ExitStatus>) -> State {
-    problem(status).map_or(State::Ok, State::Failed)
 }

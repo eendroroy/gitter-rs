@@ -1007,3 +1007,19 @@ fn verbose_shows_the_command_that_a_saved_one_stands_for() {
     assert_eq!(gitter(&root, &["run", "--init", "-v"]).0, 2);
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn saved_commands_can_name_statuses_that_are_no_failure() {
+    let config = "[commands.one]\nok-status = 1\nrun = [\"exec\", \"bash\", \"-c\", \"exit 1\"]\n\
+        [commands.more]\nok-status = \"1,3\"\nrun = [\"exec\", \"bash\", \"-c\", \"exit 3\"]\n";
+    let root = workspace("saved-ok-status", config);
+    for name in ["one", "more"] {
+        assert_eq!(gitter(&root, &["run", name]).0, 0, "{name}");
+    }
+    // The command line wins.
+    assert_eq!(gitter(&root, &["--ok-status", "1", "run", "more"]).0, 1);
+    // A forgotten default would hide failures.
+    write(&root, "[defaults.exec]\nok-status = 1\n");
+    assert_eq!(gitter(&root, &["exec", "true"]).0, 2);
+    fs::remove_dir_all(root).unwrap();
+}

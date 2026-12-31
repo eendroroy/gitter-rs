@@ -1,4 +1,4 @@
-use crate::program::Limit;
+use crate::program::{Accepted, Limit};
 use clap::{Args, ValueHint};
 
 /// How `git`, `exec` and `script` go through the repositories. Not a common option: these
@@ -20,6 +20,13 @@ pub struct HowArgs {
     /// Commands that already run may finish.
     #[arg(long)]
     pub fail_fast: bool,
+
+    /// Exit statuses that count as success, besides 0, such as 1 or 1,3
+    ///
+    /// For commands with which a status is an answer: `git grep` ends with 1 if it finds nothing. A
+    /// command that is stopped, or cannot be started, still counts as failed.
+    #[arg(long, value_name = "LIST", value_hint = ValueHint::Other, value_parser = Accepted::parse)]
+    pub ok_status: Option<Accepted>,
 
     /// Stop a command that takes longer, such as 30s or 5mi
     ///
