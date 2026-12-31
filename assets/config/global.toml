@@ -1,6 +1,11 @@
 # The configuration of gitter, for everything you do.
 # `gitter help config` shows what it can have, and `gitter run --check` looks for mistakes.
 
+# What your terminal can show. With `unicode = false`, trees and the progress bar are drawn with
+# plain ASCII characters. `--no-defaults` does not change this.
+[display]
+unicode = true
+
 # These are the usual defaults, for all commands. Change the ones that you want.
 # `--no-defaults` ignores all defaults for once.
 [defaults]

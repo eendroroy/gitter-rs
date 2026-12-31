@@ -30,6 +30,7 @@ The full name of the command is `list`. It has other ways to show the repositori
    └─ api          dev   f2e91f8e  4 d  Ada Lovelace
 ```
 
+- The lines can also be [plain ASCII](configuration.md#without-unicode).
 - The first line is the workspace, with its details if it is a repository itself.
 - Each directory lists its repositories first and then its directories, both by name. With another `--sort`, they follow that order, and a directory comes where its first repository does.
 - The tree takes the place of `{_repo_}` in `--info-template`, and is always the first column.

@@ -5,11 +5,25 @@ pub use command_line::{command_line, gitter_line, one_line, show_controls};
 use std::io;
 use std::string::ToString;
 use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::vec;
 use unicode_width::UnicodeWidthStr;
 
 pub static ERROR: LazyLock<ColoredString> = LazyLock::new(|| "error: ".red().bold());
 pub static WARN: LazyLock<ColoredString> = LazyLock::new(|| "warning: ".yellow().bold());
+
+static ONLY_ASCII: AtomicBool = AtomicBool::new(false);
+
+/// For `unicode = false`: from now on, `gitter` draws only with ASCII. Names and what commands print
+/// stay as they are.
+pub fn avoid_unicode() {
+    ONLY_ASCII.store(true, Ordering::Relaxed);
+}
+
+/// Whether lines, bars and the like may have other characters than ASCII.
+pub fn allows_unicode() -> bool {
+    !ONLY_ASCII.load(Ordering::Relaxed)
+}
 
 /// A line to append to an error or a warning, which says what to do about it.
 pub fn tip(text: &str) -> String {

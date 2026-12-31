@@ -97,7 +97,7 @@ pub fn expand(
     let current = alias(first.as_ref()).map_or(first.as_str(), |alias| alias.command);
     let command = root.find_subcommand(current).map(Command::get_name).ok_or_else(|| {
         format!(
-            "`{first}` is not a command of gitter; for a program, write [\"exec\", \"{first}\", …]"
+            "`{first}` is not a command of gitter; for a program, write [\"exec\", \"{first}\", ...]"
         )
     })?;
     if NOT_SAVED.contains(&command) {

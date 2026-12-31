@@ -6,10 +6,14 @@
 # own file should decide.
 
 # About this file. Only the local file can have this section: it is not read from your own file.
-# `true` does not use your own file here, and a list such as ["defaults", "commands"] only leaves
-# out these sections of it.
+# `true` does not use your own file here, and a list with any of "display", "defaults" and
+# "commands" only leaves out these sections of it.
 [local.config]
 ignore-global = false
+
+# What the terminal can show
+[display]
+# Also possible: unicode, true or false. With false, trees and the progress bar are plain ASCII.
 
 # Defaults for all commands in this directory. `--no-defaults` ignores all defaults for once.
 [defaults]

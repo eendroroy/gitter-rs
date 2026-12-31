@@ -48,6 +48,8 @@ mod tests {
                     assert!(section.iter().any(|word| word == option), "{option} of {command}");
                 }
             }
+            let (_, display) = example.split_once("\n[display]\n").unwrap();
+            assert!(words(display.split("\n\n").next().unwrap()).contains(&"unicode".into()));
             let (_, saved) = example.split_once("\n# Saved commands.").unwrap();
             let saved = words(saved.split("\n\n").next().unwrap());
             for option in [savable_options(false), savable_options(true)].concat() {
@@ -58,6 +60,7 @@ mod tests {
 
     fn check_usual_defaults(example: &str) {
         let mut example: Config = toml::from_str(example).unwrap();
+        assert!(example.allows_unicode());
         let root = command_without_config();
         let mut problems = Vec::new();
         let commands = take_command_defaults(&root, &mut example.defaults, &mut problems);

@@ -60,10 +60,30 @@ A workspace can ignore the global file, or a section of it. This only works in t
 
 ```toml
 [local.config]
-ignore-global = true   # or ["defaults"], or ["commands"]
+ignore-global = true   # or a list, such as ["display", "defaults", "commands"]
 ```
 
 With ignored commands, a local command also takes nothing from the global one with the same name.
+
+## Without Unicode
+
+`gitter` draws trees and the [progress bar](running.md#progress) with Unicode characters. If your terminal or font shows them as boxes or question marks, turn them off, in either file:
+
+```toml
+[display]
+unicode = false
+```
+
+```text
+.
+|- scratch
+`- libs
+   `- api
+```
+
+- `true` is the usual value. In the local file, it brings them back if the global file turns them off.
+- `gitter` then draws only with ASCII. Names, commit messages and what commands print stay as they are.
+- It is about your terminal, not about an option, so `--no-defaults` does not change it.
 
 ## Defaults
 

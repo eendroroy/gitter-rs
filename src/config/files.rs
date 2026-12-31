@@ -1,10 +1,10 @@
 //! Finds, reads and merges the configuration files.
 
-use super::Config;
 use super::defaults::{
     FORMATS, check_default, is_on, refuse_unsafe_defaults, show_template_controls,
     take_command_defaults,
 };
+use super::{Config, Display};
 use crate::style::reason;
 use clap::Command;
 use serde::Deserialize;
@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use toml::Value;
 
 /// The parts of a file, for `ignore-global`.
-pub const SECTIONS: [&str; 2] = ["defaults", "commands"];
+pub const SECTIONS: [&str; 3] = ["display", "defaults", "commands"];
 
 /// The file in the current directory.
 pub const LOCAL_PATH: &str = ".gitter/config.toml";
@@ -48,6 +48,9 @@ pub(super) fn load(options: &Command) -> Result<Config, String> {
         Some(path) => read(options, &path)?,
         None => Config::default(),
     };
+    if local.ignores_global("display") {
+        config.display = Display::default();
+    }
     if local.ignores_global("defaults") {
         config.defaults.clear();
         config.command_defaults.clear();
@@ -56,6 +59,7 @@ pub(super) fn load(options: &Command) -> Result<Config, String> {
         config.commands.clear();
     }
     config.ignore_global = local.ignore_global;
+    config.display.unicode = local.display.unicode.or(config.display.unicode);
     config.defaults.extend(local.defaults);
     for (command, local) in local.command_defaults {
         let defaults = config.command_defaults.entry(command).or_default();

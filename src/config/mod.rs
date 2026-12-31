@@ -35,11 +35,21 @@ pub struct Config {
     /// Up to 0.6.1, the setting was here.
     #[serde(rename = "ignore-global")]
     misplaced: Option<Value>,
+    display: Display,
     defaults: Table,
     /// The sections of `defaults` for one command, such as `list` or `meta sync`.
     #[serde(skip)]
     command_defaults: BTreeMap<String, Table>,
     pub commands: BTreeMap<String, Saved>,
+}
+
+/// `[display]`, about what the terminal can show. These are no defaults of options, so
+/// `--no-defaults` keeps them.
+#[derive(Debug, Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+struct Display {
+    /// Whether `gitter` may use characters that are not ASCII.
+    unicode: Option<bool>,
 }
 
 /// A command for `gitter run`.
@@ -84,6 +94,11 @@ impl Config {
             Some(Value::Array(names)) => names.iter().any(|name| name.as_str() == Some(section)),
             _ => false,
         }
+    }
+
+    /// Whether `gitter` may draw with characters that are not ASCII.
+    pub fn allows_unicode(&self) -> bool {
+        self.display.unicode.unwrap_or(true)
     }
 
     /// The file for commands that are not only for this directory, unless it does not count here.

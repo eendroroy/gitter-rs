@@ -108,7 +108,7 @@ fn mistakes_in_saved_commands_run_nothing() {
     for (command, expected) in [
         (
             "run = [\"echo\", \"x\"]",
-            "`echo` is not a command of gitter; for a program, write [\"exec\", \"echo\", …]",
+            "`echo` is not a command of gitter; for a program, write [\"exec\", \"echo\", ...]",
         ),
         ("run = [\"run\", \"x\"]", "saved command `x`: cannot run `run`"),
         ("run = []", "`run` is missing or empty"),
@@ -878,9 +878,9 @@ fn the_local_file_can_ignore_the_global_one() {
         write_local(&format!("[local.config]\nignore-global = {value}\n"));
         let (status, _, err) = gitter(&root, &["ls"]);
         assert_eq!(status, 2, "{value}");
-        assert!(
-            err.contains("needs true, false, or a list with any of \"defaults\", \"commands\"")
-        );
+        assert!(err.contains(
+            "needs true, false, or a list with any of \"display\", \"defaults\", \"commands\""
+        ));
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -978,7 +978,7 @@ fn verbose_shows_the_command_that_a_saved_one_stands_for() {
     let line =
         "gitter --filter='name:web && !dirty:' --jobs=2 --plain exec echo 'it is' '{_name_}'";
     let expected = format!(
-        "bad   nothing\n      error: `nothing` is not a command of gitter; for a program, write [\"exec\", \"nothing\", …]\n\
+        "bad   nothing\n      error: `nothing` is not a command of gitter; for a program, write [\"exec\", \"nothing\", ...]\n\
          pull  Pull\n      $ {line}\n"
     );
     for args in [["run", "-v"], ["run", "--verbose"]] {
@@ -1021,5 +1021,54 @@ fn saved_commands_can_name_statuses_that_are_no_failure() {
     // A forgotten default would hide failures.
     write(&root, "[defaults.exec]\nok-status = 1\n");
     assert_eq!(gitter(&root, &["exec", "true"]).0, 2);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn unicode_can_be_turned_off_in_both_files() {
+    let root = workspace("unicode", "");
+    let local = root.join("ws/.gitter/config.toml");
+    fs::create_dir_all(local.parent().unwrap()).unwrap();
+    let tree = |args: &[&str]| {
+        let args = [args, &["ls", "--tree", "-t", "{_repo_}"]].concat();
+        let (status, out, err) = gitter(&root, &args);
+        assert_eq!((status, err.as_str()), (0, ""));
+        out
+    };
+    let (lines, plain) = (".\n├─ api\n└─ web\n", ".\n|- api\n`- web\n");
+    let (on, off) = ("[display]\nunicode = true\n", "[display]\nunicode = false\n");
+    for (global, here, expected) in [
+        ("", "", lines),
+        (on, "", lines),
+        (off, "", plain),
+        ("", off, plain),
+        // The local file wins.
+        (off, on, lines),
+        (on, off, plain),
+        // It can ignore the setting of the user.
+        (off, "[local.config]\nignore-global = [\"display\"]\n", lines),
+        (off, "[local.config]\nignore-global = [\"defaults\"]\n", plain),
+    ] {
+        write(&root, global);
+        fs::write(&local, here).unwrap();
+        assert_eq!(tree(&[]), expected, "{global:?} {here:?}");
+        // It is about the terminal, and no default of an option.
+        assert_eq!(tree(&["--no-defaults"]), expected, "{global:?} {here:?}");
+    }
+
+    // Names stay as they are.
+    fs::write(&local, off).unwrap();
+    init(&root.join("ws/zoé"));
+    assert_eq!(tree(&[]), ".\n|- api\n|- web\n`- zoé\n");
+
+    for (wrong, problem) in [
+        ("[display]\nunicode = \"never\"\n", "expected a boolean"),
+        ("[display]\nunicod = false\n", "unknown field `unicod`"),
+    ] {
+        fs::write(&local, wrong).unwrap();
+        let (status, _, err) = gitter(&root, &["ls"]);
+        assert!(status == 2 && err.contains(problem), "{err}");
+        assert!(gitter(&root, &["run", "--check"]).1.contains(problem));
+    }
     fs::remove_dir_all(root).unwrap();
 }

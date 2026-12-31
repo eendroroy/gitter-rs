@@ -10,7 +10,7 @@ use super::{Gitter, command};
 use crate::config::ignore_defaults;
 use crate::contract::Request;
 use crate::print_error;
-use crate::style::{show_controls, tip};
+use crate::style::{avoid_unicode, show_controls, tip};
 use clap::error::{ContextKind, ContextValue, Error, ErrorKind};
 use clap::{Arg, ArgMatches, FromArgMatches, ValueEnum};
 use std::any::TypeId;
@@ -92,6 +92,9 @@ fn parse(mut args: Vec<OsString>, off: &[String]) -> (ArgMatches, Vec<OsString>)
     let mistake = if given.no_repos { None } else { config().err() };
     if let Some(mistake) = mistake.filter(|_| !given.only_info) {
         invalid_config(mistake);
+    }
+    if !given.no_repos && config().is_ok_and(|config| !config.allows_unicode()) {
+        avoid_unicode();
     }
     let parse = |args: &[OsString]| {
         let command = if given.no_repos { command_without_config() } else { command() };
@@ -213,7 +216,7 @@ fn add_git_tip(error: &mut Error) {
         && let Some(ContextValue::String(value)) = error.get(ContextKind::InvalidValue)
         && value.contains('=')
     {
-        let tip = format!("for the option of git, write `gitter -- -c {value} …`");
+        let tip = format!("for the option of git, write `gitter -- -c {value} ...`");
         error.insert(ContextKind::Suggested, ContextValue::StyledStrs(vec![tip.into()]));
     }
 }

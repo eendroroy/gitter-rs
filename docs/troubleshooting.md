@@ -70,6 +70,10 @@ The program does not exist, or is not in your `PATH`. Aliases, functions and syn
 - The local file only counts in its own directory, not in those below it, and not with `--pwd`. `[local.config]` only counts in the local file.
 - Something else [comes first](configuration.md#which-value-counts): an option, a saved command, a default for one command, or the local file. A new local file has the usual defaults, so delete the lines that the global file should decide.
 
+### Trees or the progress bar show boxes or question marks
+
+Your terminal or its font lacks these characters. [Turn Unicode off](configuration.md#without-unicode).
+
 ### A command does something that I did not ask for
 
 It may be a default from a configuration file. Try it with `--no-defaults`. If that helps, look for the setting in your own file and in `.gitter/config.toml`.

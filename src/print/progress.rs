@@ -1,7 +1,7 @@
 //! The progress of commands that run: `|███▊      |  38%  15/40 done, waiting for ./libs/api`.
 
 use crate::status_line;
-use crate::style::display_width;
+use crate::style::{allows_unicode, display_width};
 use std::env;
 use std::sync::LazyLock;
 
@@ -9,7 +9,7 @@ use std::sync::LazyLock;
 /// something else is printed. Only on a terminal.
 pub fn show_progress(ended: usize, total: usize, path: &str) {
     if let Some(width) = status_line::width() {
-        status_line::show(&line(ended, total, path, width, *HAS_BLOCKS));
+        status_line::show(&line(ended, total, path, width, allows_unicode() && *HAS_BLOCKS));
     }
 }
 

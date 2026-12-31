@@ -417,7 +417,7 @@ fn mistyped_options_are_not_code() {
 #[test]
 fn the_setting_option_of_git_gets_a_tip() {
     let root = workspace("setting");
-    let tip = "  tip: for the option of git, write `gitter -- -c color.ui=never …`\n";
+    let tip = "  tip: for the option of git, write `gitter -- -c color.ui=never ...`\n";
     for args in [
         &["-c", "color.ui=never", "status"][..],
         &["-ccolor.ui=never", "status"],

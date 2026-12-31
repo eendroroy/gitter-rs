@@ -13,6 +13,7 @@ What changed in each version of `gitter`, newest first.
 - `--ok-status` names exit statuses that are no failure: `gitter --ok-status 1 grep -n TODO` no longer reports the projects in which `git grep` finds nothing, but still those with a real error. See [how](docs/running.md#a-status-can-be-an-answer).
 - `gitter meta sync --update-urls` gives existing clones the addresses from the metafile, for example after a server got another name. Look at it with `--dry-run` first. See [how](docs/metafile.md#update-addresses).
 - `--jobs`, `--timeout`, `--group` and `--fetch` show a progress bar in a terminal if they take longer than a second: `|███████▌           |  40%  16/40 done, waiting for ./libs/api`. It stays at the bottom while results appear above it, and disappears at the end. Files, pipes and `--json` do not get it. See [more](docs/running.md#progress).
+- `unicode = false` below `[display]` in a configuration file makes `gitter` draw trees and the progress bar with plain ASCII, for terminals that lack the other characters. It works in both files. See [how](docs/configuration.md#without-unicode).
 - `gitter tidy` recognizes branches that look squash-merged or rebased: it says so, instead of `not merged`. With `--squashed`, it selects them too, and `gitter tidy --squashed --delete` deletes them. See [how](docs/running.md#squash-merges).
 
 ### Fixed

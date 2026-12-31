@@ -21,6 +21,10 @@ macro_rules! config_template {
   {literal}ignore-global = true{literal:#}           ignore all of the second file
   {literal}ignore-global = [\"defaults\"]{literal:#}   ignore some sections of it (possible: {sections})
 
+{header}What the terminal can show:{header:#}
+  {literal}[display]{literal:#}
+  {literal}unicode = false{literal:#}                only ASCII in what `gitter` draws, such as trees and progress
+
 {header}Defaults:{header:#}
   {literal}[defaults]{literal:#}
   {literal}max-depth = 4{literal:#}

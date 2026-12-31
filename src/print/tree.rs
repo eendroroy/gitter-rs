@@ -2,7 +2,7 @@ use super::info::get_info_line;
 use crate::contract::{Selection, View};
 use crate::println;
 use crate::repository::properties::Properties;
-use crate::style::{Palette, display_width, one_line, padding};
+use crate::style::{Palette, allows_unicode, display_width, one_line, padding};
 use crate::workspace::repositories::Repositories;
 use crate::workspace::sort::BY_PATH;
 
@@ -39,12 +39,18 @@ impl<'a> Node<'a> {
     }
 
     /// Adds a row for everything below this node: the lines that lead to it, and the node.
-    fn rows<'n>(&'n self, lines: &str, rows: &mut Vec<(String, &'n Node<'a>)>) {
+    /// `unicode` is whether to draw them with more than ASCII.
+    fn rows<'n>(&'n self, lines: &str, unicode: bool, rows: &mut Vec<(String, &'n Node<'a>)>) {
         for (index, child) in self.children.iter().enumerate() {
             let last = index + 1 == self.children.len();
-            let (branch, below) = if last { ("└─ ", "   ") } else { ("├─ ", "│  ") };
+            let (branch, below) = match (last, unicode) {
+                (true, true) => ("└─ ", "   "),
+                (false, true) => ("├─ ", "│  "),
+                (true, false) => ("`- ", "   "),
+                (false, false) => ("|- ", "|  "),
+            };
             rows.push((format!("{lines}{branch}"), child));
-            child.rows(&format!("{lines}{below}"), rows);
+            child.rows(&format!("{lines}{below}"), unicode, rows);
         }
     }
 }
@@ -70,7 +76,7 @@ pub fn print_tree(repos: &Repositories, view: &View, selection: &Selection, styl
         root.sort_by_name(selection.reverse);
     }
     let mut rows = vec![(String::new(), &root)];
-    root.rows("", &mut rows);
+    root.rows("", allows_unicode(), &mut rows);
 
     let width = |(lines, node): &(String, &Node)| {
         display_width(lines) + display_width(&one_line(node.name))

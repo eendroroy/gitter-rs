@@ -157,10 +157,16 @@ fn progress_uses_plain_characters_where_others_may_not_work() {
     let (mut locale, mut console) = (gitter(&root, &args), gitter(&root, &args));
     locale.env("LC_ALL", "C");
     console.env("TERM", "linux");
-    let locale = thread::spawn(|| written(locale, 80));
-    for text in [written(console, 80), locale.join().unwrap()] {
+    // Or where the configuration says so.
+    let other = workspace("only-ascii");
+    fs::create_dir(other.join(".gitter")).unwrap();
+    fs::write(other.join(".gitter/config.toml"), "[display]\nunicode = false\n").unwrap();
+    let runs = [locale, console, gitter(&other, &args)];
+    let runs = runs.map(|command| thread::spawn(|| written(command, 80)));
+    for text in runs.map(|run| run.join().unwrap()) {
         assert!(text.contains(&bar) && text.is_ascii(), "{text:?}");
     }
+    fs::remove_dir_all(other).unwrap();
     fs::remove_dir_all(root).unwrap();
 }
 
