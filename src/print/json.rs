@@ -25,6 +25,7 @@ pub fn to_json(p: &Properties) -> Value {
         "behind": count(&p.behind),
         "upstream_gone": text(&p.upstream_gone),
         "unpushed": count(&p.unpushed),
+        "tag": p.has_tag.then_some(&p.tag),
         "release": p.has_release.then_some(&p.release),
         "unreleased": count(&p.unreleased),
         "commit": {

@@ -247,3 +247,73 @@ fn branches_are_all_local_ones() {
     assert_eq!((gitter(&root, &args).0, names(&root, "branch:feature/login")), (0, "a".into()));
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn tag_is_on_the_current_commit_and_tags_are_all() {
+    let root = workspace("tags", &["exact", "moved", "never", "several"]);
+    init(&root.join("empty"));
+    let tag = |repo: &str, args: &[&str]| git(&root.join(repo), &[&["tag"], args].concat());
+    tag("exact", &["v1.2.0"]);
+    // The example in the documentation.
+    tag("moved", &["v1.0.0"]);
+    commit(&root.join("moved"), "two");
+    tag("moved", &["-a", "-m", "x", "v2.0.0"]);
+    ["a", "b", "c"].iter().for_each(|message| commit(&root.join("moved"), message));
+    // Git chooses the one with a message.
+    tag("several", &["a/plain"]);
+    tag("several", &["-a", "-m", "x", "v1.2.0"]);
+
+    let expected = "empty -\nexact v1.2.0\nmoved untagged\nnever untagged\nseveral v1.2.0\n";
+    assert_eq!(list(&root, "{_name_} {_tag:n_}"), expected);
+    assert_eq!(value(&root, "never", "{_tag:n_}"), "untagged");
+    assert_eq!(value(&root, "several", "{_tag:n_}"), "v1.2.0");
+    for (filter, expected) in [
+        ("tag:", "exact several"),
+        ("tag:untagged", "empty moved never"),
+        ("tag:v1.2.0", "exact several"),
+        // Any of them, also one that is not shown.
+        ("tag:a/plain", "several"),
+        ("tag:v1.+", "exact several"),
+        ("tags:v1.+", "exact moved several"),
+        ("tags:v2.0.0", "moved"),
+        ("release:v1.+", "exact several"),
+        ("!tags:v1.2.0", "empty moved never"),
+        ("tags:v1.+ && !tags:v2.+", "exact several"),
+        ("tags:", "exact moved several"),
+        ("tags:untagged", ""),
+        ("unreleased:3", "moved"),
+    ] {
+        assert_eq!(names(&root, filter), expected, "{filter}");
+    }
+    assert_eq!(json(&root, "exact")["tag"], "v1.2.0");
+    assert!(json(&root, "moved")["tag"].is_null());
+
+    // Each linked worktree has a commit of its own.
+    git(&root.join("moved"), &["worktree", "add", "-q", "--detach", "../old", "v1.0.0"]);
+    let args = ["--worktrees", "ls", "-f", "tag:v1.0.0", "-t", "{_name_} {_tag:n_}"];
+    assert_eq!(gitter(&root, &args).1, "old v1.0.0\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn details_of_what_is_not_cloned_are_not_known() {
+    let root = temp_dir("detail-missing");
+    let meta =
+        "version = 1\n\n[[repos]]\npath = \"gone\"\nurl = \"https://example.com/gone.git\"\n";
+    fs::write(root.join(".gitter.meta.toml"), meta).unwrap();
+    let list = |filter: &str| outcome(gitter_command(&root).args(["meta", "list", "-f", filter])).1;
+    for filter in [
+        "default:",
+        "branches:",
+        "tag:",
+        "tag:untagged",
+        "tags:",
+        "release:",
+        "release:untagged",
+        "unreleased:0",
+    ] {
+        assert_eq!(list(filter), "", "{filter}");
+        assert!(list(&format!("!{filter}")).starts_with("./gone"), "{filter}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}

@@ -61,7 +61,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | --- | --- |
 | `default` | The [default branch](placeholders.md#the-default-branch) of the remote |
 | `status` | Also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone |
-| `release` | The [latest tag](placeholders.md#releases) in the history of the branch |
+| `release` | The [latest tag](placeholders.md#tags-and-releases) in the history of the branch |
 | `remote` | One line for each remote, with its push URL if that is another one. [Passwords](metafile.md#passwords) are left out |
 | `counts` | Contributors are the authors of the commits in the current branch, told apart by email. A `.mailmap` file joins the addresses of one person |
 | `code` | The lines of code per language in the working tree, without empty lines, comments and ignored files |
@@ -79,7 +79,8 @@ The full name of the command is `list`. It has other ways to show the repositori
 | `default_branch`, `upstream`, `upstream_gone`, `ahead`, `behind`, `unpushed` | As in the [placeholders](placeholders.md#branch-and-upstream) |
 | `dirty`, `state`, `bare`, `shallow` | `state` is an operation in progress, such as `merge` |
 | `commit` | The latest one: `hash`, `summary`, `author_name`, `author_email`, `time` in the local time zone, and `timestamp` in seconds since 1970 |
-| `release`, `unreleased` | The [latest tag](placeholders.md#releases) in the history, and the number of commits after it |
+| `tag` | The one on the current commit |
+| `release`, `unreleased` | The [latest tag](placeholders.md#tags-and-releases) in the history, and the number of commits after it |
 | `remotes`, `remote` | All remotes, and only the first by name. Each has `name`, `fetch_url` and `push_url`, without [passwords](metafile.md#passwords) |
 | `languages`, `language`, `lines_of_code` | Every language with its `name` and `lines_of_code`, the name of the first, and the total |
 | `size`, `size_bytes` | A text for people, and a number |

@@ -365,6 +365,16 @@ define_holders! {
     }
 
     {
+        "tag:n", "{_tag:n_}", "Tag on the current commit, or `untagged`.",
+
+        |s, _c| s.tag.clone(),
+        |s, _c, l| {
+            let style = if s.has_tag { &STYLE.upstream } else { &STYLE.missing };
+            apply_style(s.tag_text(), l.map(|i| i.tag), Some(style))
+        }
+    }
+
+    {
         "release", "{_release_}", "Latest tag in the history of the current branch, or `untagged`.",
 
         |s, _c| s.release.clone(),

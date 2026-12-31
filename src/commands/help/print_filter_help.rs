@@ -37,6 +37,8 @@ macro_rules! help_template {
   - {literal}unpushed{literal:#} Filters by commits of all local branches that are on no remote.
   - {literal}upstream{literal:#} Filters by the upstream of the current branch, e.g. {literal}upstream:origin/main{literal:#}; {literal}upstream:{literal:#} matches any,
              and {literal}upstream:gone{literal:#} one that was deleted.
+  - {literal}tag{literal:#}      Filters by the tags on the current commit. {literal}tag:{literal:#} matches any, and {literal}tag:untagged{literal:#} repositories without one there.
+  - {literal}tags{literal:#}     Filters by the names of all tags, on whichever commit. {literal}tags:{literal:#} matches any.
   - {literal}release{literal:#}  Filters by the latest tag in the history of the current branch, e.g. {literal}release:v1.+{literal:#}; {literal}release:{literal:#} matches any,
              and {literal}release:untagged{literal:#} repositories without one.
   - {literal}unreleased{literal:#} Filters by commits after that tag.

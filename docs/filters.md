@@ -19,7 +19,8 @@ Some filters are easy to confuse:
 | Filters | The difference |
 | --- | --- |
 | [`name:`, `path:`, `has:`](#by-name-and-place) | The directory of the repository, the directory that contains it, or a file or directory in it. For `libs/api/Cargo.toml`, these are `name:api`, `path:libs/` and `has:Cargo.toml` |
-| [`ahead:`, `unpushed:`](#by-work-that-is-not-finished), [`unreleased:`](#by-release) | Commits of the current branch that its upstream does not have, commits of any local branch that are on no remote, or commits after the latest tag |
+| [`ahead:`, `unpushed:`](#by-work-that-is-not-finished), [`unreleased:`](#by-tag-and-release) | Commits of the current branch that its upstream does not have, commits of any local branch that are on no remote, or commits after the latest tag |
+| [`tag:`, `tags:`, `release:`](#by-tag-and-release) | A tag on the current commit, any tag at all, or the latest one in the history |
 | [`branch:`, `branches:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, a local branch with that name exists, or the current branch is the default one of the remote, whatever that is called |
 
 ## By name and place
@@ -64,17 +65,29 @@ gitter ls -f '!has:LICENSE && !bare:'     # without a license
 - `ahead:`, `behind:`, `unpushed:` and `stash:` can have a number: `behind:3` for exactly 3, `behind:>5` for more, and `behind:<5` for fewer.
 - `ahead:` and `behind:` never match a branch without an upstream.
 
-## By release
+## By tag and release
 
 | Filter | Matches |
 | --- | --- |
-| `release:v1.+` | The [latest tag](placeholders.md#releases) in the history of the current branch. `release:` matches if there is one, and `release:untagged` if there is none |
+| `tag:v1.2.0` | A tag on the current commit. `tag:` matches if there is any, and `tag:untagged` if there is none |
+| `tags:v1.2.0` | Any tag, on whichever commit. `tags:` matches if there is any |
+| `release:v1.+` | The [latest tag](placeholders.md#tags-and-releases) in the history of the current branch. `release:` matches if there is one, and `release:untagged` if there is none |
 | `unreleased:` | Commits after that tag. It can have a number, as `behind:`. Without a tag, it never matches |
 
 ```sh
 gitter ls -f 'unreleased:>10'    # due for a release?
 gitter ls -f 'release:v1.+'      # still on version 1?
+gitter ls -f '!tags:v1.2.0'      # where is this tag missing?
 ```
+
+These four are different questions. For a project with the tags `v1.0.0` and `v2.0.0`, three commits after `v2.0.0`:
+
+| Filter | Looks at | Matches |
+| --- | --- | --- |
+| `tag:v1.+` | Tags on the current commit | No |
+| `tags:v1.+` | All tags | Yes, because of `v1.0.0` |
+| `release:v1.+` | The nearest tag in the history | No, that is `v2.0.0` |
+| `unreleased:` | Commits after that tag | Yes, there are three |
 
 ## By branch, author and age
 
@@ -90,7 +103,7 @@ gitter ls -f 'release:v1.+'      # still on version 1?
 
 The units for `active:` are `y`, `mo`, `d`, `h`, `mi` (minutes) and `s`. You can combine them.
 
-`behind:`, `ahead:`, `unpushed:`, `upstream:`, `default:`, `release:` and `unreleased:` only know what was fetched last. Run `gitter fetch --prune` first, or use [`gitter ls --fetch`](listing.md#fetch-first).
+`behind:`, `ahead:`, `unpushed:`, `upstream:`, `default:`, `tags:`, `release:` and `unreleased:` only know what was fetched last. Run `gitter fetch --prune` first, or use [`gitter ls --fetch`](listing.md#fetch-first).
 
 ## Match a part of a text
 

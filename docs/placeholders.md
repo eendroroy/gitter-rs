@@ -63,10 +63,11 @@ As in the last line, `origin/HEAD` is enough where Git takes any commit. `switch
 - If it is not known, as without a remote, the value is empty. Commands such as `git switch ''` then fail, and change nothing.
 - If the remote has renamed it, you still get the old name. To update it everywhere: `gitter -f '!remote:' remote set-head origin --auto`.
 
-## Releases
+## Tags and releases
 
 | Placeholder | Value |
 | --- | --- |
+| `{_tag:n_}` | The tag on the current commit, or `untagged` if there is none |
 | `{_release_}` | The latest tag in the history of the current branch, or `untagged` if there is none |
 | `{_unreleased_}` | Number of commits that came after it, empty if there is no tag |
 
@@ -80,7 +81,22 @@ gitter -f 'unreleased:' log --oneline '{_release_}..'   # what would be in the n
 ./tools/cli  v0.9.2   3
 ```
 
-- A release is only a tag here, not one on GitHub or GitLab. All tags count, also one such as `nightly`. It is the tag that `git describe --tags` finds: if a commit has several, the newest one with a message, or else the first by name.
+Between two releases, there is no tag on the current commit. So `{_tag:n_}` says which version is checked out, and `{_release_}` which one was the last:
+
+```text
+A -- B -- C -- D -- E
+     |         |
+   v1.3.0    v1.4.0
+```
+
+| You are on | `{_tag:n_}` | `{_release_}` | `{_unreleased_}` |
+| --- | --- | --- | --- |
+| A | `untagged` | `untagged` | empty |
+| B | `v1.3.0` | `v1.3.0` | 0 |
+| C | `untagged` | `v1.3.0` | 1 |
+| E | `untagged` | `v1.4.0` | 1 |
+
+- A release is only a tag here, not one on GitHub or GitLab. All tags count, also one such as `nightly`. Both are what `git describe --tags` finds: if a commit has several, the newest one with a message, or else the first by name.
 - A tag on another branch, such as a release branch, is not in the history, so it does not count. Neither does one that was not fetched, or that a shallow clone does not reach.
 - In a repository with a long history, this can take a moment.
 
@@ -119,8 +135,8 @@ gitter -f 'unreleased:' log --oneline '{_release_}..'   # what would be in the n
 
 | Where | What you get |
 | --- | --- |
-| In the line about a repository | `-`, or `no commits` for the branch of a repository without commits. A release is `untagged`. Markers such as `{_dirty_}` or `{_state_}` are left out, together with the spaces around them |
-| In commands, scripts and orders | An empty text, or `detached` for the branch and `untagged` for the release if there is none |
+| In the line about a repository | `-`, or `no commits` for the branch of a repository without commits. A tag and a release are `untagged`. Markers such as `{_dirty_}` or `{_state_}` are left out, together with the spaces around them |
+| In commands, scripts and orders | An empty text, or `detached` for the branch and `untagged` for the tag and the release if there is none |
 
 ## Placeholders in shell code
 

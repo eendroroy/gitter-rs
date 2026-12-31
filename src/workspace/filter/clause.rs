@@ -76,6 +76,8 @@ pub enum FilterType {
     Ahead,
     Behind,
     Unpushed,
+    Tag,
+    Tags,
     Release,
     Unreleased,
     Upstream,
@@ -103,6 +105,8 @@ impl FilterType {
             "ahead" => FilterType::Ahead,
             "behind" => FilterType::Behind,
             "unpushed" => FilterType::Unpushed,
+            "tag" => FilterType::Tag,
+            "tags" => FilterType::Tags,
             "release" => FilterType::Release,
             "unreleased" => FilterType::Unreleased,
             "upstream" => FilterType::Upstream,
@@ -198,6 +202,8 @@ impl ParsedFilter {
             filter_type,
             FilterType::Branches
                 | FilterType::State
+                | FilterType::Tag
+                | FilterType::Tags
                 | FilterType::Release
                 | FilterType::Upstream
                 | FilterType::Label

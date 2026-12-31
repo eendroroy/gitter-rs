@@ -92,7 +92,7 @@ gitter ls -f 'unreleased:' -s unreleased --reverse -t '{_repo_}  {_release_}  {_
 gitter -f 'unreleased:' log --oneline '{_release_}..'
 ```
 
-The first lists the repositories with commits after their [latest tag](placeholders.md#releases), and the second shows these commits.
+The first lists the repositories with commits after their [latest tag](placeholders.md#tags-and-releases), and the second shows these commits.
 
 ## List your commits of the last week
 

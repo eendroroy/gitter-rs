@@ -48,6 +48,7 @@ pub struct PropertyLengths {
     pub ahead: usize,
     pub behind: usize,
     pub unpushed: usize,
+    pub tag: usize,
     pub release: usize,
     pub unreleased: usize,
     pub repo_state: usize,
@@ -102,6 +103,7 @@ impl PropertyLengths {
         self.ahead = max(self.ahead, display_width(or_missing(&s.ahead)));
         self.behind = max(self.behind, display_width(or_missing(&s.behind)));
         self.unpushed = max(self.unpushed, display_width(or_missing(&s.unpushed)));
+        self.tag = max(self.tag, display_width(s.tag_text()));
         self.release = max(self.release, display_width(s.release_text()));
         self.unreleased = max(self.unreleased, display_width(or_missing(&s.unreleased)));
         self.repo_state = max(self.repo_state, display_width(&s.repo_state));
