@@ -6,7 +6,7 @@ use crate::crash::or_crashed;
 use crate::meta::Metadata;
 use crate::print::{Columns, Mark, Report, warn_undecided};
 use crate::println;
-use crate::repository::helper::{get_branch_name, get_dirty, get_remote};
+use crate::repository::helper::{get_branch_name, get_changes, get_remote};
 use crate::repository::open::open_if_there;
 use crate::repository::properties::{Properties, shown_path};
 use crate::style::one_line;
@@ -195,5 +195,6 @@ fn compare(meta: &Metadata, repository: &Repository) -> State {
             reason,
         };
     }
-    State::new(if get_dirty(repository) { Mark::Dirty } else { Mark::Ok })
+    let is_dirty = get_changes(repository).is_some_and(|count| count > 0);
+    State::new(if is_dirty { Mark::Dirty } else { Mark::Ok })
 }

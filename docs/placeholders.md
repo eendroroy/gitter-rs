@@ -125,6 +125,7 @@ A -- B -- C -- D -- E
 | Placeholder | Value |
 | --- | --- |
 | `{_dirty_}` | `dirty` if there are uncommitted changes, including new files |
+| `{_changes_}` | Number of files with uncommitted changes, empty for a bare repository. Each new file counts, also in a new directory |
 | `{_bare_}`, `{_shallow_}` | `bare` for a bare repository, `shallow` for a shallow clone |
 | `{_language_}` | Language with the most lines of code |
 | `{_size_}` | Size of what Git stores, without the files in the working tree |

@@ -171,7 +171,7 @@ mod sorting {
             let expected = format!("\
 error: invalid sort order: {problem}
   tip: use a template such as `{{_name_}}`, or one of path, name, branch, author, language, remote, \
-time, size, commits, ahead, behind, unpushed, unreleased, stash
+time, size, commits, changes, ahead, behind, unpushed, unreleased, stash
 ");
             assert_eq!(err, expected);
         }
@@ -253,7 +253,7 @@ mod long {
   branch    main
   default   main
   upstream  origin/main  1 ahead, 0 behind
-  status    uncommitted changes, 1 unpushed commit
+  status    1 uncommitted change, 1 unpushed commit
   commit    HASH  second commit
   author    Ada <ada@example.com>
   date      2020-02-03 04:05:06  AGE ago

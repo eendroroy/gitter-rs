@@ -34,6 +34,7 @@ fn script_prints_all_repository_placeholders() {
             r"\{ _time:rc_ \}    -- 7 d",
             r"\{ _time:a_ \}     -- \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}",
             r"\{ _dirty_ \}      --",
+            r"\{ _changes_ \}    -- $",
             r"\{ _bare_ \}       -- bare",
             r"\{ _size_ \}       -- \d+K\s*",
             r"\{ _language_ \}   --",

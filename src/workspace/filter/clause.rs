@@ -70,6 +70,7 @@ pub enum FilterType {
     Branches,
     Default,
     Dirty,
+    Changes,
     Bare,
     Shallow,
     Language,
@@ -102,6 +103,7 @@ impl FilterType {
             "default" => FilterType::Default,
             "active" => FilterType::Active,
             "dirty" => FilterType::Dirty,
+            "changes" => FilterType::Changes,
             "bare" => FilterType::Bare,
             "shallow" => FilterType::Shallow,
             "language" => FilterType::Language,
@@ -191,6 +193,7 @@ impl ParsedFilter {
                 | FilterType::Behind
                 | FilterType::Unpushed
                 | FilterType::Unreleased
+                | FilterType::Changes
                 | FilterType::Stash
         ) {
             if value_str.is_empty() {

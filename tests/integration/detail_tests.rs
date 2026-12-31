@@ -318,6 +318,7 @@ fn details_of_what_is_not_cloned_are_not_known() {
         "unreleased:0",
         "user:",
         "shallow:",
+        "changes:0",
     ] {
         assert_eq!(list(filter), "", "{filter}");
         assert!(list(&format!("!{filter}")).starts_with("./gone"), "{filter}");
@@ -353,5 +354,54 @@ fn user_is_who_would_commit() {
     assert_eq!(names("author:ada@work.example"), "");
     fs::write(root.join(".gitconfig"), "").unwrap();
     assert_eq!(names("!user:"), "global\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn changes_are_counted_by_file() {
+    let root = workspace("changes", &["clean", "few", "many", "moved"]);
+    let write = |repo: &str, file: &str| {
+        let path = root.join(repo).join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, format!("{file}\n").repeat(20)).unwrap();
+    };
+    // Ignored files do not count.
+    write("clean", "target/x");
+    fs::write(root.join("clean/.git/info/exclude"), "target\n").unwrap();
+    // One is changed both in the index and on disk, and one is new.
+    write("few", "a");
+    git(&root.join("few"), &["add", "a"]);
+    fs::write(root.join("few/a"), "again").unwrap();
+    write("few", "b");
+    // Each file in a new directory.
+    (0..12).for_each(|number| write("many", &format!("new/{number}")));
+    write("moved", "before");
+    git(&root.join("moved"), &["add", "before"]);
+    commit(&root.join("moved"), "file");
+    git(&root.join("moved"), &["mv", "before", "after"]);
+    git(&root, &["clone", "-q", "--bare", "clean", "bare"]);
+
+    let expected = "bare -\nclean 0\nfew 2\nmany 12\nmoved 1\n";
+    assert_eq!(list(&root, "{_name_} {_changes_}"), expected);
+    assert_eq!((value(&root, "bare", "{_changes_}"), value(&root, "clean", "{_changes_}")), {
+        (String::new(), "0".to_string())
+    });
+    for (filter, expected) in [
+        ("changes:", "few many moved"),
+        ("dirty:", "few many moved"),
+        ("changes:>2", "many"),
+        ("changes:<2", "clean moved"),
+        ("changes:0", "clean"),
+        ("!changes:", "bare clean"),
+    ] {
+        assert_eq!(names(&root, filter), expected, "{filter}");
+    }
+    let args = ["ls", "-s", "changes", "-r", "-t", "{_name_}"];
+    assert_eq!(gitter(&root, &args).1, "many\nfew\nmoved\nclean\nbare\n");
+    let (many, bare) = (json(&root, "many"), json(&root, "bare"));
+    assert_eq!((many["changes"].as_u64(), many["dirty"].as_bool()), (Some(12), Some(true)));
+    assert!(bare["changes"].is_null() && bare["dirty"] == false);
+    let (_, out, _) = gitter(&root, &["ls", "-l", "-f", "name:many"]);
+    assert!(out.contains("\n  status    12 uncommitted changes, 1 unpushed commit\n"), "{out}");
     fs::remove_dir_all(root).unwrap();
 }

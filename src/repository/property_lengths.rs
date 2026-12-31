@@ -42,6 +42,7 @@ pub struct PropertyLengths {
     pub relative_time_combined: AgeWidths,
     pub absolute_time: usize,
     pub dirty: usize,
+    pub changes: usize,
     pub bare: usize,
     pub top_lang: usize,
     pub upstream: usize,
@@ -97,6 +98,7 @@ impl PropertyLengths {
         self.relative_time_combined.fit(or_missing(&s.relative_time_combined));
         self.absolute_time = max(self.absolute_time, display_width(or_missing(&s.absolute_time)));
         self.dirty = max(self.dirty, display_width(s.dirty_marker()));
+        self.changes = max(self.changes, display_width(or_missing(&s.changes)));
         self.bare = max(self.bare, display_width(s.bare_marker()));
         self.top_lang = max(self.top_lang, display_width(or_missing(&s.top_lang)));
         self.upstream = max(self.upstream, display_width(or_missing(&s.upstream)));

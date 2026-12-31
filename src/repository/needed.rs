@@ -72,7 +72,7 @@ impl Needed {
                 Self::COMMIT
             }
             "commit:c" => Self::COMMIT_COUNT,
-            "dirty" => Self::DIRTY,
+            "dirty" | "changes" => Self::DIRTY,
             "size" => Self::SIZE,
             "language" => Self::LANGUAGE,
             "upstream" | "ahead" | "behind" => Self::TRACKING,

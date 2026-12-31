@@ -43,7 +43,7 @@ The full name of the command is `list`. It has other ways to show the repositori
   branch    dev
   default   main
   upstream  origin/dev  2 ahead, 0 behind
-  status    uncommitted changes
+  status    3 uncommitted changes
   commit    f2e91f8e  Read the port from the settings
   author    Ada Lovelace <ada@example.com>
   date      2026-12-24 09:30:12  4 d ago
@@ -60,7 +60,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | Line | What it is |
 | --- | --- |
 | `default` | The [default branch](placeholders.md#the-default-branch) of the remote |
-| `status` | Also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone |
+| `status` | The number of files with uncommitted changes. Also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone |
 | `release` | The [latest tag](placeholders.md#tags-and-releases) in the history of the branch |
 | `remote` | One line for each remote, with its push URL if that is another one. [Passwords](metafile.md#passwords) are left out |
 | `counts` | Contributors are the authors of the commits in the current branch, told apart by email. A `.mailmap` file joins the addresses of one person |
@@ -77,7 +77,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | `name`, `path`, `absolute_path`, `nesting` | `path` is relative to the workspace, without the `./` of the other output. `.` is the workspace itself |
 | `branch`, `detached` | `branch` is `null` if `HEAD` is detached (`detached` is `true`), or if there are no commits (`false`) |
 | `default_branch`, `upstream`, `upstream_gone`, `ahead`, `behind`, `unpushed` | As in the [placeholders](placeholders.md#branch-and-upstream) |
-| `dirty`, `state`, `bare`, `shallow` | `state` is an operation in progress, such as `merge` |
+| `dirty`, `changes`, `state`, `bare`, `shallow` | `changes` is the number of files with uncommitted changes. `state` is an operation in progress, such as `merge` |
 | `commit` | The latest one: `hash`, `summary`, `author_name`, `author_email`, `time` in the local time zone, and `timestamp` in seconds since 1970 |
 | `tag` | The one on the current commit |
 | `release`, `unreleased` | The [latest tag](placeholders.md#tags-and-releases) in the history, and the number of commits after it |
@@ -105,7 +105,7 @@ gitter ls -s '{_language_}{_commit:c_}'
 | `name`, `branch`, `author`, `language` | By text |
 | `remote` | By the fetch URL, with a password if it has one |
 | `time` | Oldest latest commit first |
-| `size`, `commits`, `ahead`, `behind`, `unpushed`, `unreleased`, `stash` | Smallest first |
+| `size`, `commits`, `changes`, `ahead`, `behind`, `unpushed`, `unreleased`, `stash` | Smallest first |
 
 - A template is compared one placeholder after the other: numbers, sizes and times by their value, everything else as text. Any other text in it makes no difference.
 - The ages `{_time:r_}` and `{_time:rc_}` put the latest commit first, unlike `time` and `{_time:a_}`.
@@ -141,7 +141,7 @@ gitter -j4 --timeout 30s ls --fetch   # in 4 at once instead of 8, with a time l
 
 - **If it fails** in a repository, there is a warning, and the repository is listed as it is. Git cannot ask for a password there. Repositories without a remote are left out.
 - **With `--failed`**, it fetches only [where the last command failed](running.md#run-again-where-it-failed).
-- **With a filter**, it fetches only in the repositories that match, if fetching cannot change that: with `name:`, `path:`, `branch:`, `remote:`, `label:`, `dirty:`, `language:`, `has:`, `user:`, `worktree:` and `bare:`. With any other, such as `behind:`, it fetches everywhere, and then checks the filter.
+- **With a filter**, it fetches only in the repositories that match, if fetching cannot change that: with `name:`, `path:`, `branch:`, `remote:`, `label:`, `dirty:`, `changes:`, `language:`, `has:`, `user:`, `worktree:` and `bare:`. With any other, such as `behind:`, it fetches everywhere, and then checks the filter.
 - **To always fetch**, set `fetch = true` as [a default](configuration.md#defaults-for-one-command) in your global configuration file.
 
 ## Linked worktrees

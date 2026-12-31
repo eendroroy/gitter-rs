@@ -3,8 +3,8 @@
 use crate::address::without_password;
 use crate::repository::helper::{
     Remote, Tags, Tracking, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
-    get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
-    get_current_branch, get_current_commit_info, get_default_branch, get_dirty, get_languages,
+    get_branch_name, get_changes, get_commit_count, get_commit_summary, get_contributor_count,
+    get_current_branch, get_current_commit_info, get_default_branch, get_languages,
     get_local_branches, get_main_repo, get_relative_path, get_relative_time, get_release,
     get_remote_count, get_remotes, get_repo_name, get_repo_size, get_repo_state, get_shallow,
     get_stash_count, get_tag_count, get_tags, get_tracking, get_unpushed, get_user,
@@ -48,6 +48,7 @@ pub struct Properties {
     pub absolute_time: String,
     pub timestamp: Option<i64>, // seconds since 1970
     pub is_dirty: bool,
+    pub changes: String, // so many files
     pub is_bare: bool,
     pub top_lang: String,
     pub languages: Vec<(String, usize)>, // with their lines of code, most first
@@ -300,7 +301,9 @@ impl Properties {
             self.contributor_count = get_contributor_count(repository);
         }
         if needed.has(Needed::DIRTY) {
-            self.is_dirty = get_dirty(repository);
+            let changes = get_changes(repository);
+            self.is_dirty = changes.is_some_and(|count| count > 0);
+            self.changes = changes.map(|count| count.to_string()).unwrap_or_default();
         }
         if needed.has(Needed::SIZE) {
             self.size_bytes = get_repo_size(repository);

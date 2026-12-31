@@ -89,7 +89,7 @@ fn completion_powershell() {
 
 #[test]
 fn completion_offers_sort_names() {
-    let names = "path name branch author language remote time size commits ahead behind unpushed unreleased stash";
+    let names = "path name branch author language remote time size commits changes ahead behind unpushed unreleased stash";
     for shell in ["bash", "zsh", "fish"] {
         let script = completion(shell);
         let offered = match shell {
@@ -118,7 +118,7 @@ fn completion_works_in_bash() {
         let output = std::process::Command::new("bash").args(["-c", &code]).output().unwrap();
         String::from_utf8(output.stdout).unwrap().trim().to_string()
     };
-    let names = "path name branch author language remote time size commits ahead behind unpushed unreleased stash";
+    let names = "path name branch author language remote time size commits changes ahead behind unpushed unreleased stash";
     assert_eq!(complete("gitter ls -s"), names);
     assert_eq!(complete("gitter --sort"), names);
     assert_eq!(complete("gitter ls -a"), "always never");

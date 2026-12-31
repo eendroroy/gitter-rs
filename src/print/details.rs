@@ -107,7 +107,8 @@ fn status(p: &Properties, style: &Palette) -> String {
     if p.is_bare {
         parts.push(style.bare_style.apply("bare"));
     } else if p.is_dirty {
-        parts.push(style.dirty_style.apply("uncommitted changes"));
+        let word = if p.changes == "1" { "change" } else { "changes" };
+        parts.push(style.dirty_style.apply(&format!("{} uncommitted {word}", p.changes)));
     } else {
         parts.push("clean".to_string());
     }

@@ -23,7 +23,7 @@
 
 ### `gitter ls` is slow
 
-To find uncommitted changes, `gitter` looks at all files of each repository. In very large ones, leave `{_dirty_}` out of the line, once with `-t` or always in the [configuration file](configuration.md):
+To find uncommitted changes, `gitter` looks at all files of each repository. In very large ones, leave `{_dirty_}` and `{_changes_}` out of the line, once with `-t` or always in the [configuration file](configuration.md):
 
 ```toml
 [defaults]

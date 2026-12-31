@@ -15,6 +15,7 @@ pub fn to_json(p: &Properties) -> Value {
         "bare": p.is_bare,
         "shallow": p.is_shallow,
         "dirty": p.is_dirty,
+        "changes": count(&p.changes),
         "state": text(&p.repo_state),
         "branch": p.on_branch.then(|| text(&p.branch)).flatten(),
         "detached": p.is_detached,

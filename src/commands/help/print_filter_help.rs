@@ -28,6 +28,7 @@ macro_rules! help_template {
   - {literal}branches{literal:#} Filters by the names of all local branches, whichever is current. {literal}branches:{literal:#} matches any.
   - {literal}default{literal:#}  Filters by whether the current branch is the default one of the remote. (Takes no value. ie. - {literal}default:{literal:#})
   - {literal}dirty{literal:#}    Filters by uncommitted changes. (Takes no value. ie. - {literal}dirty:{literal:#})
+  - {literal}changes{literal:#}  Filters by the number of files with uncommitted changes.
   - {literal}bare{literal:#}     Filters by bare status. (Takes no value. ie. - {literal}bare:{literal:#})
   - {literal}shallow{literal:#}  Filters by shallow clones, which lack older commits. (Takes no value. ie. - {literal}shallow:{literal:#})
   - {literal}language{literal:#} Filters by top language used.
@@ -70,7 +71,7 @@ macro_rules! help_template {
   - {literal}duration{literal:#}   Last commit was the specified duration ago, within one minute. Ex: {literal}active:14d{literal:#} (last commit 14 days ago, within one minute).
 
 {usage}Count Value Patterns:{usage:#}
-  For {literal}ahead{literal:#}, {literal}behind{literal:#}, {literal}unpushed{literal:#}, {literal}unreleased{literal:#} and {literal}stash{literal:#}: {literal}N{literal:#}, {literal}>N{literal:#}, {literal}<N{literal:#}, or empty for more than zero.
+  For {literal}changes{literal:#}, {literal}ahead{literal:#}, {literal}behind{literal:#}, {literal}unpushed{literal:#}, {literal}unreleased{literal:#} and {literal}stash{literal:#}: {literal}N{literal:#}, {literal}>N{literal:#}, {literal}<N{literal:#}, or empty for more than zero.
   Repositories without an upstream never match {literal}ahead{literal:#} or {literal}behind{literal:#}, and those without a tag never {literal}unreleased{literal:#}.
 
 {header}Examples:{header:#}

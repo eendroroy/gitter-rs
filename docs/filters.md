@@ -20,6 +20,7 @@ Some filters are easy to confuse:
 | --- | --- |
 | [`name:`, `path:`, `has:`](#by-name-and-place) | The directory of the repository, the directory that contains it, or a file or directory in it. For `libs/api/Cargo.toml`, these are `name:api`, `path:libs/` and `has:Cargo.toml` |
 | [`ahead:`, `unpushed:`](#by-work-that-is-not-finished), [`unreleased:`](#by-tag-and-release) | Commits of the current branch that its upstream does not have, commits of any local branch that are on no remote, or commits after the latest tag |
+| [`dirty:`, `changes:`, `stash:`](#by-work-that-is-not-finished) | There is something uncommitted, how many files that is, or work that was put aside |
 | [`tag:`, `tags:`, `release:`](#by-tag-and-release) | A tag on the current commit, any tag at all, or the latest one in the history |
 | [`author:`, `user:`](#by-branch-author-and-age) | Who made the latest commit, or as whom you would commit |
 | [`branch:`, `branches:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, a local branch with that name exists, or the current branch is the default one of the remote, whatever that is called |
@@ -58,13 +59,14 @@ gitter ls -f '!has:LICENSE && !bare:'     # without a license
 | Filter | Matches |
 | --- | --- |
 | `dirty:` | Uncommitted changes, including new files |
+| `changes:>20` | So many files with uncommitted changes. `changes:` alone is the same as `dirty:` |
 | `unpushed:` | Commits of any local branch, or of a detached `HEAD`, that are on no remote. Also finds a branch that was never pushed. In a repository without a remote, that is every commit. Never matches a mirror |
 | `ahead:` | Commits that the upstream does not have |
 | `behind:` | Commits that are only in the upstream |
 | `stash:` | Stashed work |
 | `state:` | An operation in progress. `state:rebase` matches only that one. The others are `merge`, `cherry-pick`, `revert`, `bisect` and `mailbox` (`git am`) |
 
-- `ahead:`, `behind:`, `unpushed:` and `stash:` can have a number: `behind:3` for exactly 3, `behind:>5` for more, and `behind:<5` for fewer.
+- `changes:`, `ahead:`, `behind:`, `unpushed:` and `stash:` can have a number: `behind:3` for exactly 3, `behind:>5` for more, and `behind:<5` for fewer.
 - `ahead:` and `behind:` never match a branch without an upstream.
 
 ## By tag and release

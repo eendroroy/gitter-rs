@@ -302,6 +302,13 @@ define_holders! {
     }
 
     {
+        "changes", "{_changes_}", "Number of files with uncommitted changes (empty for a bare repository).",
+
+        |s, _c| s.changes.clone(),
+        |s, _c, l| apply_optional(&s.changes, l.map(|i| i.changes), &STYLE.ahead_behind)
+    }
+
+    {
         "bare", "{_bare_}", "Marker for bare status.",
 
         |s, _c| s.bare_marker().to_string(),
