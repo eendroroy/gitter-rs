@@ -196,8 +196,8 @@ fn progress_has_the_color_of_how_much_is_done() {
     let bar = format!("|{}{}|", "█".repeat(16), " ".repeat(8));
     // Two of three are done.
     let runs = [
-        (run("xterm-256color", "truecolor", false, &[]), "\u{1b}[38;2;149;220;0m"),
-        (run("xterm-256color", "", false, &[]), "\u{1b}[38;5;190m"),
+        (run("xterm-256color", "truecolor", false, &[]), "\u{1b}[38;2;185;185;107m"),
+        (run("xterm-256color", "", false, &[]), "\u{1b}[38;5;149m"),
         (run("xterm", "", false, &[]), "\u{1b}[33m"),
         (run("xterm", "truecolor", true, &[]), ""),
         (run("xterm", "truecolor", false, &["--color", "never"]), ""),

@@ -49,24 +49,32 @@ static COLORS: LazyLock<Colors> = LazyLock::new(|| {
     }
 });
 
-/// From red at 0% to green at 100%, with yellow between them.
+/// From red at 0% to green at 100%, with yellow between them. All of them are soft, except where the
+/// terminal decides what they look like.
 fn color(percent: usize, colors: Colors) -> Option<Color> {
-    /// From red to green in the 256 colors, each next to the one before.
-    const STEPS: [u8; 11] = [196, 202, 208, 214, 220, 226, 190, 154, 118, 82, 46];
+    const RED: [usize; 3] = [214, 100, 100];
+    const YELLOW: [usize; 3] = [214, 184, 104];
+    const GREEN: [usize; 3] = [124, 190, 116];
+    /// Similar ones of the 256 colors, each next to the one before.
+    const STEPS: [u8; 7] = [167, 173, 179, 185, 149, 150, 114];
     let percent = percent.min(100);
     match colors {
         Colors::None => None,
         Colors::Few if percent < 34 => Some(Color::Red),
         Colors::Few if percent < 67 => Some(Color::Yellow),
         Colors::Few => Some(Color::Green),
-        Colors::Many => Some(Color::AnsiColor(STEPS[percent / 10])),
+        Colors::Many => Some(Color::AnsiColor(STEPS[percent * STEPS.len() / 101])),
         Colors::All => {
-            // Up to the middle, green is added, and then red is taken away.
-            let part = |percent: usize| (percent.min(50) * 220 / 50) as u8;
+            let (from, to, part) = if percent < 50 {
+                (RED, YELLOW, percent)
+            } else {
+                (YELLOW, GREEN, percent - 50)
+            };
+            let mix = |i: usize| ((from[i] * (50 - part) + to[i] * part) / 50) as u8;
             Some(Color::TrueColor {
-                r: part(100 - percent),
-                g: part(percent),
-                b: 0,
+                r: mix(0),
+                g: mix(1),
+                b: mix(2),
             })
         }
     }
@@ -149,20 +157,20 @@ mod tests {
     #[test]
     fn the_color_goes_from_red_to_green() {
         let rgb = |percent| match color(percent, Colors::All) {
-            Some(Color::TrueColor { r, g, b: 0 }) => (r, g),
+            Some(Color::TrueColor { r, g, b }) => [r, g, b],
             other => panic!("{other:?}"),
         };
-        assert_eq!(
-            [0, 25, 50, 75, 100].map(rgb),
-            [(220, 0), (220, 110), (220, 220), (110, 220), (0, 220)]
-        );
+        let expected =
+            [[214, 100, 100], [214, 142, 102], [214, 184, 104], [169, 187, 110], [124, 190, 116]];
+        assert_eq!([0, 25, 50, 75, 100].map(rgb), expected);
         for percent in 1..=100 {
-            let ((r, g), (old_r, old_g)) = (rgb(percent), rgb(percent - 1));
-            assert!(r <= old_r && g >= old_g && (r, g) != (old_r, old_g), "{percent}");
-            assert!(old_r - r <= 5 && g - old_g <= 5, "{percent}");
+            let (old, new) = (rgb(percent - 1), rgb(percent));
+            assert_ne!(old, new, "{percent}");
+            assert!(old.iter().zip(new).all(|(old, new)| old.abs_diff(new) <= 2), "{percent}");
         }
-        let many = [0, 9, 10, 50, 99, 100].map(|percent| color(percent, Colors::Many));
-        assert_eq!(many, [196, 196, 202, 226, 82, 46].map(|code| Some(Color::AnsiColor(code))));
+        let many = [0, 14, 15, 50, 86, 87, 100].map(|percent| color(percent, Colors::Many));
+        let expected = [167, 167, 173, 185, 150, 114, 114];
+        assert_eq!(many, expected.map(|code| Some(Color::AnsiColor(code))));
         let few = [0, 33, 34, 66, 67, 100].map(|percent| color(percent, Colors::Few));
         let (red, yellow, green) = (Color::Red, Color::Yellow, Color::Green);
         assert_eq!(few, [red, red, yellow, yellow, green, green].map(Some));
