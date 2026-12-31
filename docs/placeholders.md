@@ -30,6 +30,12 @@ A placeholder that `gitter` does not know is left as it is. In a line or an orde
 | `{_labels_}` | [Labels](metafile.md#labels) from the metafile, separated by commas |
 | `{_worktree_}` | Name of the main repository of a [linked worktree](listing.md#linked-worktrees), empty for others |
 
+For the repository `/home/ada/work/libs/api` in the workspace `/home/ada/work`, these are:
+
+| `{_repo_}` | `{_name_}` | `{_path:r_}` | `{_path:a_}` |
+| --- | --- | --- | --- |
+| `libs/api` | `api` | `libs/` | `/home/ada/work/libs/` |
+
 ## Branch and upstream
 
 | Placeholder | Value |

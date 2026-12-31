@@ -12,6 +12,14 @@ gitter exec -f 'name:service+' cargo test   # with a name that starts with servi
 
 Always put a filter in single quotes. Otherwise the shell takes `|`, `&`, `!`, `<` and `>` for itself. If you are not sure what a filter selects, try it with `gitter ls` first.
 
+## Which one do I need?
+
+Some filters are easy to confuse:
+
+| Filters | The difference |
+| --- | --- |
+| [`name:`, `path:`, `has:`](#by-name-and-place) | The directory of the repository, the directory that contains it, or a file or directory in it. For `libs/api/Cargo.toml`, these are `name:api`, `path:libs/` and `has:Cargo.toml` |
+
 ## By name and place
 
 | Filter | Matches |
@@ -58,10 +66,10 @@ gitter ls -f '!has:LICENSE && !bare:'     # without a license
 
 | Filter | Matches |
 | --- | --- |
-| `branch:main` | The current branch |
+| `branch:main` | The current branch. `branch:detached` matches if there is none, which includes repositories without commits |
 | `upstream:origin/main` | The upstream of the current branch. `upstream:` matches if there is one |
 | `upstream:gone` | An upstream that was deleted, which often means that the branch was merged |
-| `author:+ada+` | The name or email of the author of the latest commit |
+| `author:+ada+` | The name or email of the author of the latest commit. `author:` alone matches repositories without commits, so `!author:` leaves them out |
 | `active:<7d` | A latest commit that is newer than 7 days. `active:>1y3mo` matches older ones, and `active:2d` those of that age, within one minute |
 
 The units for `active:` are `y`, `mo`, `d`, `h`, `mi` (minutes) and `s`. You can combine them.

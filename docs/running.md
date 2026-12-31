@@ -86,6 +86,8 @@ For each repository, `gitter` prints its line, the command after `$`, and what t
 
 `--plain` is short for `-i never -c never`. If you also give one of these, that one decides: `--plain -i always` hides only the commands. A dry run still shows the commands.
 
+So `--plain` hides what `gitter` adds, and `-q` what the commands print.
+
 You can copy the command after `$` into shells such as `sh`, `bash` and `zsh`. It shows the values of placeholders as plain text, even inside code for a shell. So check it first if a name may contain special characters.
 
 ## Run in several at once
