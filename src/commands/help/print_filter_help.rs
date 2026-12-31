@@ -28,6 +28,7 @@ macro_rules! help_template {
   - {literal}dirty{literal:#}    Filters by uncommitted changes. (Takes no value. ie. - {literal}dirty:{literal:#})
   - {literal}bare{literal:#}     Filters by bare status. (Takes no value. ie. - {literal}bare:{literal:#})
   - {literal}language{literal:#} Filters by top language used.
+  - {literal}has{literal:#}      Filters by a file or directory in the working tree, e.g. {literal}has:Cargo.toml{literal:#}. Takes a path, and no {literal}+{literal:#}.
   - {literal}active{literal:#}   Filters by the age of the last commit.(See: {usage}Active Filter Value Patterns{usage:#})
   - {literal}ahead{literal:#}    Filters by commits ahead of upstream. (See: {usage}Count Value Patterns{usage:#})
   - {literal}behind{literal:#}   Filters by commits behind upstream.

@@ -21,7 +21,7 @@ enum Expression {
 pub struct Filter(Expression);
 
 impl Filter {
-    /// Properties the expression reads (name/path/bare are always available).
+    /// Properties the expression reads (name/path/bare are always available, and `has` looks at the disk).
     pub fn needed(&self) -> Needed {
         self.0.needed()
     }

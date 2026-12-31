@@ -22,7 +22,23 @@ Always put a filter in single quotes. Otherwise the shell takes `|`, `&`, `!`, `
 | `remote:+github.com+` | The fetch URL of any remote. It is compared with a [password](metafile.md#passwords) that is in it, so start with a `+`: `remote:+example.com/team/api.git` |
 | `language:Rust` | The language with the most lines of code |
 | `worktree:api` | The [linked worktrees](listing.md#linked-worktrees) of the repository `api`, and `worktree:` all of them. They are only found with `--worktrees` |
+| `has:Cargo.toml` | Repositories with this [file or directory](#by-file) |
 | `bare:` | Bare repositories |
+
+## By file
+
+`has:` takes a path relative to the repository, and matches if it is there:
+
+```sh
+gitter exec -f 'has:Cargo.toml' cargo test
+gitter ls -f 'has:.github/workflows'
+gitter ls -f '!has:LICENSE && !bare:'     # without a license
+```
+
+- It looks at the files on disk. So those that Git ignores or does not track count too.
+- Bare repositories have no files on disk, so `has:` never matches them, and `!has:` always does.
+- It takes no [`+`](#match-a-part-of-a-text), and no path that leaves the repository. If a name has a `+` at its start or end, put it in quotes: `has:"c++"`.
+- On macOS and Windows, upper and lower case usually do not matter.
 
 ## By work that is not finished
 
@@ -54,7 +70,7 @@ The units for `active:` are `y`, `mo`, `d`, `h`, `mi` (minutes) and `s`. You can
 
 ## Match a part of a text
 
-A text must match completely, unless it has a `+`:
+A text must match completely, unless it has a `+`. This does not work with `has:`:
 
 | Pattern | Matches |
 | --- | --- |

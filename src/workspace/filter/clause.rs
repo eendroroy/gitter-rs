@@ -2,11 +2,18 @@
 
 use crate::repository::units::parse_duration_string;
 use chrono::Duration;
+use std::path::{Component, Path};
 
 /// Whether `current` opens a quoted part of a clause. It does so only after `:` or `+`, so
 /// `O'Brien` stays literal.
 pub fn opens_quote(previous: char, current: char) -> bool {
     matches!(current, '"' | '\'') && matches!(previous, ':' | '+')
+}
+
+/// Whether a path names something in the directory that it is relative to.
+fn is_inside(path: &str) -> bool {
+    let mut parts = Path::new(path).components().filter(|part| *part != Component::CurDir);
+    parts.clone().next().is_some() && parts.all(|part| matches!(part, Component::Normal(_)))
 }
 
 /// The value of a filter clause without its quotes.
@@ -74,6 +81,7 @@ pub enum FilterType {
     State,
     Remote,
     Author,
+    Has,
 }
 
 impl FilterType {
@@ -96,6 +104,7 @@ impl FilterType {
             "state" => FilterType::State,
             "remote" => FilterType::Remote,
             "author" => FilterType::Author,
+            "has" => FilterType::Has,
             _ => return None,
         })
     }
@@ -176,6 +185,11 @@ impl ParsedFilter {
         ) && value_str.is_empty()
         {
             FilterCondition::Any
+        } else if filter_type == FilterType::Has {
+            match value.condition() {
+                FilterCondition::Exact(path) if is_inside(&path) => FilterCondition::Exact(path),
+                _ => return None, // also a pattern, which may get a meaning later
+            }
         } else if filter_type == FilterType::Path {
             // As in the output, where paths start with it.
             let plain = |path: String| path.strip_prefix("./").map(str::to_string).unwrap_or(path);

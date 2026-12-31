@@ -150,6 +150,13 @@ impl Properties {
         shown
     }
 
+    /// Whether the working tree has a file or directory at `path`, also one that Git ignores.
+    pub fn has_path(&self, path: &str) -> bool {
+        // Not cloned yet, so `path` would be looked up in the current directory.
+        let is_there = !self.repo_path.as_os_str().is_empty();
+        is_there && !self.is_bare && self.repo_path.join(path).symlink_metadata().is_ok()
+    }
+
     pub fn lines_of_code(&self) -> usize {
         self.languages.iter().map(|(_, lines)| lines).sum()
     }

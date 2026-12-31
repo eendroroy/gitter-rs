@@ -8,6 +8,7 @@ What changed in each version of `gitter`, newest first.
 
 ### New
 
+- `has:` finds projects with a file or directory: `gitter exec -f 'has:Cargo.toml' cargo test`, or `gitter ls -f '!has:LICENSE'` for those without one. See [how](docs/filters.md#by-file).
 - `gitter tidy` recognizes branches that look squash-merged or rebased: it says so, instead of `not merged`. With `--squashed`, it selects them too, and `gitter tidy --squashed --delete` deletes them. See [how](docs/running.md#squash-merges).
 
 ## [0.7.0] - 2026-12-30

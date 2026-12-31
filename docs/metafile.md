@@ -219,7 +219,7 @@ Each row has a word, the path, the recorded branch (`-` if there is none), and d
 
 `status`, `sync`, `list`, `dump`, `label` and `unlabel` follow `--filter`. `init`, `add` and `remove` do not accept one.
 
-The filter checks the repository on disk. If it is not cloned yet, the filter checks its recorded path, name, URL and branch, and everything else counts as empty: `dirty:` does not match it, and `!dirty:` does.
+The filter checks the repository on disk. If it is not cloned yet, the filter checks its recorded path, name, URL and branch, and everything else counts as empty: `dirty:` and `has:` do not match it, and `!dirty:` does.
 
 ### As JSON
 

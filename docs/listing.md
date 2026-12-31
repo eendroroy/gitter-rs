@@ -134,7 +134,7 @@ gitter -j4 --timeout 30s ls --fetch   # in 4 at once instead of 8, with a time l
 
 - **If it fails** in a repository, there is a warning, and the repository is listed as it is. Git cannot ask for a password there. Repositories without a remote are left out.
 - **With `--failed`**, it fetches only [where the last command failed](running.md#run-again-where-it-failed).
-- **With a filter**, it fetches only in the repositories that match, if fetching cannot change that: with `name:`, `path:`, `branch:`, `remote:`, `label:`, `dirty:`, `language:`, `worktree:` and `bare:`. With any other, such as `behind:`, it fetches everywhere, and then checks the filter.
+- **With a filter**, it fetches only in the repositories that match, if fetching cannot change that: with `name:`, `path:`, `branch:`, `remote:`, `label:`, `dirty:`, `language:`, `has:`, `worktree:` and `bare:`. With any other, such as `behind:`, it fetches everywhere, and then checks the filter.
 - **To always fetch**, set `fetch = true` as [a default](configuration.md#defaults-for-one-command) in your global configuration file.
 
 ## Linked worktrees

@@ -84,6 +84,13 @@ gitter --plain log --since=1.week --author=Ada --format='%h {_repo_} %s'
 
 `git log` fails in a repository that has no commits yet.
 
+## Run only where it makes sense
+
+```sh
+gitter exec -f 'has:Cargo.toml' cargo test
+gitter exec -f 'has:package.json' npm outdated
+```
+
 ## Find old or large repositories
 
 ```sh

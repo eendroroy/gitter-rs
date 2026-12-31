@@ -1,3 +1,6 @@
+use crate::support::{git, gitter_command, init, outcome, temp_dir};
+use std::fs;
+
 #[test]
 fn filter_rejects_invalid_active_durations() {
     gitter_test!(
@@ -199,4 +202,93 @@ fn filter_that_matches_nothing_says_so() {
         stdout: { }
         stderr: { r"^No repositories match the filter \(\d+ found\)\.$" }
     );
+}
+
+#[test]
+fn filter_has_selects_repositories_with_a_file_or_directory() {
+    let root = temp_dir("filter-has");
+    let (one, two) = (root.join("one"), root.join("two"));
+    for repo in [&one, &two] {
+        init(repo);
+    }
+    git(&root, &["clone", "-q", "--bare", "one", "bare.git"]);
+    fs::create_dir_all(one.join(".github/workflows")).unwrap();
+    // One that Git ignores counts too.
+    fs::write(one.join(".gitignore"), "Cargo.toml").unwrap();
+    fs::write(one.join("Cargo.toml"), "").unwrap();
+    fs::write(two.join("c++"), "").unwrap();
+    // The current directory is not one of the repositories.
+    fs::write(root.join("outside"), "").unwrap();
+
+    let list = |filter: &str| {
+        let args = ["ls", "-a", "never", "-t", "{_name_}", "-f", filter];
+        let (status, out, err) = outcome(gitter_command(&root).args(args));
+        (status, out.replace('\n', " "), err)
+    };
+    for (filter, expected) in [
+        ("has:Cargo.toml", "one "),
+        ("has:./Cargo.toml", "one "),
+        ("has:.github", "one "),
+        ("has:.github/workflows", "one "),
+        ("has:workflows", ""),
+        ("has:outside", ""),
+        ("has:'c++'", "two "),
+        ("has:\"c++\" || has:Cargo.toml", "one two "),
+        ("!has:Cargo.toml", "bare.git two "),
+        ("!has:Cargo.toml && !bare:", "two "),
+        // A bare repository has this file, but not in a working tree.
+        ("has:HEAD", ""),
+    ] {
+        let (status, out, err) = list(filter);
+        assert_eq!((status, out.as_str()), (0, expected), "{filter} {err}");
+    }
+
+    for value in ["", ".", "+.toml", "Cargo+", "../two", "a/../../two", "/etc"] {
+        let (status, out, err) = list(&format!("has:{value}"));
+        assert_eq!((status, out.as_str()), (2, ""), "{value}");
+        let problem = format!(
+            "error: invalid filter: `has:{value}` needs a path in the repository, as in `has:Cargo.toml`"
+        );
+        assert!(err.starts_with(&problem), "{err}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn filter_has_counts_a_link_without_its_target() {
+    let root = temp_dir("filter-has-link");
+    init(&root.join("one"));
+    std::os::unix::fs::symlink("missing", root.join("one/link")).unwrap();
+    let (_, out, _) =
+        outcome(gitter_command(&root).args(["ls", "-t", "{_name_}", "-f", "has:link"]));
+    assert_eq!(out, "one\n");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn filter_has_does_not_match_what_is_not_cloned() {
+    let root = temp_dir("filter-has-missing");
+    fs::write(root.join("here"), "").unwrap();
+    let meta =
+        "version = 1\n\n[[repos]]\npath = \"gone\"\nurl = \"https://example.com/gone.git\"\n";
+    fs::write(root.join(".gitter.meta.toml"), meta).unwrap();
+    let list = |filter: &str| outcome(gitter_command(&root).args(["meta", "list", "-f", filter])).1;
+    // The file is in the current directory, not in the repository.
+    assert_eq!(list("has:here"), "");
+    assert!(list("!has:here").starts_with("./gone"));
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn filter_has_looks_in_each_linked_worktree() {
+    let root = temp_dir("filter-has-worktree");
+    let main = root.join("main");
+    init(&main);
+    git(&main, &["commit", "-q", "--allow-empty", "-m", "one"]);
+    git(&main, &["worktree", "add", "-q", "../linked"]);
+    fs::write(root.join("linked/only-here"), "").unwrap();
+    let args = ["ls", "--worktrees", "-t", "{_name_}", "-f", "has:only-here"];
+    assert_eq!(outcome(gitter_command(&root).args(args)).1, "linked\n");
+    fs::remove_dir_all(root).unwrap();
 }

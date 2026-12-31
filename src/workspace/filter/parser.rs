@@ -206,6 +206,9 @@ fn invalid_clause(clause: &str) -> String {
         Some((prefix, _)) if FilterType::from_prefix(prefix).is_none() => {
             format!("unknown prefix `{prefix}:`")
         }
+        Some(("has", _)) => {
+            format!("`{clause}` needs a path in the repository, as in `has:Cargo.toml`")
+        }
         Some(_) => format!("`{clause}` has an invalid value"),
     }
 }

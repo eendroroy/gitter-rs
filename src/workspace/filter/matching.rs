@@ -40,6 +40,10 @@ impl ParsedFilter {
                 self.evaluate_condition(&repo_prop.author_name)
                     || self.evaluate_condition(&repo_prop.author_email)
             }
+            FilterType::Has => match &self.condition {
+                FilterCondition::Exact(path) => repo_prop.has_path(path),
+                _ => false,
+            },
             FilterType::Active => {
                 let commit_time =
                     match ParsedFilter::parse_with_system_offset(&repo_prop.absolute_time) {
@@ -116,9 +120,11 @@ impl Expression {
                 FilterType::Stash => Needed::COUNTS,
                 FilterType::State => Needed::STATE,
                 FilterType::Remote => Needed::REMOTE,
-                FilterType::Path | FilterType::Name | FilterType::Bare | FilterType::Worktree => {
-                    Needed::NONE
-                }
+                FilterType::Path
+                | FilterType::Name
+                | FilterType::Bare
+                | FilterType::Worktree
+                | FilterType::Has => Needed::NONE,
             },
             Expression::Not(expr) => expr.needed(),
             Expression::And(l, r) | Expression::Or(l, r) => l.needed() | r.needed(),
