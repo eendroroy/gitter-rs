@@ -177,8 +177,8 @@ pub trait Show {
     /// repositories.
     fn output(&mut self, index: usize, finished: Finished);
 
-    /// While commands run, but none has ended in its order for a while: so many have `ended`, and
-    /// the `output` at `index` comes next.
+    /// While commands run, if they take a while: so many have `ended`, and the `output` at `index`
+    /// comes next. Also after each `output`.
     fn waits(&mut self, ended: usize, index: usize);
 
     /// Once, after all others, with a run for each repository that can be read.

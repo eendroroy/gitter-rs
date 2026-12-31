@@ -90,6 +90,26 @@ fn progress_is_shown_while_it_waits_and_leaves_nothing_behind() {
 }
 
 #[test]
+fn progress_stays_at_the_bottom_while_results_appear_above_it() {
+    let root = workspace("bottom");
+    // There is never a second without a result.
+    let code = "sleep 0.6; echo {_name_} is done";
+    for group in [&[][..], &["--group"]] {
+        let args = [group, &["--timeout", "9s", "exec", "bash", "-c", code]].concat();
+        let text = written(gitter(&root, &args), 80);
+        assert!(text.contains("b is done\r\n2/3 done, waiting for ./c"), "{text:?}");
+        let screen = screen(&text);
+        assert!(
+            ["a", "b", "c"]
+                .iter()
+                .all(|name| screen.contains(&format!("\n{name} is done\n")))
+        );
+        assert!(!screen.contains("waiting"), "{screen}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn progress_never_wraps() {
     let root = workspace("narrow");
     let long = "a-repository-with-a-very-long-name-in-a-narrow-terminal";

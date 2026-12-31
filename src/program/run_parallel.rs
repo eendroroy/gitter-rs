@@ -80,12 +80,13 @@ pub fn problem(status: &io::Result<ExitStatus>, accepted: Accepted) -> Option<St
 pub enum Event {
     /// The command at this position has ended.
     Ended(usize, Finished),
-    /// Nothing has ended in its order for a while: so many have `ended`, but the one at `index` runs.
+    /// It takes a while. So many have `ended`, and the one at `index` comes next. Again after each
+    /// change, so that this can always be the last thing to see.
     Waits { ended: usize, index: usize },
 }
 
-/// When to say what `run_parallel` waits for. Quick commands need no progress.
-const SILENT: Duration = Duration::from_secs(1);
+/// How long it takes until there is progress. Quick commands need none.
+const DELAY: Duration = Duration::from_secs(1);
 
 /// Runs `jobs` commands at a time. `on` gets them in their original order, each one as soon as it
 /// and all before it have ended. No more are started once `ends_all` is true for one.
@@ -129,11 +130,11 @@ pub fn run_parallel(
 
         let mut waiting = BTreeMap::new();
         let mut index = 0;
-        let mut since = Instant::now();
-        let mut is_silent = true;
+        let start = Instant::now();
+        let mut is_quick = true;
         loop {
-            let received = if is_silent {
-                receiver.recv_timeout(SILENT.saturating_sub(since.elapsed()))
+            let received = if is_quick {
+                receiver.recv_timeout(DELAY.saturating_sub(start.elapsed()))
             } else {
                 receiver.recv().map_err(|_| RecvTimeoutError::Disconnected)
             };
@@ -143,13 +144,13 @@ pub fn run_parallel(
                     while let Some(finished) = waiting.remove(&index) {
                         on(Event::Ended(index, finished));
                         index += 1;
-                        since = Instant::now();
                     }
                 }
-                Err(RecvTimeoutError::Timeout) => is_silent = false,
+                Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             }
-            if !is_silent && index < total {
+            is_quick = is_quick && start.elapsed() < DELAY;
+            if !is_quick && index < total {
                 on(Event::Waits {
                     ended: index + waiting.len(),
                     index,
