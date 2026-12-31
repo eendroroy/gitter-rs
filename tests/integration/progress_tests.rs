@@ -140,23 +140,29 @@ fn progress_stays_at_the_bottom_while_results_appear_above_it() {
     let root = workspace("bottom");
     // There is never a second without a result.
     let code = "sleep 0.6; echo {_name_} is done";
-    for group in [&[][..], &["--group"]] {
-        let args = [group, &["--timeout", "9s", "exec", "bash", "-c", code]].concat();
-        let text = written(gitter(&root, &args), 80);
-        // All results so far, a gap, and then the progress.
-        let during = screen_with(&text, "waiting for ./c");
-        let lines: Vec<_> = during.lines().rev().take(3).collect();
-        assert!(lines[0].starts_with('|') && lines[0].contains("|  66%"), "{during}");
-        assert_eq!(&lines[1..], ["", "b is done"], "{during}");
-        assert!(during.contains("\na is done\n"), "{during}");
-        let screen = screen(&text);
-        assert!(
-            ["a", "b", "c"]
-                .iter()
-                .all(|name| screen.contains(&format!("\n{name} is done\n")))
-        );
-        assert!(!screen.contains("waiting"), "{screen}");
-    }
+    let args = ["--timeout", "9s", "exec", "bash", "-c", code];
+    let text = written(gitter(&root, &args), 80);
+    // All results so far, a gap, and then the progress.
+    let during = screen_with(&text, "waiting for ./c");
+    let lines: Vec<_> = during.lines().rev().take(3).collect();
+    assert!(lines[0].starts_with('|') && lines[0].contains("|  66%"), "{during}");
+    assert_eq!(&lines[1..], ["", "b is done"], "{during}");
+    assert!(during.contains("\na is done\n"), "{during}");
+    let screen = screen(&text);
+    assert!(
+        ["a", "b", "c"]
+            .iter()
+            .all(|name| screen.contains(&format!("\n{name} is done\n")))
+    );
+    assert!(!screen.contains("waiting"), "{screen}");
+
+    // Groups are only known at the end.
+    let group = [&["--group"], &args[..]].concat();
+    let text = written(gitter(&root, &group), 80);
+    let during = screen_with(&text, "waiting for ./c");
+    assert!(during.contains("|  66%") && !during.contains("is done"), "{during}");
+    let whole = ["a", "b", "c"].map(|name| format!("1 repository: ./{name}\n{name} is done\n"));
+    assert_eq!(self::screen(&text), whole.join("\n"));
     fs::remove_dir_all(root).unwrap();
 }
 

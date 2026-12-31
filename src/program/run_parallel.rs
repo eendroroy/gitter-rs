@@ -11,7 +11,7 @@ use std::sync::{Mutex, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq)]
 enum Stream {
     Stdout,
     Stderr,
@@ -25,23 +25,28 @@ pub struct Finished {
 }
 
 impl Finished {
-    /// Standard output and standard error on their own.
-    pub fn bytes(&self) -> (Vec<u8>, Vec<u8>) {
-        let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
-        for (stream, bytes) in &self.output {
-            match stream {
-                Stream::Stdout => stdout.extend(bytes),
-                Stream::Stderr => stderr.extend(bytes),
-            }
-        }
-        (stdout, stderr)
+    /// Whether both have printed the same. As bytes, since text could make different ones equal, and
+    /// each stream on its own, since the order in which they arrive can vary.
+    pub fn has_same_output(&self, other: &Finished) -> bool {
+        [Stream::Stdout, Stream::Stderr]
+            .into_iter()
+            .all(|stream| self.bytes(stream).eq(other.bytes(stream)))
     }
 
-    /// `bytes` as text. What is not UTF-8 is replaced.
+    /// Standard output and standard error on their own. Bytes that are not UTF-8 are replaced.
     pub fn texts(&self) -> (String, String) {
-        let text = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
-        let (stdout, stderr) = self.bytes();
-        (text(stdout), text(stderr))
+        let text = |stream| {
+            let bytes: Vec<u8> = self.bytes(stream).copied().collect();
+            String::from_utf8_lossy(&bytes).into_owned()
+        };
+        (text(Stream::Stdout), text(Stream::Stderr))
+    }
+
+    fn bytes(&self, stream: Stream) -> impl Iterator<Item = &u8> {
+        self.output
+            .iter()
+            .filter(move |(from, _)| *from == stream)
+            .flat_map(|(_, bytes)| bytes)
     }
 
     /// Whether the output leaves the cursor at the start of a line.

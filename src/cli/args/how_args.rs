@@ -41,9 +41,9 @@ pub struct HowArgs {
     #[arg(long)]
     pub plain: bool,
 
-    /// Print each different result once, and at the end which repositories gave it
+    /// Print each different result once, with the repositories that gave it
     ///
-    /// Results are the same if the exit status and all output are. Commands get no input.
+    /// This is at the end, when all are known. Results are the same if the exit status and all output are. Commands get no input.
     #[arg(long)]
     pub group: bool,
 

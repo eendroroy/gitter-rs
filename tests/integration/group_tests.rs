@@ -3,9 +3,7 @@
 
 use crate::support::{Outcome, gitter_command, init, outcome, temp_dir};
 use std::fs;
-use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
-use std::process::Stdio;
 
 /// The repositories `a` to `e`. In `VERSION`, `a`, `c` and `d` have 1, `b` has 2, and `e` has none.
 fn workspace(name: &str) -> PathBuf {
@@ -26,24 +24,23 @@ fn gitter(root: &Path, args: &[&str]) -> Outcome {
 const VERSIONS: &str = "[ -e VERSION ] && cat VERSION || { echo none >&2; exit 3; }";
 
 #[test]
-fn group_prints_each_result_once_and_then_who_gave_it() {
+fn group_prints_each_result_once_below_who_gave_it() {
     let root = workspace("results");
-    let expected = "[1] ./a\n1\n\n[2] ./b\n2\n\n[3] ./e  exit status 3\n\n\
-        [1] 3 repositories: ./a, ./c, ./d\n[2] 1 repository: ./b\n[3] 1 repository: ./e\n";
+    let expected = "3 repositories: ./a, ./c, ./d\n1\n\n1 repository: ./b\n2\n\n\
+        1 repository: ./e  exit status 3\n";
     for args in [&["--group", "exec"][..], &["exec", "--group"], &["--group", "-j4", "exec"]] {
         let (status, out, err) = gitter(&root, &[args, &["bash", "-c", VERSIONS]].concat());
         assert_eq!((status, out.as_str()), (1, expected), "{args:?}");
-        assert_eq!(err, "none\n4 ok, 1 failed\n");
+        assert_eq!(err, "none\n\n4 ok, 1 failed\n");
     }
     // It is still known where it failed.
     assert_eq!(gitter(&root, &["ls", "--failed", "-t", "{_name_}"]).1, "e\n");
 
-    // Without a failure, there are no totals. The largest group comes first in the list.
+    // The largest group comes first. Without a failure, there are no totals.
     let code = "[ {_name_} = a ] && echo first || echo other";
     let (status, out, err) = gitter(&root, &["--group", "exec", "bash", "-c", code]);
-    let list = "[2] 4 repositories: ./b, ./c, ./d, ./e\n[1] 1 repository: ./a\n";
     assert_eq!((status, err.as_str()), (0, ""));
-    assert_eq!(out, format!("[1] ./a\nfirst\n\n[2] ./b\nother\n\n{list}"));
+    assert_eq!(out, "4 repositories: ./b, ./c, ./d, ./e\nother\n\n1 repository: ./a\nfirst\n");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -52,42 +49,24 @@ fn group_compares_status_and_both_outputs() {
     let root = workspace("compare");
     // The same text with another status, and on the other stream.
     let code = "case {_name_} in a|b) echo x;; c) echo x; exit 1;; *) echo x >&2;; esac";
-    let list = |args: &[&str]| {
+    let run = |args: &[&str]| {
         let (status, out, _) = gitter(&root, &[args, &["exec", "bash", "-c", code]].concat());
-        (status, out.rsplit("\n\n").next().unwrap().to_string())
+        (status, out)
     };
-    let expected =
-        "[1] 2 repositories: ./a, ./b\n[3] 2 repositories: ./d, ./e\n[2] 1 repository: ./c\n";
-    assert_eq!(list(&["--group"]), (1, expected.to_string()));
+    let expected = "2 repositories: ./a, ./b\nx\n\n2 repositories: ./d, ./e\n\n\
+        1 repository: ./c  exit status 1\nx\n";
+    assert_eq!(run(&["--group"]), (1, expected.to_string()));
     // A status that is accepted is still another result.
-    assert_eq!(list(&["--group", "--ok-status", "1"]), (0, expected.to_string()));
+    assert_eq!(run(&["--group", "--ok-status", "1"]), (0, expected.to_string()));
     // Without the standard output, status and errors are left.
-    let quiet = list(&["--group", "-q"]);
-    assert_eq!(quiet, (1, expected.to_string()));
+    assert_eq!(run(&["--group", "-q"]), (1, expected.replace("x\n", "")));
 
     // These would be equal as text. There is no line break at the end, and the next line is not
     // stuck to it.
     let bytes = "[ {_name_} = a ] && printf '\\377' || printf '\\376'";
     let output = gitter_command(&root).args(["--group", "exec", "bash", "-c", bytes]).output();
-    let expected = b"[1] ./a\n\xff\n\n[2] ./b\n\xfe\n\n[2] 4 repositories: ./b, ./c, ./d, ./e\n[1] 1 repository: ./a\n";
+    let expected = b"4 repositories: ./b, ./c, ./d, ./e\n\xfe\n\n1 repository: ./a\n\xff\n";
     assert_eq!(output.unwrap().stdout, expected);
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn group_prints_a_result_before_the_others_have_ended() {
-    let root = workspace("early");
-    let code = "[ {_name_} != b ] || while [ ! -e ../go ]; do sleep 0.05; done; echo same";
-    let mut command = gitter_command(&root);
-    command.args(["--group", "exec", "bash", "-c", code]).stdout(Stdio::piped());
-    let mut child = command.spawn().unwrap();
-    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines().map(Result::unwrap);
-    // `b` waits for the file, which is only there after this.
-    assert_eq!((lines.next().unwrap(), lines.next().unwrap()), ("[1] ./a".into(), "same".into()));
-    fs::write(root.join("go"), "").unwrap();
-    let rest: Vec<_> = lines.collect();
-    assert_eq!(rest, ["", "[1] 5 repositories: ./a, ./b, ./c, ./d, ./e"]);
-    assert!(child.wait().unwrap().success());
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -95,15 +74,15 @@ fn group_prints_a_result_before_the_others_have_ended() {
 fn group_counts_what_did_not_run() {
     let root = workspace("not-run");
     let (status, out, err) = gitter(&root, &["--group", "--fail-fast", "exec", "false"]);
-    let expected = "[1] ./a  exit status 1\n\n[1] 1 repository: ./a\n";
-    assert_eq!((status, out.as_str(), err.as_str()), (1, expected, "4 skipped, 1 failed\n"));
+    let expected = "1 repository: ./a  exit status 1\n";
+    assert_eq!((status, out.as_str(), err.as_str()), (1, expected, "\n4 skipped, 1 failed\n"));
 
     // One that cannot be opened has a row, as always.
     fs::write(root.join("b/.git/config"), "[broken").unwrap();
     let (status, out, err) = gitter(&root, &["--group", "exec", "echo", "hi"]);
-    let expected = "[1] ./a\nhi\n\n[1] 4 repositories: ./a, ./c, ./d, ./e\n";
+    let expected = "4 repositories: ./a, ./c, ./d, ./e\nhi\n";
     assert_eq!((status, out.as_str()), (1, expected));
-    assert!(err.starts_with("failed  ./b  ") && err.ends_with("\n4 ok, 1 failed\n"), "{err}");
+    assert!(err.starts_with("\nfailed  ./b  ") && err.ends_with("\n4 ok, 1 failed\n"), "{err}");
 
     // Nothing at all.
     let (status, out, err) = gitter(&root, &["--group", "-f", "name:x", "exec", "echo", "hi"]);
@@ -150,7 +129,7 @@ fn group_is_stronger_than_defaults_but_is_not_one_itself() {
     let root = workspace("defaults");
     fs::create_dir(root.join(".gitter")).unwrap();
     let config = |text: &str| fs::write(root.join(".gitter/config.toml"), text).unwrap();
-    let expected = "[1] ./a\nhi\n\n[1] 5 repositories: ./a, ./b, ./c, ./d, ./e\n";
+    let expected = "5 repositories: ./a, ./b, ./c, ./d, ./e\nhi\n";
     for default in
         ["plain = true", "show-info = \"always\"\nshow-command = \"never\"\ninfo-template = \"x\""]
     {

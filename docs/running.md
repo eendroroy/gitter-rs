@@ -220,29 +220,26 @@ If `gitter` cannot open a directory while it looks for repositories, or the `.gi
 
 ## Compare the results
 
-With many repositories, you often want to know which ones differ. `--group` prints each different result once, and then which repositories gave it:
+With many repositories, you often want to know which ones differ. `--group` prints each different result once, below the repositories that gave it:
 
 ```sh
 gitter --group exec cat VERSION
 ```
 
 ```text
-[1] ./apps/web
+3 repositories: ./apps/web, ./libs/api, ./libs/auth
 1.4.0
 
-[2] ./tools/cli
+1 repository: ./tools/cli
 1.3.2
 
-[3] ./tools/old  exit status 1
+1 repository: ./tools/old  exit status 1
 cat: VERSION: No such file or directory
 
-[1] 3 repositories: ./apps/web, ./libs/api, ./libs/auth
-[2] 1 repository: ./tools/cli
-[3] 1 repository: ./tools/old
 4 ok, 1 failed
 ```
 
-A result appears as soon as it is the first of its kind. The list at the end starts with the largest group. If you stop `gitter` before that, the list is missing.
+The largest group comes first. As the groups are only known at the end, nothing but the [progress](#progress) appears before that, and nothing at all if you stop `gitter`.
 
 - **Results are the same** if the exit status, standard output and standard error are, down to the last space. So commands that print a time or their own path, such as `cargo test`, give a group for each repository.
 - **To compare large files**, print a checksum: `gitter --group exec bash -c 'shasum < Cargo.lock'`.
