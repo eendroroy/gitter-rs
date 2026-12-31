@@ -22,36 +22,36 @@ macro_rules! help_template {
   A filter clause follows the format: {literal}[!] <prefix>:<value_pattern>{literal:#}
 
 {header}Prefixes:{header:#}
-  - {literal}path{literal:#}     Filters by the folder that contains the repository, relative to the workspace, with a {literal}/{literal:#} at the end.
-  - {literal}name{literal:#}     Filters by the name of the repository.
-  - {literal}branch{literal:#}   Filters by the current branch name.
-  - {literal}branches{literal:#} Filters by the names of all local branches, whichever is current. {literal}branches:{literal:#} matches any.
-  - {literal}default{literal:#}  Filters by whether the current branch is the default one of the remote. (Takes no value. ie. - {literal}default:{literal:#})
-  - {literal}dirty{literal:#}    Filters by uncommitted changes. (Takes no value. ie. - {literal}dirty:{literal:#})
-  - {literal}changes{literal:#}  Filters by the number of files with uncommitted changes.
-  - {literal}bare{literal:#}     Filters by bare status. (Takes no value. ie. - {literal}bare:{literal:#})
-  - {literal}shallow{literal:#}  Filters by shallow clones, which lack older commits. (Takes no value. ie. - {literal}shallow:{literal:#})
-  - {literal}language{literal:#} Filters by top language used.
-  - {literal}has{literal:#}      Filters by a file or directory in the working tree, e.g. {literal}has:Cargo.toml{literal:#}. Takes a path, and no {literal}+{literal:#}.
-  - {literal}active{literal:#}   Filters by the age of the last commit.(See: {usage}Active Filter Value Patterns{usage:#})
-  - {literal}ahead{literal:#}    Filters by commits ahead of upstream. (See: {usage}Count Value Patterns{usage:#})
-  - {literal}behind{literal:#}   Filters by commits behind upstream.
-  - {literal}unpushed{literal:#} Filters by commits of all local branches that are on no remote.
-  - {literal}fetched{literal:#}  Filters by the time since the last fetch, with the patterns of {literal}active{literal:#}. Use {literal}!fetched:<7d{literal:#} for old and unknown ones.
-  - {literal}upstream{literal:#} Filters by the upstream of the current branch, e.g. {literal}upstream:origin/main{literal:#}; {literal}upstream:{literal:#} matches any,
-             and {literal}upstream:gone{literal:#} one that was deleted.
-  - {literal}tag{literal:#}      Filters by the tags on the current commit. {literal}tag:{literal:#} matches any, and {literal}tag:untagged{literal:#} repositories without one there.
-  - {literal}tags{literal:#}     Filters by the names of all tags, on whichever commit. {literal}tags:{literal:#} matches any.
-  - {literal}release{literal:#}  Filters by the latest tag in the history of the current branch, e.g. {literal}release:v1.+{literal:#}; {literal}release:{literal:#} matches any,
-             and {literal}release:untagged{literal:#} repositories without one.
+  - {literal}path{literal:#}       Filters by the folder that contains the repository, relative to the workspace, with a {literal}/{literal:#} at the end.
+  - {literal}name{literal:#}       Filters by the name of the repository.
+  - {literal}branch{literal:#}     Filters by the current branch name.
+  - {literal}branches{literal:#}   Filters by the names of all local branches, whichever is current. {literal}branches:{literal:#} matches any.
+  - {literal}default{literal:#}    Filters by whether the current branch is the default one of the remote. (Takes no value. ie. - {literal}default:{literal:#})
+  - {literal}dirty{literal:#}      Filters by uncommitted changes. (Takes no value. ie. - {literal}dirty:{literal:#})
+  - {literal}changes{literal:#}    Filters by the number of files with uncommitted changes.
+  - {literal}bare{literal:#}       Filters by bare status. (Takes no value. ie. - {literal}bare:{literal:#})
+  - {literal}shallow{literal:#}    Filters by shallow clones, which lack older commits. (Takes no value. ie. - {literal}shallow:{literal:#})
+  - {literal}language{literal:#}   Filters by top language used.
+  - {literal}has{literal:#}        Filters by a file or directory in the working tree, e.g. {literal}has:Cargo.toml{literal:#}. Takes a path, and no {literal}+{literal:#}.
+  - {literal}active{literal:#}     Filters by the age of the last commit.(See: {usage}Active Filter Value Patterns{usage:#})
+  - {literal}ahead{literal:#}      Filters by commits ahead of upstream. (See: {usage}Count Value Patterns{usage:#})
+  - {literal}behind{literal:#}     Filters by commits behind upstream.
+  - {literal}unpushed{literal:#}   Filters by commits of all local branches that are on no remote.
+  - {literal}fetched{literal:#}    Filters by the time since the last fetch, with the patterns of {literal}active{literal:#}. Use {literal}!fetched:<7d{literal:#} for old and unknown ones.
+  - {literal}upstream{literal:#}   Filters by the upstream of the current branch, e.g. {literal}upstream:origin/main{literal:#}; {literal}upstream:{literal:#} matches any,
+               and {literal}upstream:gone{literal:#} one that was deleted.
+  - {literal}tag{literal:#}        Filters by the tags on the current commit. {literal}tag:{literal:#} matches any, and {literal}tag:untagged{literal:#} repositories without one there.
+  - {literal}tags{literal:#}       Filters by the names of all tags, on whichever commit. {literal}tags:{literal:#} matches any.
+  - {literal}release{literal:#}    Filters by the latest tag in the history of the current branch, e.g. {literal}release:v1.+{literal:#}; {literal}release:{literal:#} matches any,
+               and {literal}release:untagged{literal:#} repositories without one.
   - {literal}unreleased{literal:#} Filters by commits after that tag.
-  - {literal}label{literal:#}    Filters by a label from the metafile. {literal}label:{literal:#} matches any.
-  - {literal}worktree{literal:#} Filters by the main repository of a linked worktree, with {literal}--worktrees{literal:#}. {literal}worktree:{literal:#} matches any.
-  - {literal}stash{literal:#}    Filters by number of stash entries.
-  - {literal}state{literal:#}    Filters by in-progress operation, e.g. {literal}state:rebase{literal:#}; {literal}state:{literal:#} matches any.
-  - {literal}remote{literal:#}   Filters by the fetch url of any remote.
-  - {literal}author{literal:#}   Filters by name or email of the latest commit author.
-  - {literal}user{literal:#}     Filters by the name or email that Git would use for a new commit. {literal}user:{literal:#} matches any.
+  - {literal}label{literal:#}      Filters by a label from the metafile. {literal}label:{literal:#} matches any.
+  - {literal}worktree{literal:#}   Filters by the main repository of a linked worktree, with {literal}--worktrees{literal:#}. {literal}worktree:{literal:#} matches any.
+  - {literal}stash{literal:#}      Filters by number of stash entries.
+  - {literal}state{literal:#}      Filters by in-progress operation, e.g. {literal}state:rebase{literal:#}; {literal}state:{literal:#} matches any.
+  - {literal}remote{literal:#}     Filters by the fetch url of any remote.
+  - {literal}author{literal:#}     Filters by name or email of the latest commit author.
+  - {literal}user{literal:#}       Filters by the name or email that Git would use for a new commit. {literal}user:{literal:#} matches any.
 
 {header}Value Patterns:{header:#}
   - {literal}value{literal:#}    Exact match.
