@@ -15,7 +15,9 @@ mod tree;
 pub use details::print_details;
 pub use info::{needed_for_info, print_info_line};
 pub use json::to_json;
-pub use notes::{note_if_none, warn_all_undecided, warn_undecided, warn_unknown_placeholders};
+pub use notes::{
+    note_hidden, note_if_none, warn_all_undecided, warn_undecided, warn_unknown_placeholders,
+};
 pub use progress::show_progress;
 pub use report::{Columns, Mark, Report};
 pub use tree::print_tree;

@@ -1,5 +1,6 @@
 use super::{
-    Columns, Mark, Report, note_if_none, print_info_line, show_progress, warn_unknown_placeholders,
+    Columns, Mark, Report, note_hidden, note_if_none, print_info_line, show_progress,
+    warn_unknown_placeholders,
 };
 use crate::STYLE;
 use crate::contract::{HowToRun, Run, Search, Show, State, View};
@@ -16,6 +17,8 @@ pub struct ShowText<'a> {
     repos: &'a Repositories,
     /// Whether the last output has no line break at its end. Progress would erase that part of it.
     is_open: bool,
+    /// Whether there is something above, from which the next repository is separated.
+    has_printed: bool,
 }
 
 impl<'a> ShowText<'a> {
@@ -34,6 +37,7 @@ impl<'a> ShowText<'a> {
             how,
             repos,
             is_open: false,
+            has_printed: false,
         }
     }
 
@@ -47,9 +51,10 @@ impl<'a> ShowText<'a> {
 
 impl Show for ShowText<'_> {
     fn header(&mut self, index: usize, shown: &str) {
-        if self.separates() && index > 0 {
+        if self.separates() && self.has_printed {
             println!();
         }
+        self.has_printed = true;
         if self.view.shows_info {
             print_info_line(self.view, &self.repos.props[index], self.repos.lens);
         }
@@ -78,6 +83,12 @@ impl Show for ShowText<'_> {
             eprintln!("{count} {word} {}", STYLE.note.apply("(dry run, nothing run)"));
         }
 
+        let hidden = runs.iter().filter(|run| run.is_hidden).count();
+        if hidden > 0 && self.separates() && self.has_printed {
+            eprintln!();
+        }
+        note_hidden(hidden);
+
         let failed = runs.iter().zip(&self.repos.props).filter_map(|(run, props)| {
             let State::Failed(problem) = &run.state else {
                 return None;
@@ -92,7 +103,7 @@ impl Show for ShowText<'_> {
         }
 
         let skipped = runs.iter().filter(|run| matches!(run.state, State::Skipped)).count();
-        if self.separates() && skipped < count {
+        if self.separates() && self.has_printed && hidden == 0 {
             eprintln!();
         }
         let columns = Columns::new(self.view, failures.iter().map(|(path, _)| (path.as_str(), "")));

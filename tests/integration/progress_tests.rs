@@ -241,6 +241,16 @@ fn progress_never_erases_output() {
 }
 
 #[test]
+fn progress_is_shown_while_all_results_are_hidden() {
+    let root = workspace("hidden");
+    let code = "[ {_name_} != b ] || sleep 1.6";
+    let text = written(gitter(&root, &["--hide-empty", "exec", "bash", "-c", code]), 80);
+    assert!(text.contains("waiting for ./b"), "{text:?}");
+    assert_eq!(screen(&text).trim_end(), "3 repositories without output");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn progress_is_only_for_people() {
     let root = workspace("people");
     let bash = ["exec", "bash", "-c", SLOW];

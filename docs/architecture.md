@@ -40,7 +40,7 @@ find: find_repos           for the other two plans, one search, in this order:
          │                 one place that runs, for text and JSON:
          │  build          fill in {_name_} and the others for each repository
          │  run            one by one on the terminal, or captured
-         │                 with --jobs, --timeout, --group or --json
+         │                 with --jobs, --timeout, --group, --hide-empty or --json
          │  show           show_text: each result as soon as it is its turn
          ▼
       flow: remember       where it failed, for --failed
@@ -127,7 +127,7 @@ If `gitter` or a library panics while it reads a repository, `or_crashed` in `cr
 
 ### Commands run directly or captured
 
-Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout`, `--group` or `--json`, `run_parallel` captures the output, and passes it on in the order of the repositories, as soon as all before it are done. `--json` and `--group` print only at the end.
+Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout`, `--group`, `--hide-empty` or `--json`, `run_parallel` captures the output, and passes it on in the order of the repositories, as soon as all before it are done. `--json` and `--group` print only at the end.
 
 Both ways are in `run_per_repo`, for each kind of `Show`. It decides what runs and what counts as failed. What that looks like is in `show_text.rs`, `show_groups.rs` and `show_json.rs`. `flow.rs` remembers the failures before it prints the end, as with `| head`, printing can end the program.
 

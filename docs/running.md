@@ -82,13 +82,37 @@ For each repository, `gitter` prints its line, the command after `$`, and what t
 | `-c never` | Leaves out the command |
 | `-q` | Leaves out what the command prints to standard output, but not its errors |
 | `--group` | Prints [each different result once](#compare-the-results) |
+| `--hide-empty` | Leaves out repositories [without output](#hide-empty-results) |
 | `--json` | Prints [the results as JSON](#get-the-results-as-json) |
 
 `--plain` is short for `-i never -c never`. If you also give one of these, that one decides: `--plain -i always` hides only the commands. A dry run still shows the commands.
 
-So `--plain` hides what `gitter` adds, and `-q` what the commands print.
+So `--plain` hides what `gitter` adds, `-q` what the commands print, and `--hide-empty` whole repositories.
 
 You can copy the command after `$` into shells such as `sh`, `bash` and `zsh`. It shows the values of placeholders as plain text, even inside code for a shell. So check it first if a name may contain special characters.
+
+### Hide empty results
+
+A search often finds something in only a few repositories. `--hide-empty` leaves out the others:
+
+```sh
+gitter --hide-empty --ok-status 1 grep -n TODO
+```
+
+```text
+./libs/api  main  f2e91f8e  4 d  Ada
+$ git grep -n TODO
+main.py:1:TODO: tidy up
+
+39 repositories without output
+```
+
+- **Empty** means that the command succeeded, and printed nothing at all, neither to standard output nor to standard error. `git pull` is never empty, as it says `Already up to date.`
+- **Failures** are always shown. If a status is only an answer, as here for `git grep`, accept it with [`--ok-status`](#a-status-can-be-an-answer).
+- With `-q`, only errors and failures are left. With [`--group`](#compare-the-results), the group without output is left out.
+- A dry run shows all repositories, as there is no output yet.
+- As with `--jobs`, commands get no input, and their output appears once they have ended.
+- `--plain` and `--json` cannot be used with it. It cannot be a default, but [saved commands](configuration.md#saved-commands) can have it.
 
 ## Run in several at once
 
@@ -115,7 +139,7 @@ After a second, the bottom of the terminal shows how much is done, and which res
 - Its color goes from red at 0% over yellow to green at 100%, gradually if the terminal has enough colors. [`--color never`](commands.md) and `NO_COLOR` turn that off.
 - At the end, it disappears. It is never in a file, a pipe or `--json`, nor in a terminal that cannot take a line back (`TERM=dumb`).
 - After output without a line break at its end, it waits for the next result, as it would erase the last line of that output.
-- `--timeout`, [`--group`](#compare-the-results) and [`--fetch`](listing.md#fetch-first) have it too. Without any of these options, commands use the terminal themselves, so there is none.
+- `--timeout`, [`--group`](#compare-the-results), [`--hide-empty`](#hide-empty-results) and [`--fetch`](listing.md#fetch-first) have it too. Without any of these options, commands use the terminal themselves, so there is none.
 - Without UTF-8, in the console of Linux, or [if you turn Unicode off](configuration.md#without-unicode), it looks like `[#######------------]`. A narrow terminal shows only the percentage and the text.
 
 ## Set a time limit

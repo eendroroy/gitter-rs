@@ -1,4 +1,4 @@
-use super::{Columns, Mark, Report, note_if_none, show_progress};
+use super::{Columns, Mark, Report, note_hidden, note_if_none, show_progress};
 use crate::contract::{Run, Search, Show, State, View};
 use crate::macros::cannot_print;
 use crate::program::{Accepted, Finished, problem};
@@ -80,12 +80,18 @@ impl Show for ShowGroups<'_> {
             self.print_group(group);
         }
 
+        let hidden = runs.iter().filter(|run| run.is_hidden).count();
+        if hidden > 0 && !self.groups.is_empty() {
+            eprintln!();
+        }
+        note_hidden(hidden);
+
         let unreadable = &self.repos.unreadable;
         let failed = runs.iter().filter(|run| matches!(run.state, State::Failed(_))).count();
         if failed == 0 && unreadable.is_empty() {
             return;
         }
-        if !self.groups.is_empty() {
+        if !self.groups.is_empty() && hidden == 0 {
             eprintln!();
         }
         let paths = unreadable.iter().map(|failure| (failure.props.shown_repo(), ""));

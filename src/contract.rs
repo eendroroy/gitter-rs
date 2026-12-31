@@ -100,6 +100,8 @@ pub struct HowToRun {
     pub quiet: bool,
     /// Whether the output is collected first. Otherwise, commands use the terminal directly.
     pub captured: bool,
+    /// Whether a success without output is left out.
+    pub hides_empty: bool,
 }
 
 /// What a command needs to do its work. It does not search or run anything in the repositories by
@@ -150,6 +152,8 @@ pub struct Run {
     /// As people see it.
     pub shown: String,
     pub state: State,
+    /// Whether it is left out, as it succeeded without output. Then `Show` gets only this.
+    pub is_hidden: bool,
 }
 
 impl Run {

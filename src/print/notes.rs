@@ -28,6 +28,14 @@ pub fn warn_unknown_placeholders(option: &str, template: &str) {
     }
 }
 
+/// So that a repository that `--hide-empty` leaves out is never a surprise.
+pub fn note_hidden(count: usize) {
+    if count > 0 {
+        let word = if count == 1 { "repository" } else { "repositories" };
+        eprintln!("{count} {word} without output");
+    }
+}
+
 /// Says why there is nothing to show or to run in, which would otherwise look like success.
 pub fn note_if_none(search: &Search, repos: &Repositories) {
     if !repos.props.is_empty() || !repos.unreadable.is_empty() {

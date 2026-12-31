@@ -99,7 +99,7 @@ reverse = false
 #   Which repositories: filter, pwd, max-depth, failed, worktrees
 #   How they are shown: sort, reverse, info-template, align
 #   How to run:         jobs, timeout, fail-fast, ok-status, dry-run, no-defaults
-#   What is printed:    show-info, show-command, plain, quiet, json, group
+#   What is printed:    show-info, show-command, plain, quiet, json, group, hide-empty
 # `pwd` is a directory such as "/home/ada/projects". Options that only one command has go into
 # `run`, as in ["list", "--fetch"].
 

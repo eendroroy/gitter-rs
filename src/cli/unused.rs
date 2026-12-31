@@ -1,4 +1,4 @@
-use super::args::GitterCommand;
+use super::args::{GitterCommand, HowArgs};
 use super::{Gitter, command};
 use crate::print_error;
 use crate::style::tip;
@@ -115,6 +115,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
                 (how.timeout.is_some(), "timeout", "it is for git, exec, script and --fetch"),
                 (how.plain, "plain", RUNS),
                 (how.group, "group", RUNS),
+                (how.hide_empty, "hide-empty", RUNS),
                 (how.json, "json", "it is for commands that list or run something"),
             ];
             if let Some((_, option, advice)) = options.into_iter().find(|(given, ..)| *given) {
@@ -131,15 +132,19 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
     how.plain |= own.plain;
     how.json |= own.json;
     how.group |= own.group;
-    let other = [(how.plain, "plain"), (how.json, "json")];
-    match other.into_iter().find(|(given, _)| how.group && *given) {
-        Some((_, other)) => Err(unused(
-            &format!("{path} --group"),
-            other,
-            "they print the results in different ways",
-        )),
-        None => Ok(()),
-    }
+    how.hide_empty |= own.hide_empty;
+    let formats = [(how.plain, "plain"), (how.json, "json")];
+    let Some((_, format)) = formats.into_iter().find(|(given, _)| *given) else {
+        return Ok(());
+    };
+    let (one, advice) = match how {
+        HowArgs { group: true, .. } => ("group", "they print the results in different ways"),
+        HowArgs { hide_empty: true, .. } => {
+            ("hide-empty", "it is for output with a line about each repository")
+        }
+        _ => return Ok(()),
+    };
+    Err(unused(&format!("{path} --{one}"), format, advice))
 }
 
 const RUNS: &str = "it is for git, exec and script";

@@ -67,7 +67,8 @@ fn how_to_run(output: &OutputArgs, how: &HowArgs) -> HowToRun {
         quiet: output.quiet,
         // Also with a time limit: a command that waits for input, or a pager, would only run into
         // it.
-        captured: how.json || how.group || jobs > 1 || how.timeout.is_some(),
+        captured: how.json || how.group || how.hide_empty || jobs > 1 || how.timeout.is_some(),
+        hides_empty: how.hide_empty,
     }
 }
 

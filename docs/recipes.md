@@ -60,18 +60,28 @@ gitter -f 'branch:release/1.2' push -u origin release/1.2
 ## Search the code of all repositories
 
 ```sh
-gitter --plain exec bash -c 'git grep -n TODO | sed "s|^|{_repo_}/|"'
+gitter --hide-empty --ok-status 1 grep -n TODO
 ```
 
-Each line starts with the path of the repository:
+This shows [only the repositories that have something](running.md#hide-empty-results). To pass the result on, put the path of the repository in front of each line instead:
+
+```sh
+gitter --plain exec bash -c 'git grep -n TODO | sed "s|^|{_repo_}/|"'
+```
 
 ```text
 libs/api/main.py:1:TODO: tidy up
 ```
 
-`git grep` ends with status 1 if it finds nothing, but here, the status is the one of `sed`. Without the paths, `gitter --ok-status 1 grep -n TODO` is [enough](running.md#a-status-can-be-an-answer).
+`git grep` ends with status 1 if it finds nothing, which the first command [accepts](running.md#a-status-can-be-an-answer). In the second, the status is the one of `sed`.
 
 ## List your commits of the last week
+
+```sh
+gitter --hide-empty log --oneline --since=1.week --author=Ada
+```
+
+Or all in one list:
 
 ```sh
 gitter --plain log --since=1.week --author=Ada --format='%h {_repo_} %s'

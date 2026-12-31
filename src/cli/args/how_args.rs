@@ -47,6 +47,12 @@ pub struct HowArgs {
     #[arg(long)]
     pub group: bool,
 
+    /// Leave out repositories in which the command succeeded and printed nothing
+    ///
+    /// Failures are always shown. The last line says how many are left out. Commands get no input, and their output appears once they have ended.
+    #[arg(long)]
+    pub hide_empty: bool,
+
     /// Print the results as JSON: the output and exit status for each repository
     ///
     /// Nothing else is printed. Commands get no input.

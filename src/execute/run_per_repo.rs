@@ -15,7 +15,11 @@ pub fn run_per_repo(
     build: impl FnMut(&Properties) -> (String, Command),
 ) -> Vec<Run> {
     let (shown, commands): (Vec<_>, Vec<_>) = repos.props.iter().map(build).unzip();
-    let skipped = |shown| Run { shown, state: State::Skipped };
+    let skipped = |shown| Run {
+        shown,
+        state: State::Skipped,
+        is_hidden: false,
+    };
     let mut runs: Vec<Run> = shown.into_iter().map(skipped).collect();
     if how.dry_run {
         runs.iter().enumerate().for_each(|(index, run)| show.header(index, &run.shown));
@@ -49,8 +53,12 @@ fn run_all(how: &HowToRun, mut commands: Vec<Command>, runs: &mut [Run], show: &
         run_parallel(commands, jobs, ends_all, how.timeout, |event| match event {
             Event::Ended(index, finished) => {
                 runs[index].state = state(&finished.status);
-                show.header(index, &runs[index].shown);
-                show.output(index, finished);
+                if how.hides_empty && runs[index].succeeded() && finished.is_empty() {
+                    runs[index].is_hidden = true;
+                } else {
+                    show.header(index, &runs[index].shown);
+                    show.output(index, finished);
+                }
             }
             Event::Waits { ended, index } => show.waits(ended, index),
         });

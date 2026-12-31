@@ -49,6 +49,11 @@ impl Finished {
             .flat_map(|(_, bytes)| bytes)
     }
 
+    /// Whether nothing was printed, not even a space.
+    pub fn is_empty(&self) -> bool {
+        self.output.iter().all(|(_, bytes)| bytes.is_empty())
+    }
+
     /// Whether the output leaves the cursor at the start of a line.
     pub fn ends_line(&self) -> bool {
         self.output.last().is_none_or(|(_, bytes)| bytes.ends_with(b"\n"))
