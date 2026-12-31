@@ -25,8 +25,8 @@ pub struct Finished {
 }
 
 impl Finished {
-    /// Standard output and standard error on their own. Bytes that are not UTF-8 are replaced.
-    pub fn texts(&self) -> (String, String) {
+    /// Standard output and standard error on their own.
+    pub fn bytes(&self) -> (Vec<u8>, Vec<u8>) {
         let (mut stdout, mut stderr) = (Vec::new(), Vec::new());
         for (stream, bytes) in &self.output {
             match stream {
@@ -34,7 +34,13 @@ impl Finished {
                 Stream::Stderr => stderr.extend(bytes),
             }
         }
+        (stdout, stderr)
+    }
+
+    /// `bytes` as text. What is not UTF-8 is replaced.
+    pub fn texts(&self) -> (String, String) {
         let text = |bytes: Vec<u8>| String::from_utf8_lossy(&bytes).into_owned();
+        let (stdout, stderr) = self.bytes();
         (text(stdout), text(stderr))
     }
 

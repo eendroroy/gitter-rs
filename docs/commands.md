@@ -71,6 +71,7 @@ For `git`, `exec`, `script` and `run <NAME>`:
 | `--fail-fast` | Skip the rest [after a failure](running.md#if-a-command-fails) | |
 | `--ok-status <LIST>` | Exit statuses that [count as success](running.md#a-status-can-be-an-answer) besides 0, such as `1` or `1,3` | |
 | `--plain` | [Print only](running.md#choose-what-is-printed) what the commands print | |
+| `--group` | Print [each different result once](running.md#compare-the-results), and which repositories gave it | |
 | `--json` | Print the [results as JSON](running.md#get-the-results-as-json) | `list`, `meta status` and `meta list` |
 | `-i`, `--show-info <WHEN>` | Show the line about each repository: `always` or `never` | |
 | `-c`, `--show-command <WHEN>` | Show the command: `always` or `never` | |

@@ -40,7 +40,7 @@ find: find_repos           for the other two plans, one search, in this order:
          │                 one place that runs, for text and JSON:
          │  build          fill in {_name_} and the others for each repository
          │  run            one by one on the terminal, or captured
-         │                 with --jobs, --timeout or --json
+         │                 with --jobs, --timeout, --group or --json
          │  show           show_text: each result as soon as it is its turn
          ▼
       flow: remember       where it failed, for --failed
@@ -86,7 +86,7 @@ Where to look for something, and where new code belongs:
 | `find` | Finds the repositories for a command, with `find_repos`, which returns a `Found`. `fetch.rs` is for `--fetch` |
 | `commands` | What each command does, in a file or directory of its own. `plan` in `mod.rs` chooses one |
 | `execute` | Runs a command in each repository, with `run_per_repo`. It tells a `Show` what happens, and prints nothing itself |
-| `print` | What commands print: lines, a tree, details or JSON about repositories. `report.rs` has rows with a state and totals, `notes.rs` notes and warnings that several commands use, and `show_text.rs` and `show_json.rs` the two kinds of `Show`. `progress.rs` has the text of the progress line |
+| `print` | What commands print: lines, a tree, details or JSON about repositories. `report.rs` has rows with a state and totals, `notes.rs` notes and warnings that several commands use, and `show_text.rs`, `show_groups.rs` and `show_json.rs` the three kinds of `Show`. `progress.rs` has the text of the progress line |
 | `contract.rs` | The types that these parts exchange, such as `Request`, `Search`, `View`, `HowToRun`, `Plan` and `Found`, and how a command ends: `Outcome` and `Stop` |
 | `config` | The configuration files: `files.rs` finds, reads and merges them, `defaults.rs` has the options that each command can have a default for, and `check.rs` lists all mistakes. `gitter run --init` creates the files in `assets/config` |
 | `failed.rs` | Remembers where the last command failed |
@@ -127,9 +127,9 @@ If `gitter` or a library panics while it reads a repository, `or_crashed` in `cr
 
 ### Commands run directly or captured
 
-Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout` or `--json`, `run_parallel` captures the output, and passes it on in the order of the repositories, as soon as all before it are done.
+Usually, a command gets the terminal itself, so it can use colors and ask for input. With `--jobs`, `--timeout`, `--group` or `--json`, `run_parallel` captures the output, and passes it on in the order of the repositories, as soon as all before it are done.
 
-Both ways are in `run_per_repo`, for text and for JSON. It decides what runs and what counts as failed. What that looks like is in `show_text.rs` and `show_json.rs`. `flow.rs` remembers the failures before it prints the end, as with `| head`, printing can end the program.
+Both ways are in `run_per_repo`, for text and for JSON. It decides what runs and what counts as failed. What that looks like is in `show_text.rs`, `show_groups.rs` and `show_json.rs`. `flow.rs` remembers the failures before it prints the end, as with `| head`, printing can end the program.
 
 ### Everything ends before gitter
 

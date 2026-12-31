@@ -82,6 +82,8 @@ pub struct View {
     pub shows_command: bool,
     /// The results of the commands as JSON, and nothing else.
     pub json: bool,
+    /// Each different result of the commands once.
+    pub groups: bool,
 }
 
 /// How to run a command in each repository.

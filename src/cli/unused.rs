@@ -15,7 +15,7 @@ const HARMLESS: [&str; 3] = ["directory", "color", "no_defaults"];
 /// Returns the names of the command.
 pub fn reject_unused(matches: &ArgMatches) -> Result<String, Unused> {
     let root = command();
-    let json_before = matches.get_flag("json");
+    let (json_before, group_before) = (matches.get_flag("json"), matches.get_flag("group"));
     let (mut command, mut matches) = (&root, matches);
     let mut path = String::new();
     while let Some((name, below)) = matches.subcommand() {
@@ -37,6 +37,7 @@ pub fn reject_unused(matches: &ArgMatches) -> Result<String, Unused> {
     let format = match path.as_str() {
         " list" if given("long") => Some("long"),
         "" | " list" | " git" | " exec" | " script" if json_before || given("json") => Some("json"),
+        "" | " git" | " exec" | " script" if group_before || given("group") => Some("group"),
         _ => None,
     };
     if let Some(format) = format {
@@ -47,7 +48,9 @@ pub fn reject_unused(matches: &ArgMatches) -> Result<String, Unused> {
             ("show_info", "show-info"),
             ("show_command", "show-command"),
         ] {
-            if matches.value_source(id) == Some(ValueSource::CommandLine) {
+            // `--group` has other lines with columns.
+            let is_used = format == "group" && option == "align";
+            if !is_used && matches.value_source(id) == Some(ValueSource::CommandLine) {
                 let advice = "it is for the lines about each repository, which are not shown";
                 return Err(unused(&format!("{path} --{format}"), option, advice));
             }
@@ -111,6 +114,7 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
                 (how.ok_status.is_some(), "ok-status", RUNS),
                 (how.timeout.is_some(), "timeout", "it is for git, exec, script and --fetch"),
                 (how.plain, "plain", RUNS),
+                (how.group, "group", RUNS),
                 (how.json, "json", "it is for commands that list or run something"),
             ];
             if let Some((_, option, advice)) = options.into_iter().find(|(given, ..)| *given) {
@@ -126,7 +130,16 @@ pub fn merge_how(cli: &mut Gitter, path: &str) -> Result<(), Unused> {
     how.timeout = own.timeout.or(how.timeout);
     how.plain |= own.plain;
     how.json |= own.json;
-    Ok(())
+    how.group |= own.group;
+    let other = [(how.plain, "plain"), (how.json, "json")];
+    match other.into_iter().find(|(given, _)| how.group && *given) {
+        Some((_, other)) => Err(unused(
+            &format!("{path} --group"),
+            other,
+            "they print the results in different ways",
+        )),
+        None => Ok(()),
+    }
 }
 
 const RUNS: &str = "it is for git, exec and script";

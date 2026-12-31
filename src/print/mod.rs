@@ -7,6 +7,7 @@ mod json;
 mod notes;
 mod progress;
 mod report;
+mod show_groups;
 mod show_json;
 mod show_text;
 mod tree;
@@ -21,11 +22,12 @@ pub use tree::print_tree;
 
 use crate::contract::{HowToRun, Search, Show, View};
 use crate::workspace::repositories::Repositories;
+use show_groups::ShowGroups;
 use show_json::ShowJson;
 use show_text::ShowText;
 
-/// What prints the results of a command in each of the repositories that `search` found: as text or
-/// as JSON.
+/// What prints the results of a command in each of the repositories that `search` found: as text,
+/// as JSON, or each different result once.
 pub fn show<'a>(
     search: &Search,
     view: &'a View,
@@ -34,6 +36,8 @@ pub fn show<'a>(
 ) -> Box<dyn Show + 'a> {
     if view.json {
         Box::new(ShowJson::new(repos, how.dry_run, how.quiet))
+    } else if view.groups {
+        Box::new(ShowGroups::new(search, view, repos))
     } else {
         Box::new(ShowText::new(search, view, how, repos))
     }

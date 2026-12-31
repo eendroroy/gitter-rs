@@ -81,6 +81,7 @@ For each repository, `gitter` prints its line, the command after `$`, and what t
 | `-i never` | Leaves out the line about the repository |
 | `-c never` | Leaves out the command |
 | `-q` | Leaves out what the command prints to standard output, but not its errors |
+| `--group` | Prints [each different result once](#compare-the-results) |
 | `--json` | Prints [the results as JSON](#get-the-results-as-json) |
 
 `--plain` is short for `-i never -c never`. If you also give one of these, that one decides: `--plain -i always` hides only the commands. A dry run still shows the commands.
@@ -203,6 +204,38 @@ They never stop the others, not even with `--fail-fast`:
 ### Directories that cannot be opened
 
 If `gitter` cannot open a directory while it looks for repositories, or the `.git` of one, there is only a warning, and the exit status stays the same. To leave out such a directory, name it in [`.gitterignore`](filters.md#ignore-repositories). If it cannot open the workspace itself, it stops with status 1.
+
+## Compare the results
+
+With many repositories, you often want to know which ones differ. `--group` prints each different result once, and then which repositories gave it:
+
+```sh
+gitter --group exec cat VERSION
+```
+
+```text
+[1] ./apps/web
+1.4.0
+
+[2] ./tools/cli
+1.3.2
+
+[3] ./tools/old  exit status 1
+cat: VERSION: No such file or directory
+
+[1] 3 repositories: ./apps/web, ./libs/api, ./libs/auth
+[2] 1 repository: ./tools/cli
+[3] 1 repository: ./tools/old
+4 ok, 1 failed
+```
+
+A result appears as soon as it is the first of its kind. The list at the end starts with the largest group. If you stop `gitter` before that, the list is missing.
+
+- **Results are the same** if the exit status, standard output and standard error are, down to the last space. So commands that print a time or their own path, such as `cargo test`, give a group for each repository.
+- **To compare large files**, print a checksum: `gitter --group exec bash -c 'shasum < Cargo.lock'`.
+- **If a setting may be missing**, accept the [status](#a-status-can-be-an-answer) for that: `gitter --group --ok-status 1 config --get pull.rebase`.
+- As with `--jobs`, commands get no input. Without `-j`, they still run one after another.
+- `--plain`, `--json`, `--show-info`, `--show-command` and `--info-template` cannot be used with it. It cannot be a default, but [saved commands](configuration.md#saved-commands) can have it.
 
 ## Get the results as JSON
 

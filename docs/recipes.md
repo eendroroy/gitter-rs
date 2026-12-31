@@ -91,6 +91,15 @@ gitter exec -f 'has:Cargo.toml' cargo test
 gitter exec -f 'has:package.json' npm outdated
 ```
 
+## Find the repositories that differ
+
+```sh
+gitter --group exec -f 'has:rust-toolchain.toml' cat rust-toolchain.toml
+gitter --group --ok-status 1 config --get user.email
+```
+
+[`--group`](running.md#compare-the-results) prints each answer once, with the repositories that gave it.
+
 ## Find old or large repositories
 
 ```sh

@@ -177,14 +177,17 @@ pub(super) fn is_on(defaults: &Table) -> impl Iterator<Item = &str> {
 }
 
 /// Whether two options of a command do not go together: there is only one format, and `--json` and
-/// `--long` have no lines about each repository that others could change. `meta` takes both.
+/// `--long` have no lines about each repository that others could change. `meta` takes both. `--group`
+/// has lines of its own.
 pub fn at_odds(command: &str, one: &str, other: &str) -> bool {
     const LINES: [&str; 5] = ["info-template", "align", "show-info", "show-command", "quiet"];
+    const NOT_IN_GROUPS: [&str; 4] = ["info-template", "show-info", "show-command", "plain"];
     let is_meta = command.split(' ').next() == Some("meta");
     let has_no_lines = |name: &str| !is_meta && ["json", "long"].contains(&name);
     (one != other && FORMATS.contains(&one) && FORMATS.contains(&other))
         || (has_no_lines(one) && LINES.contains(&other))
         || (has_no_lines(other) && LINES.contains(&one))
+        || (one == "group" && NOT_IN_GROUPS.contains(&other))
 }
 
 /// The local file can come from someone else, with repositories whose Git configuration names a program

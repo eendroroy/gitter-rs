@@ -187,7 +187,7 @@ Use the long name of an [option that many commands share](commands.md#which-repo
 | `ok-status` | `1` or `"1,3"` | Exit statuses that [count as success](running.md#a-status-can-be-an-answer) |
 | `info-template` | `"{_repo_}  {_branch:n_}"` | The line about each repository |
 | `align`, `show-info`, `show-command` | `"always"` or `"never"` | What the output looks like |
-| `plain`, `quiet`, `json` | `true` or `false` | How much of the output to print |
+| `plain`, `quiet`, `json`, `group` | `true` or `false` | How much of the output to print |
 | `reverse`, `fail-fast`, `dry-run`, `failed`, `worktrees`, `no-defaults` | `true` or `false` | As on the command line |
 
 The command must accept the option: `list` has no `quiet`, for example. An option that belongs to one command goes into `run`: `run = ["list", "--fetch"]`.

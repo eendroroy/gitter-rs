@@ -44,12 +44,15 @@ fn view(repo: &RepoArgs, output: &OutputArgs, how: &HowArgs) -> View {
     let shows = |choice: &Option<BoolChoice>| {
         choice.as_ref().map_or(!how.plain, |choice| *choice == BoolChoice::Always)
     };
+    // A dry run has no results.
+    let groups = how.group && !how.dry_run;
     View {
         template: repo.info_template.clone(),
         align: repo.align == BoolChoice::Always,
-        shows_info: !how.json && shows(&output.show_info),
+        shows_info: !how.json && !groups && shows(&output.show_info),
         shows_command: shows(&output.show_command),
         json: how.json,
+        groups,
     }
 }
 
@@ -64,7 +67,7 @@ fn how_to_run(output: &OutputArgs, how: &HowArgs) -> HowToRun {
         quiet: output.quiet,
         // Also with a time limit: a command that waits for input, or a pager, would only run into
         // it.
-        captured: how.json || jobs > 1 || how.timeout.is_some(),
+        captured: how.json || how.group || jobs > 1 || how.timeout.is_some(),
     }
 }
 

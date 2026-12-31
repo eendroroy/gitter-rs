@@ -354,6 +354,7 @@ mod integration {
     pub mod filter_tests;
     pub mod git_tests;
     pub mod gitter_tests;
+    mod group_tests;
     pub mod help_tests;
     pub mod ignore_tests;
     mod layout_tests;
