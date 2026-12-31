@@ -365,6 +365,23 @@ define_holders! {
     }
 
     {
+        "release", "{_release_}", "Latest tag in the history of the current branch, or `untagged`.",
+
+        |s, _c| s.release.clone(),
+        |s, _c, l| {
+            let style = if s.has_release { &STYLE.upstream } else { &STYLE.missing };
+            apply_style(s.release_text(), l.map(|i| i.release), Some(style))
+        }
+    }
+
+    {
+        "unreleased", "{_unreleased_}", "Commits after that tag (empty if there is none).",
+
+        |s, _c| s.unreleased.clone(),
+        |s, _c, l| apply_optional(&s.unreleased, l.map(|i| i.unreleased), &STYLE.ahead_behind)
+    }
+
+    {
         "state", "{_state_}", "In-progress operation: merge, rebase, cherry-pick, revert, bisect or mailbox.",
 
         |s, _c| s.repo_state.clone(),

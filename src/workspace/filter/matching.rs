@@ -22,6 +22,10 @@ impl ParsedFilter {
             FilterType::Ahead => self.evaluate_count(repo_prop.ahead.parse().ok()),
             FilterType::Behind => self.evaluate_count(repo_prop.behind.parse().ok()),
             FilterType::Unpushed => self.evaluate_count(repo_prop.unpushed.parse().ok()),
+            // Without a tag, nobody knows whether there are releases at all.
+            FilterType::Unreleased => self.evaluate_count(repo_prop.unreleased.parse().ok()),
+            FilterType::Release if self.condition == FilterCondition::Any => repo_prop.has_release,
+            FilterType::Release => self.evaluate_condition(&repo_prop.release),
             FilterType::Upstream if self.condition == FilterCondition::Exact("gone".into()) => {
                 !repo_prop.upstream_gone.is_empty()
             }
@@ -118,6 +122,7 @@ impl Expression {
                 FilterType::Active | FilterType::Author => Needed::COMMIT,
                 FilterType::Ahead | FilterType::Behind | FilterType::Upstream => Needed::TRACKING,
                 FilterType::Unpushed => Needed::UNPUSHED,
+                FilterType::Release | FilterType::Unreleased => Needed::RELEASE,
                 FilterType::Label => Needed::LABELS,
                 FilterType::Stash => Needed::COUNTS,
                 FilterType::State => Needed::STATE,

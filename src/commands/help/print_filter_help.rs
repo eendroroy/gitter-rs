@@ -36,6 +36,9 @@ macro_rules! help_template {
   - {literal}unpushed{literal:#} Filters by commits of all local branches that are on no remote.
   - {literal}upstream{literal:#} Filters by the upstream of the current branch, e.g. {literal}upstream:origin/main{literal:#}; {literal}upstream:{literal:#} matches any,
              and {literal}upstream:gone{literal:#} one that was deleted.
+  - {literal}release{literal:#}  Filters by the latest tag in the history of the current branch, e.g. {literal}release:v1.+{literal:#}; {literal}release:{literal:#} matches any,
+             and {literal}release:untagged{literal:#} repositories without one.
+  - {literal}unreleased{literal:#} Filters by commits after that tag.
   - {literal}label{literal:#}    Filters by a label from the metafile. {literal}label:{literal:#} matches any.
   - {literal}worktree{literal:#} Filters by the main repository of a linked worktree, with {literal}--worktrees{literal:#}. {literal}worktree:{literal:#} matches any.
   - {literal}stash{literal:#}    Filters by number of stash entries.
@@ -62,8 +65,8 @@ macro_rules! help_template {
   - {literal}duration{literal:#}   Last commit was the specified duration ago, within one minute. Ex: {literal}active:14d{literal:#} (last commit 14 days ago, within one minute).
 
 {usage}Count Value Patterns:{usage:#}
-  For {literal}ahead{literal:#}, {literal}behind{literal:#}, {literal}unpushed{literal:#} and {literal}stash{literal:#}: {literal}N{literal:#}, {literal}>N{literal:#}, {literal}<N{literal:#}, or empty for more than zero.
-  Repositories without an upstream never match {literal}ahead{literal:#} or {literal}behind{literal:#}.
+  For {literal}ahead{literal:#}, {literal}behind{literal:#}, {literal}unpushed{literal:#}, {literal}unreleased{literal:#} and {literal}stash{literal:#}: {literal}N{literal:#}, {literal}>N{literal:#}, {literal}<N{literal:#}, or empty for more than zero.
+  Repositories without an upstream never match {literal}ahead{literal:#} or {literal}behind{literal:#}, and those without a tag never {literal}unreleased{literal:#}.
 
 {header}Examples:{header:#}
   - {literal}name:my-repo{literal:#}                 Matches repositories with the exact name {literal}my-repo{literal:#}.

@@ -64,7 +64,7 @@ pub struct RepoArgs {
     /// Sort by a detail such as name, time or size
     ///
     /// One of path, name, branch, author, language, remote, time, size, commits, ahead, behind,
-    /// unpushed and stash, or a template of placeholders. Numbers, sizes and times are sorted by
+    /// unpushed, unreleased and stash, or a template of placeholders. Numbers, sizes and times are sorted by
     /// value. `gitter help config` shows how to set another default.
     #[arg(
         short,

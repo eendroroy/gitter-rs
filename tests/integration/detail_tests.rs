@@ -134,3 +134,85 @@ fn default_branch_follows_the_remote_of_the_current_branch() {
     assert_eq!(value(&root, "a", "{_default_}"), "one");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn release_is_the_latest_tag_in_the_history() {
+    let root = workspace("release", &["api", "cli", "never", "odd", "web"]);
+    init(&root.join("empty"));
+    let tag = |repo: &str, tag: &str| git(&root.join(repo), &["tag", tag]);
+    let commits = |repo: &str, count: usize| {
+        (0..count).for_each(|_| commit(&root.join(repo), "more"));
+    };
+    tag("api", "v1.3.0");
+    commits("api", 1);
+    // One with a message comes before others on the same commit, as in Git.
+    git(&root.join("api"), &["tag", "-a", "-m", "x", "v1.4.0-rc-1"]);
+    tag("api", "v1.4.0");
+    commits("api", 11);
+    tag("cli", "v0.9");
+    commits("cli", 2);
+    // Moved on to version 2, but with the old tags.
+    tag("web", "v1.0.0");
+    commits("web", 1);
+    tag("web", "v2.0.0");
+    // On another branch, so not in the history.
+    git(&root.join("never"), &["switch", "-q", "-c", "release"]);
+    commits("never", 1);
+    tag("never", "v3");
+    git(&root.join("never"), &["switch", "-q", "main"]);
+    // The name of a tag, and not the lack of one.
+    tag("odd", "untagged");
+
+    let line = "{_name_} {_release_} {_unreleased_}";
+    let expected = "api v1.4.0-rc-1 11\ncli v0.9 2\nempty - -\nnever untagged -\nodd untagged 0\n\
+        web v2.0.0 0\n";
+    assert_eq!(list(&root, line), expected);
+    let in_command =
+        |repo| (value(&root, repo, "{_release_}"), value(&root, repo, "{_unreleased_}"));
+    assert_eq!(in_command("never"), ("untagged".to_string(), String::new()));
+    assert_eq!(in_command("cli"), ("v0.9".to_string(), "2".to_string()));
+
+    for (filter, expected) in [
+        ("release:", "api cli odd web"),
+        ("!release:", "empty never"),
+        ("release:untagged", "empty never odd"),
+        ("release:v1.+", "api"),
+        ("release:v2.0.0", "web"),
+        ("unreleased:", "api cli"),
+        ("unreleased:>9", "api"),
+        ("unreleased:<3", "cli odd web"),
+        ("unreleased:0", "odd web"),
+        // Those without any tag too, as nobody knows.
+        ("!unreleased:", "empty never odd web"),
+    ] {
+        assert_eq!(names(&root, filter), expected, "{filter}");
+    }
+    refuses(&root, "unreleased:many");
+
+    // By number: 2 before 11.
+    let (_, out, _) =
+        gitter(&root, &["ls", "-f", "unreleased:", "-s", "unreleased", "-t", "{_name_}"]);
+    assert_eq!(out, "cli\napi\n");
+    let (api, never) = (json(&root, "api"), json(&root, "never"));
+    assert_eq!((api["release"].as_str(), api["unreleased"].as_u64()), {
+        (Some("v1.4.0-rc-1"), Some(11))
+    });
+    assert!(never["release"].is_null() && never["unreleased"].is_null());
+    let (_, out, _) = gitter(&root, &["ls", "-l", "-f", "name:cli || name:never || name:empty"]);
+    let lines: Vec<_> = out.lines().filter(|line| line.starts_with("  release")).collect();
+    let expected = ["  release   v0.9  2 commits since", "  release   -", "  release   untagged"];
+    assert_eq!(lines, expected);
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
+fn release_only_knows_the_history_that_is_there() {
+    let root = workspace("release-shallow", &["a"]);
+    git(&root.join("a"), &["tag", "v1"]);
+    commit(&root.join("a"), "two");
+    commit(&root.join("a"), "three");
+    let url = format!("file://{}", root.join("a").display());
+    git(&root, &["clone", "-q", "--depth", "2", &url, "b"]);
+    assert_eq!(list(&root, "{_name_} {_release_}"), "a v1\nb untagged\n");
+    fs::remove_dir_all(root).unwrap();
+}

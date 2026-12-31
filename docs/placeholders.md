@@ -63,6 +63,27 @@ As in the last line, `origin/HEAD` is enough where Git takes any commit. `switch
 - If it is not known, as without a remote, the value is empty. Commands such as `git switch ''` then fail, and change nothing.
 - If the remote has renamed it, you still get the old name. To update it everywhere: `gitter -f '!remote:' remote set-head origin --auto`.
 
+## Releases
+
+| Placeholder | Value |
+| --- | --- |
+| `{_release_}` | The latest tag in the history of the current branch, or `untagged` if there is none |
+| `{_unreleased_}` | Number of commits that came after it, empty if there is no tag |
+
+```sh
+gitter ls -f 'unreleased:' -s unreleased -r -t '{_repo_}  {_release_}  {_unreleased_}'
+gitter -f 'unreleased:' log --oneline '{_release_}..'   # what would be in the next release?
+```
+
+```text
+./libs/api   v1.4.0  12
+./tools/cli  v0.9.2   3
+```
+
+- A release is only a tag here, not one on GitHub or GitLab. All tags count, also one such as `nightly`. It is the tag that `git describe --tags` finds: if a commit has several, the newest one with a message, or else the first by name.
+- A tag on another branch, such as a release branch, is not in the history, so it does not count. Neither does one that was not fetched, or that a shallow clone does not reach.
+- In a repository with a long history, this can take a moment.
+
 ## Latest commit
 
 | Placeholder | Value |
@@ -98,8 +119,8 @@ As in the last line, `origin/HEAD` is enough where Git takes any commit. `switch
 
 | Where | What you get |
 | --- | --- |
-| In the line about a repository | `-`, or `no commits` for the branch of a repository without commits. Markers such as `{_dirty_}` or `{_state_}` are left out, together with the spaces around them |
-| In commands, scripts and orders | An empty text, or `detached` for the branch if there is none |
+| In the line about a repository | `-`, or `no commits` for the branch of a repository without commits. A release is `untagged`. Markers such as `{_dirty_}` or `{_state_}` are left out, together with the spaces around them |
+| In commands, scripts and orders | An empty text, or `detached` for the branch and `untagged` for the release if there is none |
 
 ## Placeholders in shell code
 

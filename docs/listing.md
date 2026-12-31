@@ -47,6 +47,7 @@ The full name of the command is `list`. It has other ways to show the repositori
   commit    f2e91f8e  Read the port from the settings
   author    Ada Lovelace <ada@example.com>
   date      2026-12-24 09:30:12  4 d ago
+  release   v1.4.0  12 commits since
   remote    origin  git@example.com:libs/api.git
   counts    182 commits, 4 contributors, 5 branches, 12 tags, 1 stash, 0 linked worktrees
   code      5120 lines  Rust 4800, TOML 200, Shell 120
@@ -60,6 +61,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | --- | --- |
 | `default` | The [default branch](placeholders.md#the-default-branch) of the remote |
 | `status` | Also names an operation in progress, such as a merge, and says if the repository is bare or a shallow clone |
+| `release` | The [latest tag](placeholders.md#releases) in the history of the branch |
 | `remote` | One line for each remote, with its push URL if that is another one. [Passwords](metafile.md#passwords) are left out |
 | `counts` | Contributors are the authors of the commits in the current branch, told apart by email. A `.mailmap` file joins the addresses of one person |
 | `code` | The lines of code per language in the working tree, without empty lines, comments and ignored files |
@@ -77,6 +79,7 @@ The full name of the command is `list`. It has other ways to show the repositori
 | `default_branch`, `upstream`, `upstream_gone`, `ahead`, `behind`, `unpushed` | As in the [placeholders](placeholders.md#branch-and-upstream) |
 | `dirty`, `state`, `bare`, `shallow` | `state` is an operation in progress, such as `merge` |
 | `commit` | The latest one: `hash`, `summary`, `author_name`, `author_email`, `time` in the local time zone, and `timestamp` in seconds since 1970 |
+| `release`, `unreleased` | The [latest tag](placeholders.md#releases) in the history, and the number of commits after it |
 | `remotes`, `remote` | All remotes, and only the first by name. Each has `name`, `fetch_url` and `push_url`, without [passwords](metafile.md#passwords) |
 | `languages`, `language`, `lines_of_code` | Every language with its `name` and `lines_of_code`, the name of the first, and the total |
 | `size`, `size_bytes` | A text for people, and a number |
@@ -101,7 +104,7 @@ gitter ls -s '{_language_}{_commit:c_}'
 | `name`, `branch`, `author`, `language` | By text |
 | `remote` | By the fetch URL, with a password if it has one |
 | `time` | Oldest latest commit first |
-| `size`, `commits`, `ahead`, `behind`, `unpushed`, `stash` | Smallest first |
+| `size`, `commits`, `ahead`, `behind`, `unpushed`, `unreleased`, `stash` | Smallest first |
 
 - A template is compared one placeholder after the other: numbers, sizes and times by their value, everything else as text. Any other text in it makes no difference.
 - The ages `{_time:r_}` and `{_time:rc_}` put the latest commit first, unlike `time` and `{_time:a_}`.

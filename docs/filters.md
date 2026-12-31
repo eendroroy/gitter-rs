@@ -19,6 +19,7 @@ Some filters are easy to confuse:
 | Filters | The difference |
 | --- | --- |
 | [`name:`, `path:`, `has:`](#by-name-and-place) | The directory of the repository, the directory that contains it, or a file or directory in it. For `libs/api/Cargo.toml`, these are `name:api`, `path:libs/` and `has:Cargo.toml` |
+| [`ahead:`, `unpushed:`](#by-work-that-is-not-finished), [`unreleased:`](#by-release) | Commits of the current branch that its upstream does not have, commits of any local branch that are on no remote, or commits after the latest tag |
 | [`branch:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, or it is the default one of the remote, whatever that is called |
 
 ## By name and place
@@ -63,6 +64,18 @@ gitter ls -f '!has:LICENSE && !bare:'     # without a license
 - `ahead:`, `behind:`, `unpushed:` and `stash:` can have a number: `behind:3` for exactly 3, `behind:>5` for more, and `behind:<5` for fewer.
 - `ahead:` and `behind:` never match a branch without an upstream.
 
+## By release
+
+| Filter | Matches |
+| --- | --- |
+| `release:v1.+` | The [latest tag](placeholders.md#releases) in the history of the current branch. `release:` matches if there is one, and `release:untagged` if there is none |
+| `unreleased:` | Commits after that tag. It can have a number, as `behind:`. Without a tag, it never matches |
+
+```sh
+gitter ls -f 'unreleased:>10'    # due for a release?
+gitter ls -f 'release:v1.+'      # still on version 1?
+```
+
 ## By branch, author and age
 
 | Filter | Matches |
@@ -76,7 +89,7 @@ gitter ls -f '!has:LICENSE && !bare:'     # without a license
 
 The units for `active:` are `y`, `mo`, `d`, `h`, `mi` (minutes) and `s`. You can combine them.
 
-`behind:`, `ahead:`, `unpushed:` and `upstream:` only know what was fetched last. Run `gitter fetch --prune` first, or use [`gitter ls --fetch`](listing.md#fetch-first).
+`behind:`, `ahead:`, `unpushed:`, `upstream:`, `default:`, `release:` and `unreleased:` only know what was fetched last. Run `gitter fetch --prune` first, or use [`gitter ls --fetch`](listing.md#fetch-first).
 
 ## Match a part of a text
 

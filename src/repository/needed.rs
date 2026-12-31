@@ -25,8 +25,9 @@ impl Needed {
     pub const LABELS: Needed = Needed(1 << 15);
 
     pub const DEFAULT_BRANCH: Needed = Needed(1 << 16);
+    pub const RELEASE: Needed = Needed(1 << 17);
 
-    pub const ALL: Needed = Needed((1 << 17) - 1);
+    pub const ALL: Needed = Needed((1 << 18) - 1);
 
     /// What `git fetch` does not change, so it can be read before. Only add what surely belongs here:
     /// anything else is read after. In a mirror, a fetch can also create or delete the branch that
@@ -71,6 +72,7 @@ impl Needed {
             "size" => Self::SIZE,
             "language" => Self::LANGUAGE,
             "upstream" | "ahead" | "behind" => Self::TRACKING,
+            "release" | "unreleased" => Self::RELEASE,
             "labels" => Self::LABELS,
             "unpushed" => Self::UNPUSHED,
             "state" | "shallow" => Self::STATE,

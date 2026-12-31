@@ -75,6 +75,8 @@ pub enum FilterType {
     Ahead,
     Behind,
     Unpushed,
+    Release,
+    Unreleased,
     Upstream,
     Label,
     Worktree,
@@ -99,6 +101,8 @@ impl FilterType {
             "ahead" => FilterType::Ahead,
             "behind" => FilterType::Behind,
             "unpushed" => FilterType::Unpushed,
+            "release" => FilterType::Release,
+            "unreleased" => FilterType::Unreleased,
             "upstream" => FilterType::Upstream,
             "worktree" => FilterType::Worktree,
             "label" => FilterType::Label,
@@ -173,7 +177,11 @@ impl ParsedFilter {
             }
         } else if matches!(
             filter_type,
-            FilterType::Ahead | FilterType::Behind | FilterType::Unpushed | FilterType::Stash
+            FilterType::Ahead
+                | FilterType::Behind
+                | FilterType::Unpushed
+                | FilterType::Unreleased
+                | FilterType::Stash
         ) {
             if value_str.is_empty() {
                 FilterCondition::CountMoreThan(0)
@@ -186,7 +194,11 @@ impl ParsedFilter {
             }
         } else if matches!(
             filter_type,
-            FilterType::State | FilterType::Upstream | FilterType::Label | FilterType::Worktree
+            FilterType::State
+                | FilterType::Release
+                | FilterType::Upstream
+                | FilterType::Label
+                | FilterType::Worktree
         ) && value_str.is_empty()
         {
             FilterCondition::Any

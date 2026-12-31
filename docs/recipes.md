@@ -83,6 +83,15 @@ libs/api/main.py:1:TODO: tidy up
 
 `git grep` ends with status 1 if it finds nothing, which the first command [accepts](running.md#a-status-can-be-an-answer). In the second, the status is the one of `sed`.
 
+## See what is due for a release
+
+```sh
+gitter ls -f 'unreleased:' -s unreleased --reverse -t '{_repo_}  {_release_}  {_unreleased_}'
+gitter -f 'unreleased:' log --oneline '{_release_}..'
+```
+
+The first lists the repositories with commits after their [latest tag](placeholders.md#releases), and the second shows these commits.
+
 ## List your commits of the last week
 
 ```sh

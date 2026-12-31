@@ -43,6 +43,8 @@ fn script_prints_all_repository_placeholders() {
             r"\{ _ahead_ \}      --",
             r"\{ _behind_ \}     --",
             r"\{ _unpushed_ \}   -- $",
+            r"\{ _release_ \}    -- untagged$",
+            r"\{ _unreleased_ \} -- $",
             r"\{ _state_ \}      --",
             r"\{ _shallow_ \}    --",
             r"\{ _remote:c_ \}   -- 1",

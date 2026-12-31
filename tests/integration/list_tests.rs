@@ -171,7 +171,7 @@ mod sorting {
             let expected = format!("\
 error: invalid sort order: {problem}
   tip: use a template such as `{{_name_}}`, or one of path, name, branch, author, language, remote, \
-time, size, commits, ahead, behind, unpushed, stash
+time, size, commits, ahead, behind, unpushed, unreleased, stash
 ");
             assert_eq!(err, expected);
         }
@@ -257,6 +257,7 @@ mod long {
   commit    HASH  second commit
   author    Ada <ada@example.com>
   date      2020-02-03 04:05:06  AGE ago
+  release   v1  0 commits since
   remote    origin  ../../origin.git
             up      https://example.com/up.git  (push: https://example.com/push.git)
   counts    2 commits, 1 contributor, 3 branches, 2 tags, 1 stash, 0 linked worktrees
@@ -308,6 +309,7 @@ mod long {
   commit    -
   author    -
   date      -
+  release   -
   remote    -
   counts    0 commits, 0 contributors, 0 branches, 0 tags, 0 stashes, 0 linked worktrees
   code      -

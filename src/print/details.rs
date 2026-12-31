@@ -53,6 +53,17 @@ pub fn print_details(props: &Properties, style: &Palette) {
         field("date", &format!("{}  {} ago", p.absolute_time, p.relative_time.trim()));
     }
 
+    match p.unreleased.as_str() {
+        "" => field("release", &style.missing.apply(p.release_text())),
+        count => {
+            let word = if count == "1" { "commit" } else { "commits" };
+            field(
+                "release",
+                &format!("{}  {count} {word} since", style.upstream.apply(&p.release)),
+            );
+        }
+    }
+
     let width = p.remotes.iter().map(|remote| display_width(&remote.name)).max().unwrap_or(0);
     for (index, remote) in p.remotes.iter().enumerate() {
         let name = style.remote_name.apply(&remote.name) + &padding(&remote.name, width);

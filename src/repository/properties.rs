@@ -5,9 +5,9 @@ use crate::repository::helper::{
     Remote, Tracking, get_absolute_path, get_absolute_time, get_bare, get_branch_count,
     get_branch_name, get_commit_count, get_commit_summary, get_contributor_count,
     get_current_branch, get_current_commit_info, get_default_branch, get_dirty, get_languages,
-    get_main_repo, get_relative_path, get_relative_time, get_remote_count, get_remotes,
-    get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count, get_tag_count,
-    get_tracking, get_unpushed, get_user, get_worktree_count,
+    get_main_repo, get_relative_path, get_relative_time, get_release, get_remote_count,
+    get_remotes, get_repo_name, get_repo_size, get_repo_state, get_shallow, get_stash_count,
+    get_tag_count, get_tracking, get_unpushed, get_user, get_worktree_count,
 };
 use crate::repository::needed::Needed;
 use crate::repository::open::open;
@@ -54,6 +54,11 @@ pub struct Properties {
     pub behind: String,
     pub upstream_gone: String, // configured, but it does not exist
     pub unpushed: String,
+    /// The nearest tag in the history, or `untagged`, which can be the name of a tag too.
+    pub release: String,
+    pub has_release: bool,
+    pub unreleased: String,
+    pub has_commits: bool, // only known with `release`
     pub repo_state: String,
     pub is_shallow: bool,
     pub user_name: String,
@@ -72,6 +77,9 @@ pub struct Properties {
 
 /// Stands for a value that a repository does not have, in info lines.
 const MISSING: &str = "-";
+
+/// Stands for a tag if there is none, as `detached` for the branch.
+const UNTAGGED: &str = "untagged";
 
 pub fn or_missing(value: &str) -> &str {
     if value.is_empty() { MISSING } else { value }
@@ -138,6 +146,7 @@ impl Properties {
             &mut shown.remote_push,
             &mut shown.branch,
             &mut shown.default_branch,
+            &mut shown.release,
             &mut shown.upstream,
             &mut shown.upstream_gone,
             &mut shown.author_name,
@@ -189,6 +198,11 @@ impl Properties {
         } else {
             "no commits"
         }
+    }
+
+    /// The release as info lines show it. Without commits, there cannot be one.
+    pub fn release_text(&self) -> &str {
+        if self.has_commits { &self.release } else { MISSING }
     }
 
     #[inline]
@@ -288,6 +302,14 @@ impl Properties {
         }
         if needed.has(Needed::UNPUSHED) {
             self.unpushed = get_unpushed(repository).map(|n| n.to_string()).unwrap_or_default();
+        }
+        if needed.has(Needed::RELEASE) {
+            self.has_commits = repository.head().is_ok();
+            let release = get_release(repository);
+            self.has_release = release.is_some();
+            (self.release, self.unreleased) = release
+                .map(|(tag, commits)| (tag, commits.to_string()))
+                .unwrap_or_else(|| (UNTAGGED.to_string(), String::new()));
         }
         if needed.has(Needed::STATE) {
             self.repo_state = get_repo_state(repository);
