@@ -19,7 +19,11 @@ fn workspace(name: &str) -> PathBuf {
 
 fn gitter(root: &Path, args: &[&str]) -> Command {
     let mut command = gitter_command(root);
-    command.args(args).env("TERM", "xterm").env("NO_COLOR", "1");
+    command
+        .args(args)
+        .env("TERM", "xterm")
+        .env("NO_COLOR", "1")
+        .env("LC_ALL", "C.UTF-8");
     command
 }
 
@@ -60,18 +64,46 @@ fn written(command: Command, columns: u16) -> String {
     reader.join().unwrap()
 }
 
-/// What is left to see, without spaces at the end of lines.
+/// What is left to see, without spaces at the end of lines. Knows what `gitter` uses: going to the
+/// start of the line, down and up, and clearing the rest of the line or of the screen.
 fn screen(written: &str) -> String {
-    let line = |text: &str| {
-        let mut line: Vec<char> = Vec::new();
-        for part in text.split('\r') {
-            for (column, c) in part.chars().enumerate() {
-                if column < line.len() { line[column] = c } else { line.push(c) }
+    let mut lines: Vec<Vec<char>> = vec![Vec::new()];
+    let (mut row, mut column) = (0, 0);
+    let mut chars = written.chars();
+    while let Some(c) = chars.next() {
+        match c {
+            '\r' => column = 0,
+            '\n' => {
+                row += 1;
+                if row == lines.len() {
+                    lines.push(Vec::new());
+                }
+            }
+            '\u{1b}' => match (chars.next(), chars.next()) {
+                (Some('['), Some('A')) => row -= 1,
+                (Some('['), Some('K')) => lines[row].truncate(column),
+                (Some('['), Some('J')) => {
+                    lines[row].truncate(column);
+                    lines.truncate(row + 1);
+                }
+                other => panic!("{other:?} in {written:?}"),
+            },
+            c => {
+                let line = &mut lines[row];
+                line.resize(line.len().max(column + 1), ' ');
+                line[column] = c;
+                column += 1;
             }
         }
-        line.iter().collect::<String>().trim_end().to_string()
-    };
-    written.split('\n').map(line).collect::<Vec<_>>().join("\n")
+    }
+    let lines = lines.iter().map(|line| line.iter().collect::<String>().trim_end().to_string());
+    lines.collect::<Vec<_>>().join("\n")
+}
+
+/// What is to see at the time when `text` has been written for the first time.
+fn screen_with(written: &str, text: &str) -> String {
+    let end = written.find(text).unwrap_or_else(|| panic!("no {text:?} in {written:?}"));
+    screen(&written[..end + text.len()])
 }
 
 const SLOW: &str = "[ {_name_} != a ] || sleep 1.6; echo {_name_} is done";
@@ -81,7 +113,10 @@ fn progress_is_shown_while_it_waits_and_leaves_nothing_behind() {
     let root = workspace("waits");
     let args = ["-j3", "-t", "{_name_}", "-c", "never", "exec", "bash", "-c", SLOW];
     let text = written(gitter(&root, &args), 80);
-    assert!(text.contains("2/3 done, waiting for ./a"), "{text:?}");
+    let bar =
+        format!("|{}{}|  66%  2/3 done, waiting for ./a", "█".repeat(12) + "▋", " ".repeat(6));
+    // Nothing is above it yet, but the gap is there.
+    assert_eq!(screen_with(&text, "waiting for ./a").lines().last(), Some(bar.as_str()));
     assert_eq!(screen(&text), "a\na is done\n\nb\nb is done\n\nc\nc is done\n");
     // Not even once if it is quick.
     let quick = ["-j3", "exec", "echo", "hi"];
@@ -97,7 +132,12 @@ fn progress_stays_at_the_bottom_while_results_appear_above_it() {
     for group in [&[][..], &["--group"]] {
         let args = [group, &["--timeout", "9s", "exec", "bash", "-c", code]].concat();
         let text = written(gitter(&root, &args), 80);
-        assert!(text.contains("b is done\r\n2/3 done, waiting for ./c"), "{text:?}");
+        // All results so far, a gap, and then the progress.
+        let during = screen_with(&text, "waiting for ./c");
+        let lines: Vec<_> = during.lines().rev().take(3).collect();
+        assert!(lines[0].starts_with('|') && lines[0].contains("|  66%"), "{during}");
+        assert_eq!(&lines[1..], ["", "b is done"], "{during}");
+        assert!(during.contains("\na is done\n"), "{during}");
         let screen = screen(&text);
         assert!(
             ["a", "b", "c"]
@@ -110,14 +150,29 @@ fn progress_stays_at_the_bottom_while_results_appear_above_it() {
 }
 
 #[test]
+fn progress_uses_plain_characters_where_others_may_not_work() {
+    let root = workspace("plain-bar");
+    let args = ["-j3", "--plain", "exec", "bash", "-c", "[ {_name_} != a ] || sleep 1.6"];
+    let bar = format!("[{}{}]  66%  2/3 done", "#".repeat(12), "-".repeat(7));
+    let (mut locale, mut console) = (gitter(&root, &args), gitter(&root, &args));
+    locale.env("LC_ALL", "C");
+    console.env("TERM", "linux");
+    let locale = thread::spawn(|| written(locale, 80));
+    for text in [written(console, 80), locale.join().unwrap()] {
+        assert!(text.contains(&bar) && text.is_ascii(), "{text:?}");
+    }
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn progress_never_wraps() {
     let root = workspace("narrow");
     let long = "a-repository-with-a-very-long-name-in-a-narrow-terminal";
     fs::rename(root.join("a"), root.join(long)).unwrap();
     let args = ["-j3", "--plain", "exec", "bash", "-c", "[ {_name_} = b ] || sleep 1.6"];
     let text = written(gitter(&root, &args), 40);
-    assert!(text.contains("1/3 done, waiting for ...row-terminal"), "{text:?}");
-    assert!(text.split(['\r', '\n']).all(|part| part.len() < 40), "{text:?}");
+    assert!(text.contains(" 33%  1/3 done, waiting for ...rminal"), "{text:?}");
+    assert!(text.split(['\r', '\n', '\u{1b}']).all(|part| part.len() < 40), "{text:?}");
     assert_eq!(screen(&text).trim(), "");
     fs::remove_dir_all(root).unwrap();
 }

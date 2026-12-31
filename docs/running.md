@@ -97,10 +97,22 @@ gitter exec -j4 cargo test
 
 With `-j` or `--jobs`, commands run in several repositories at the same time. The results still come in the usual order, and are not mixed up. So a repository is shown when its command and those of all before it are done.
 
-- **Progress:** after a second, the last line of the terminal says how many are done, and which one comes next: `12/40 done, waiting for ./libs/api`. It stays at the bottom, and results appear above it. At the end it disappears. It is never in a file, a pipe or `--json`. `--timeout` and [`--fetch`](listing.md#fetch-first) have it too.
+- **Progress:** if it takes longer than a second, a [progress bar](#progress) appears.
 - **No input:** the commands cannot ask for anything, such as a password. Run those that do without `--jobs`.
 - **No colors:** the commands do not write to the terminal directly, so most leave out colors and progress bars. To get the colors of Git: `gitter -j8 -- -c color.ui=always status`.
 - **Not always faster:** programs that use the whole computer by themselves, such as builds, may take as long as before.
+
+### Progress
+
+After a second, the bottom of the terminal shows how much is done, and which result comes next. Results keep appearing above it:
+
+```text
+|███████▌           |  40%  16/40 done, waiting for ./libs/api
+```
+
+- At the end, it disappears. It is never in a file, a pipe or `--json`.
+- `--timeout`, [`--group`](#compare-the-results) and [`--fetch`](listing.md#fetch-first) have it too. Without any of these options, commands use the terminal themselves, so there is none.
+- Without UTF-8, and in the console of Linux, it looks like `[#######------------]`, and a narrow terminal shows only the percentage and the text.
 
 ## Set a time limit
 
