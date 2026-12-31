@@ -29,6 +29,9 @@ impl Needed {
 
     pub const ALL: Needed = Needed((1 << 18) - 1);
 
+    /// Names that only filters use, so that no output has to wait for them.
+    pub const LOCAL_BRANCHES: Needed = Needed(1 << 18);
+
     /// What `git fetch` does not change, so it can be read before. Only add what surely belongs here:
     /// anything else is read after. In a mirror, a fetch can also create or delete the branch that
     /// is checked out, but that is rare.

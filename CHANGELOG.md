@@ -10,6 +10,7 @@ What changed in each version of `gitter`, newest first.
 
 - `has:` finds projects with a file or directory: `gitter exec -f 'has:Cargo.toml' cargo test`, or `gitter ls -f '!has:LICENSE'` for those without one. See [how](docs/filters.md#by-file).
 - `--group` prints each different result of a command once, below the projects that gave it: `gitter --group exec cat VERSION`. See [how](docs/running.md#compare-the-results).
+- `branches:` finds projects that have a local branch, also if they are not on it: `gitter -f 'branches:feature/login' switch feature/login`. `branch:` still means the current one.
 - `{_release_}` is the latest tag in the history, and `{_unreleased_}` the number of commits after it. `gitter ls -f 'unreleased:' -s unreleased` lists what is due for a release, and `release:v1.+` finds projects that are still on version 1. `gitter ls --long` and `--json` show them too. See [how](docs/placeholders.md#releases).
 - `{_default_}` is the default branch of the remote, so one command works for both `main` and `master`: `gitter switch '{_default_}'`. The filter `default:` finds projects that are on it, and `gitter ls -f '!default:'` the others. `gitter ls --long` and `--json` show it too. See [how](docs/placeholders.md#the-default-branch).
 - `--hide-empty` leaves out the projects in which a command succeeded and printed nothing: `gitter --hide-empty log --oneline --since=1.week`. The last line says how many. See [how](docs/running.md#hide-empty-results).

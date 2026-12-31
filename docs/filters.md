@@ -20,7 +20,7 @@ Some filters are easy to confuse:
 | --- | --- |
 | [`name:`, `path:`, `has:`](#by-name-and-place) | The directory of the repository, the directory that contains it, or a file or directory in it. For `libs/api/Cargo.toml`, these are `name:api`, `path:libs/` and `has:Cargo.toml` |
 | [`ahead:`, `unpushed:`](#by-work-that-is-not-finished), [`unreleased:`](#by-release) | Commits of the current branch that its upstream does not have, commits of any local branch that are on no remote, or commits after the latest tag |
-| [`branch:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, or it is the default one of the remote, whatever that is called |
+| [`branch:`, `branches:`, `default:`](#by-branch-author-and-age) | The current branch has a certain name, a local branch with that name exists, or the current branch is the default one of the remote, whatever that is called |
 
 ## By name and place
 
@@ -81,6 +81,7 @@ gitter ls -f 'release:v1.+'      # still on version 1?
 | Filter | Matches |
 | --- | --- |
 | `branch:main` | The current branch. `branch:detached` matches if there is none, which includes repositories without commits |
+| `branches:feature/login` | Any local branch with this name, whichever is the current one. `branches:` matches if there is any |
 | `default:` | The current branch is the [default one](placeholders.md#the-default-branch) of the remote, such as `main` or `master`. If that is not known, it does not match |
 | `upstream:origin/main` | The upstream of the current branch. `upstream:` matches if there is one |
 | `upstream:gone` | An upstream that was deleted, which often means that the branch was merged |

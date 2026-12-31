@@ -57,6 +57,8 @@ gitter -f 'path:services/' switch -c release/1.2
 gitter -f 'branch:release/1.2' push -u origin release/1.2
 ```
 
+To go back to it later, wherever it exists: `gitter -f 'branches:release/1.2' switch release/1.2`.
+
 ## Go back to the default branch
 
 ```sh

@@ -216,3 +216,34 @@ fn release_only_knows_the_history_that_is_there() {
     assert_eq!(list(&root, "{_name_} {_release_}"), "a v1\nb untagged\n");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn branches_are_all_local_ones() {
+    let root = workspace("branches", &["a", "b", "c"]);
+    git(&root.join("a"), &["branch", "feature/login"]);
+    git(&root.join("b"), &["switch", "-q", "-c", "c++"]);
+    // One that is only on the remote does not count.
+    git(&root.join("c"), &["update-ref", "refs/remotes/origin/feature/login", "HEAD"]);
+    git(&root.join("c"), &["checkout", "-q", "--detach"]);
+    init(&root.join("empty"));
+    for (filter, expected) in [
+        ("branches:feature/login", "a"),
+        ("branches:feature+", "a"),
+        ("branches:+login", "a"),
+        ("branches:\"c++\"", "b"),
+        ("branches:main", "a b c"),
+        ("branch:main", "a"),
+        ("branches:", "a b c"),
+        ("!branches:", "empty"),
+        ("!branches:main || branches:feature/login", "a empty"),
+    ] {
+        assert_eq!(names(&root, filter), expected, "{filter}");
+    }
+    // A linked worktree has the same ones.
+    git(&root.join("a"), &["worktree", "add", "-q", "../a2", "-b", "linked"]);
+    let args = ["--worktrees", "ls", "-f", "branches:feature/login", "-t", "{_name_}"];
+    assert_eq!(gitter(&root, &args).1, "a\na2\n");
+    let args = ["-f", "branches:feature/login", "switch", "-q", "feature/login"];
+    assert_eq!((gitter(&root, &args).0, names(&root, "branch:feature/login")), (0, "a".into()));
+    fs::remove_dir_all(root).unwrap();
+}

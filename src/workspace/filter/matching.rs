@@ -14,6 +14,7 @@ impl ParsedFilter {
             FilterType::Path => self.evaluate_condition(&repo_prop.relative_path),
             FilterType::Name => self.evaluate_condition(&repo_prop.name),
             FilterType::Branch => self.evaluate_condition(&repo_prop.branch),
+            FilterType::Branches => self.matches_any(&repo_prop.local_branches),
             FilterType::Default => repo_prop.is_on_default(),
             FilterType::Dirty => repo_prop.is_dirty,
             FilterType::Bare => repo_prop.is_bare,
@@ -31,9 +32,7 @@ impl ParsedFilter {
             }
             FilterType::Upstream => self.evaluate_condition(&repo_prop.upstream),
             FilterType::Label if repo_prop.labels.is_empty() => self.evaluate_condition(""),
-            FilterType::Label => {
-                repo_prop.labels.iter().any(|label| self.evaluate_condition(label))
-            }
+            FilterType::Label => self.matches_any(&repo_prop.labels),
             FilterType::Worktree => self.evaluate_condition(&repo_prop.main_name),
             FilterType::Stash => self.evaluate_count(Some(repo_prop.stash_count)),
             FilterType::State => self.evaluate_condition(&repo_prop.repo_state),
@@ -83,6 +82,10 @@ impl ParsedFilter {
         if self.negate { !matched } else { matched }
     }
 
+    fn matches_any(&self, texts: &[String]) -> bool {
+        texts.iter().any(|text| self.evaluate_condition(text))
+    }
+
     fn evaluate_condition(&self, target_string: &str) -> bool {
         match &self.condition {
             FilterCondition::Exact(s) => target_string == s,
@@ -116,6 +119,7 @@ impl Expression {
         match self {
             Expression::Filter(f) => match f.filter_type {
                 FilterType::Branch => Needed::BRANCH,
+                FilterType::Branches => Needed::LOCAL_BRANCHES,
                 FilterType::Default => Needed::BRANCH | Needed::DEFAULT_BRANCH,
                 FilterType::Dirty => Needed::DIRTY,
                 FilterType::Language => Needed::LANGUAGE,

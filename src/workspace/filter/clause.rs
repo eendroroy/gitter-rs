@@ -67,6 +67,7 @@ pub enum FilterType {
     Path,
     Name,
     Branch,
+    Branches,
     Default,
     Dirty,
     Bare,
@@ -93,6 +94,7 @@ impl FilterType {
             "path" => FilterType::Path,
             "name" => FilterType::Name,
             "branch" => FilterType::Branch,
+            "branches" => FilterType::Branches,
             "default" => FilterType::Default,
             "active" => FilterType::Active,
             "dirty" => FilterType::Dirty,
@@ -194,7 +196,8 @@ impl ParsedFilter {
             }
         } else if matches!(
             filter_type,
-            FilterType::State
+            FilterType::Branches
+                | FilterType::State
                 | FilterType::Release
                 | FilterType::Upstream
                 | FilterType::Label
