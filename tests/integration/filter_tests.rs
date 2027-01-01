@@ -292,3 +292,22 @@ fn filter_has_looks_in_each_linked_worktree() {
     assert_eq!(outcome(gitter_command(&root).args(args)).1, "linked\n");
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn filter_refuses_a_value_that_it_would_ignore() {
+    let root = temp_dir("filter-no-value");
+    init(&root.join("one"));
+    fs::write(root.join("one/new"), "").unwrap();
+    for name in ["bare", "default", "dirty", "shallow"] {
+        for filter in
+            [format!("{name}:no"), format!("!{name}:no"), format!("name:one || {name}:x+")]
+        {
+            let (status, out, err) = outcome(gitter_command(&root).args(["ls", "-f", &filter]));
+            assert_eq!((status, out.as_str()), (2, ""), "{filter}");
+            assert!(err.contains("has an invalid value"), "{filter}: {err}");
+        }
+    }
+    let args = ["ls", "-f", "dirty: && !bare:", "-t", "{_name_}"];
+    assert_eq!(outcome(gitter_command(&root).args(args)).1, "one\n");
+    fs::remove_dir_all(root).unwrap();
+}

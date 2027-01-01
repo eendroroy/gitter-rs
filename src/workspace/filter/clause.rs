@@ -169,8 +169,11 @@ impl ParsedFilter {
 
         let filter_type = FilterType::from_prefix(prefix)?;
 
-        let condition = if matches!(filter_type, FilterType::Default | FilterType::Shallow) {
-            // `default:main` looks as if it would ask for a name.
+        let condition = if matches!(
+            filter_type,
+            FilterType::Default | FilterType::Dirty | FilterType::Bare | FilterType::Shallow
+        ) {
+            // `default:main` looks as if it would ask for a name, and `dirty:no` for the opposite.
             value_str.is_empty().then_some(FilterCondition::Any)?
         } else if matches!(filter_type, FilterType::Active | FilterType::Fetched) {
             let (op, duration_str) = if let Some(stripped) = value_str.strip_prefix('<') {

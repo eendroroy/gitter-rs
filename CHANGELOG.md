@@ -26,6 +26,10 @@ What changed in each version of `gitter`, newest first.
 - `unicode = false` below `[display]` in a configuration file makes `gitter` draw trees and the progress bar with plain ASCII, for terminals that lack the other characters. It works in both files. See [how](docs/configuration.md#without-unicode).
 - `gitter tidy` recognizes branches that look squash-merged or rebased: it says so, instead of `not merged`. With `--squashed`, it selects them too, and `gitter tidy --squashed --delete` deletes them. See [how](docs/running.md#squash-merges).
 
+### Changed
+
+- **Breaking:** `dirty:` and `bare:` refuse a value, such as `dirty:no`, with status 2. They ignored it, so that one found the projects with changes. Use `!dirty:` for those without.
+
 ### Fixed
 
 - `gitter meta status` and `sync` no longer report a wrong remote if the recorded address is the one in the configuration of the project, but Git replaces it because of `url.<base>.insteadOf`.
