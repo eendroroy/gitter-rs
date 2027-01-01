@@ -721,6 +721,8 @@ fn on_full_disk(root: &Path, args: &[&str]) -> Command {
     let mut shell = Command::new("bash");
     shell.args(["-c", limit, "bash"]).arg(gitter).args(args).current_dir(root);
     shell.envs(command.get_envs().filter_map(|(name, value)| Some((name, value?))));
+    // For `cargo xtask cov`, which could not write its data either, and would say so.
+    shell.env("LLVM_PROFILE_FILE", "/dev/null");
     shell
 }
 
