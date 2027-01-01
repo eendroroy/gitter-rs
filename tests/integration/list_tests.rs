@@ -180,7 +180,9 @@ time, fetched, size, commits, changes, ahead, behind, unpushed, unreleased, stas
 }
 
 mod long {
-    use crate::support::{Outcome, git_command, gitter_command, init, outcome, stdout, temp_dir};
+    use crate::support::{
+        Outcome, git_command, gitter_command, init, outcome, stdout, temp_dir, with_time_limit,
+    };
     use std::fs;
     use std::path::{Path, PathBuf};
 
@@ -512,9 +514,11 @@ mod long {
         // With a remote that does not answer, it takes no longer than the limit.
         git(&root.join("other"), &["config", "remote.origin.uploadpack", "sleep 60;"]);
         git(&root.join("other"), &["remote", "set-url", "origin", "../remote.git"]);
-        let (status, _, err) = gitter(&root, &["--timeout", "1s", "ls", "--fetch"]);
-        let warning = "warning: ./other not fetched: stopped after 1s\n";
-        assert_eq!((status, err), (0, format!("{note}{warning}")));
+        with_time_limit(|limit| {
+            let (status, _, err) = gitter(&root, &["--timeout", limit, "ls", "--fetch"]);
+            let warning = format!("warning: ./other not fetched: stopped after {limit}\n");
+            ((status, err), (0, format!("{note}{warning}")))
+        });
 
         // An invalid filter stops before anything is fetched.
         let (status, _, err) = gitter(&root, &["ls", "--fetch", "-f", "nothing:x"]);

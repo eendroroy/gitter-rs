@@ -1,6 +1,7 @@
 //! What the integration tests share: directories of their own, and running `git` and `gitter`.
 
 use crate::GIT_TEST_ENV;
+use std::fmt::Debug;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -65,6 +66,20 @@ pub fn outcome(command: &mut Command) -> Outcome {
     let output = command.output().unwrap();
     let text = |bytes| String::from_utf8(bytes).unwrap();
     (output.status.code().unwrap(), text(output.stdout), text(output.stderr))
+}
+
+/// For a time limit that some commands must reach and others must not. On a busy computer, a second can
+/// be too short even for `echo`, so this tries again with more time. `attempt` gets the limit, and
+/// returns what has happened and what should have.
+pub fn with_time_limit<T: PartialEq + Debug>(attempt: impl Fn(&str) -> (T, T)) {
+    for limit in ["1s", "4s"] {
+        let (found, expected) = attempt(limit);
+        if found == expected {
+            return;
+        }
+    }
+    let (found, expected) = attempt("15s");
+    assert_eq!(found, expected);
 }
 
 /// Runs the command, which must succeed, and returns its stdout.

@@ -194,6 +194,7 @@ Tests run the real program on real repositories, in `tests/integration`, with a 
 - **A fix** comes with a test that fails without it. Try that once.
 - **Odd repositories** need tests too: no commits, no remote, bare, a detached `HEAD`, one that cannot be opened.
 - **Any computer:** a test must not need the network, or a time or name of this computer. Skip it if a shell is not installed.
+- **A busy computer:** even `echo` can take longer than a second. Wait for what should happen, as `written_after` in `progress_tests.rs` does, instead of sleeping for as long as it usually takes. For `--timeout`, use `with_time_limit` of `tests/support`.
 
 ## Checklist
 

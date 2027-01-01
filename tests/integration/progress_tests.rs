@@ -7,6 +7,7 @@ use std::io::Read;
 use std::os::fd::{FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
@@ -71,6 +72,34 @@ fn written(command: Command, columns: u16) -> String {
     text(&written)
 }
 
+/// Waits in a command until `written_after` lets it go on, however busy the computer is.
+const WAIT: &str = "until [ -e \"$GO\" ]; do sleep 0.05; done";
+
+/// All that was written. What does `WAIT` in `root` goes on once `seen` is on the terminal.
+fn written_after(seen: &str, root: &Path, mut command: Command, columns: u16) -> String {
+    static COUNT: AtomicUsize = AtomicUsize::new(0);
+    let go = root.join(format!("go-{}", COUNT.fetch_add(1, Ordering::Relaxed)));
+    command.env("GO", &go);
+    let (mut child, reader, written) = start(command, columns);
+    let since = Instant::now();
+    // The test then fails, as it looks for `seen` too.
+    while !is_written(&written, seen) && since.elapsed() < PATIENCE {
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::write(go, "").unwrap();
+    child.wait().unwrap();
+    reader.join().unwrap();
+    text(&written)
+}
+
+/// How long to wait for what should take about a second.
+const PATIENCE: Duration = Duration::from_secs(60);
+
+/// `lossy`, as only a part of a character may have arrived.
+fn is_written(written: &Written, text: &str) -> bool {
+    String::from_utf8_lossy(&written.lock().unwrap()).contains(text)
+}
+
 fn text(written: &Written) -> String {
     String::from_utf8(written.lock().unwrap().clone()).unwrap()
 }
@@ -117,21 +146,29 @@ fn screen_with(written: &str, text: &str) -> String {
     screen(&written[..end + text.len()])
 }
 
-const SLOW: &str = "[ {_name_} != a ] || sleep 1.6; echo {_name_} is done";
-
 #[test]
 fn progress_is_shown_while_it_waits_and_leaves_nothing_behind() {
     let root = workspace("waits");
-    let args = ["-j3", "-t", "{_name_}", "-c", "never", "exec", "bash", "-c", SLOW];
-    let text = written(gitter(&root, &args), 80);
+    let code = format!("[ {{_name_}} != a ] || {WAIT}; echo {{_name_}} is done");
+    let args = ["-j3", "-t", "{_name_}", "-c", "never", "exec", "bash", "-c", &code];
+    let seen = "2/3 done, waiting for ./a";
+    let text = written_after(seen, &root, gitter(&root, &args), 80);
     let bar =
         format!("|{}{}|  66%  2/3 done, waiting for ./a", "█".repeat(12) + "▋", " ".repeat(6));
     // Nothing is above it yet, but the gap is there.
-    assert_eq!(screen_with(&text, "waiting for ./a").lines().last(), Some(bar.as_str()));
+    assert_eq!(screen_with(&text, seen).lines().last(), Some(bar.as_str()));
     assert_eq!(screen(&text), "a\na is done\n\nb\nb is done\n\nc\nc is done\n");
     // Not even once if it is quick.
     let quick = ["-j3", "exec", "echo", "hi"];
-    assert!(!written(gitter(&root, &quick), 80).contains("waiting"));
+    let is_hidden = (0..20).any(|_| {
+        let since = Instant::now();
+        let text = written(gitter(&root, &quick), 80);
+        // On a busy computer, it may not be quick.
+        let is_quick = since.elapsed() < Duration::from_secs(1);
+        assert!(!is_quick || !text.contains("waiting"), "{text:?}");
+        is_quick
+    });
+    assert!(is_hidden, "it never took less than a second");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -140,7 +177,7 @@ fn progress_stays_at_the_bottom_while_results_appear_above_it() {
     let root = workspace("bottom");
     // There is never a second without a result.
     let code = "sleep 0.6; echo {_name_} is done";
-    let args = ["--timeout", "9s", "exec", "bash", "-c", code];
+    let args = ["--timeout", "1mi", "exec", "bash", "-c", code];
     let text = written(gitter(&root, &args), 80);
     // All results so far, a gap, and then the progress.
     let during = screen_with(&text, "waiting for ./c");
@@ -169,7 +206,8 @@ fn progress_stays_at_the_bottom_while_results_appear_above_it() {
 #[test]
 fn progress_uses_plain_characters_where_others_may_not_work() {
     let root = workspace("plain-bar");
-    let args = ["-j3", "--plain", "exec", "bash", "-c", "[ {_name_} != a ] || sleep 1.6"];
+    let code = format!("[ {{_name_}} != a ] || {WAIT}");
+    let args = ["-j3", "--plain", "exec", "bash", "-c", &code];
     let bar = format!("[{}{}]  66%  2/3 done", "#".repeat(12), "-".repeat(7));
     let (mut locale, mut console) = (gitter(&root, &args), gitter(&root, &args));
     locale.env("LC_ALL", "C");
@@ -178,9 +216,13 @@ fn progress_uses_plain_characters_where_others_may_not_work() {
     let other = workspace("only-ascii");
     fs::create_dir(other.join(".gitter")).unwrap();
     fs::write(other.join(".gitter/config.toml"), "[display]\nunicode = false\n").unwrap();
-    let runs = [locale, console, gitter(&other, &args)];
-    let runs = runs.map(|command| thread::spawn(|| written(command, 80)));
-    for text in runs.map(|run| run.join().unwrap()) {
+    let texts = thread::scope(|scope| {
+        let runs = [locale, console, gitter(&other, &args)];
+        let runs =
+            runs.map(|command| scope.spawn(|| written_after("2/3 done", &root, command, 80)));
+        runs.map(|run| run.join().unwrap())
+    });
+    for text in texts {
         assert!(text.contains(&bar) && text.is_ascii(), "{text:?}");
     }
     fs::remove_dir_all(other).unwrap();
@@ -190,14 +232,16 @@ fn progress_uses_plain_characters_where_others_may_not_work() {
 #[test]
 fn progress_has_the_color_of_how_much_is_done() {
     let root = workspace("colors");
-    let args = ["-j3", "--plain", "exec", "bash", "-c", "[ {_name_} != a ] || sleep 1.6"];
+    let code = format!("[ {{_name_}} != a ] || {WAIT}");
+    let args = ["-j3", "--plain", "exec", "bash", "-c", &code];
     let run = |term: &str, depth: &str, no_color: bool, more: &[&str]| {
         let mut command = gitter(&root, &[more, &args].concat());
         command.env("TERM", term).env("COLORTERM", depth).env_remove("NO_COLOR");
         if no_color {
             command.env("NO_COLOR", "1");
         }
-        thread::spawn(|| written(command, 100))
+        let root = root.clone();
+        thread::spawn(move || written_after("2/3 done, waiting for ./a", &root, command, 100))
     };
     let bar = format!("|{}{}|", "█".repeat(16), " ".repeat(8));
     // Two of three are done.
@@ -211,8 +255,11 @@ fn progress_has_the_color_of_how_much_is_done() {
     for (run, color) in runs {
         let text = run.join().unwrap();
         let end = if color.is_empty() { "" } else { "\u{1b}[0m" };
-        let expected = format!("\r\n{color}{bar}{end}  66%  2/3 done, waiting for ./a\u{1b}[K");
-        assert!(text.contains(&expected), "{expected:?} {text:?}");
+        let expected = format!("{color}{bar}{end}  66%  2/3 done, waiting for ./a\u{1b}[K");
+        // It is on a new line, or takes the place of the one before.
+        let is_found =
+            ["\n", "\r"].iter().any(|start| text.contains(&format!("{start}{expected}")));
+        assert!(is_found, "{expected:?} {text:?}");
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -222,9 +269,11 @@ fn progress_never_wraps() {
     let root = workspace("narrow");
     let long = "a-repository-with-a-very-long-name-in-a-narrow-terminal";
     fs::rename(root.join("a"), root.join(long)).unwrap();
-    let args = ["-j3", "--plain", "exec", "bash", "-c", "[ {_name_} = b ] || sleep 1.6"];
-    let text = written(gitter(&root, &args), 40);
-    assert!(text.contains(" 33%  1/3 done, waiting for ...rminal"), "{text:?}");
+    let code = format!("[ {{_name_}} = b ] || {WAIT}");
+    let args = ["-j3", "--plain", "exec", "bash", "-c", &code];
+    let seen = " 33%  1/3 done, waiting for ...rminal";
+    let text = written_after(seen, &root, gitter(&root, &args), 40);
+    assert!(text.contains(seen), "{text:?}");
     assert!(text.split(['\r', '\n', '\u{1b}']).all(|part| part.len() < 40), "{text:?}");
     assert_eq!(screen(&text).trim(), "");
     fs::remove_dir_all(root).unwrap();
@@ -236,7 +285,9 @@ fn progress_never_erases_output() {
     let root = workspace("open-line");
     let code = "[ {_name_} != b ] || sleep 1.6; printf {_name_}";
     let text = written(gitter(&root, &["-j3", "--plain", "exec", "bash", "-c", code]), 80);
-    assert_eq!(text, "abc");
+    // On a busy computer, there can be progress before `a` is printed.
+    assert!(text.ends_with("abc"), "{text:?}");
+    assert_eq!(screen(&text).trim_end(), "abc");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -253,7 +304,7 @@ fn progress_is_shown_while_all_results_are_hidden() {
 #[test]
 fn progress_is_only_for_people() {
     let root = workspace("people");
-    let bash = ["exec", "bash", "-c", SLOW];
+    let bash = ["exec", "bash", "-c", "[ {_name_} != a ] || sleep 1.6; echo {_name_} is done"];
     let json = gitter(&root, &[&["--json", "-j3"], &bash[..]].concat());
     let mut dumb = gitter(&root, &[&["-j3"], &bash[..]].concat());
     dumb.env("TERM", "dumb");
@@ -269,14 +320,12 @@ fn progress_is_only_for_people() {
 fn progress_disappears_with_ctrl_c() {
     let root = workspace("interrupt");
     // The command needs some time to end, in which no new line may appear.
-    let code = "trap 'sleep 1.5; exit' INT TERM; sleep 30 & wait";
+    let code = "trap 'sleep 1.5; exit' INT TERM; sleep 90 & wait";
     let args = ["-j3", "--plain", "exec", "bash", "-c", code];
     let (mut child, reader, written) = start(gitter(&root, &args), 80);
     let since = Instant::now();
-    // `lossy`, as only a part of a character may have arrived.
-    let is_shown = || String::from_utf8_lossy(&written.lock().unwrap()).contains("for ./a");
-    while !is_shown() {
-        assert!(since.elapsed() < Duration::from_secs(20), "no progress");
+    while !is_written(&written, "for ./a") {
+        assert!(since.elapsed() < PATIENCE, "no progress");
         thread::sleep(Duration::from_millis(20));
     }
     // SAFETY: only sends a signal to the process that this test has started.

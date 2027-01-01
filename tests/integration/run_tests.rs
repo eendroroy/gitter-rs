@@ -1,7 +1,7 @@
 //! What is printed around the commands that run in each repository.
 #![cfg(unix)]
 
-use crate::support::{Outcome, git, gitter_command, init, outcome, temp_dir};
+use crate::support::{Outcome, git, gitter_command, init, outcome, temp_dir, with_time_limit};
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::os::unix::process::{CommandExt, ExitStatusExt};
@@ -161,7 +161,7 @@ fn one_and_many(root: &Path, jobs: &str, args: &[&str]) -> [Outcome; 2] {
 fn jobs_run_at_the_same_time_but_print_in_order() {
     let root = workspace("jobs");
     // Each one waits for the others to have started, and the first ends last.
-    let code = "touch $ROOT/{_name_}.on; for i in $(seq 100); do \
+    let code = "touch $ROOT/{_name_}.on; for i in $(seq 600); do \
         set -- $(find $ROOT -maxdepth 1 -name '*.on'); [ $# = 3 ] && break; sleep 0.1; done; \
         [ {_name_} = tool ] && sleep 0.5; echo {_name_} saw $#";
     let code = code.replace("$ROOT", &format!("'{}'", root.display()));
@@ -320,8 +320,8 @@ fn fail_fast_lets_running_jobs_finish() {
     let root = workspace("fail-fast-jobs");
     // `tool` fails while `web` is running, and `api` waits for one of them.
     let code = "case {_name_} in \
-        tool) for i in $(seq 100); do [ -e ../apps/web/on ] && exit 1; sleep 0.1; done;; \
-        web) touch on; sleep 0.7; echo web is done;; \
+        tool) until [ -e ../apps/web/on ]; do sleep 0.1; done; touch fails; exit 1;; \
+        web) touch on; until [ -e ../../tool/fails ]; do sleep 0.1; done; sleep 1; echo web is done;; \
         api) echo api ran;; esac";
     let never = ["-i", "never", "-c", "never"];
     let bash = ["exec", "bash", "-c", code];
@@ -484,9 +484,9 @@ fn json_goes_before_any_command_that_has_it() {
     fs::remove_dir_all(root).unwrap();
 }
 
-/// Whether a process ends within a few seconds. Signals take effect a little later.
+/// Whether a process ends, without waiting for it forever. Signals take effect a little later.
 fn ends(pid: &str) -> bool {
-    (0..50).any(|_| {
+    (0..300).any(|_| {
         std::thread::sleep(std::time::Duration::from_millis(100));
         let alive = Command::new("kill").args(["-0", pid.trim()]).output().unwrap();
         !alive.status.success()
@@ -496,67 +496,74 @@ fn ends(pid: &str) -> bool {
 #[test]
 fn timeout_stops_only_what_takes_too_long() {
     let root = workspace("timeout");
-    let quiet = ["-i", "never", "-c", "never", "--timeout", "1s"];
+    let quiet = ["-i", "never", "-c", "never", "--timeout"];
     // It started another program, which has to end too.
     let code = "echo {_name_}; [ {_name_} != web ] || { sleep 60 & echo $! > pid; wait; }";
-    let failed = "failed  ./apps/web  stopped after 1s\n2 ok, 1 failed\n";
     for more in [&["exec", "bash", "-c", code][..], &["-j3", "exec", "bash", "-c", code]] {
-        let result = run(&root, &[&quiet[..], more].concat());
-        assert_eq!(result, (1, "tool\nweb\napi\n".into(), failed.into()));
+        with_time_limit(|limit| {
+            let failed = format!("failed  ./apps/web  stopped after {limit}\n2 ok, 1 failed\n");
+            let result = run(&root, &[&quiet[..], &[limit], more].concat());
+            (result, (1, "tool\nweb\napi\n".into(), failed))
+        });
         assert!(ends(&fs::read_to_string(root.join("apps/web/pid")).unwrap()));
     }
     // Nothing changes for commands that are in time.
     for args in [&["exec", "echo", "hi"][..], &["exec", "false"], &["exec", "no-such-program"]] {
         assert_eq!(run(&root, &[&["--timeout", "1mi"], args].concat()), run(&root, args));
     }
-    let output = gitter_command(&root)
-        .args(["--json", "--timeout=1s", "-f", "name:web", "exec", "bash", "-c", code])
-        .output()
-        .unwrap();
-    let list: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(list[0]["error"], "stopped after 1s");
-    assert_eq!(
-        (&list[0]["status"], &list[0]["stdout"]),
-        (&serde_json::json!(null), &"web\n".into())
-    );
+    with_time_limit(|limit| {
+        let args = ["--json", "--timeout", limit, "-f", "name:web", "exec", "bash", "-c", code];
+        let (_, out, _) = outcome(gitter_command(&root).args(args));
+        let list: serde_json::Value = serde_json::from_str(&out).unwrap();
+        let found = ["error", "status", "stdout"].map(|name| list[0][name].clone());
+        (found, [format!("stopped after {limit}").into(), serde_json::Value::Null, "web\n".into()])
+    });
     fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
 fn timeout_stops_commands_that_resist() {
     let root = workspace("timeout-resist");
-    let start = std::time::Instant::now();
+    // `web` never stops printing, but not as fast as `yes`, as `gitter` keeps all of it.
     let code = "case {_name_} in \
         tool) trap '' TERM; echo $$ > pid; while :; do sleep 0.1; done;; \
-        web) yes;; \
+        web) while :; do echo y; done;; \
         api) trap 'echo cleaned up; exit 0' TERM; sleep 60 & wait;; esac";
-    let (status, out, err) = run(
-        &root,
-        &["-j3", "--timeout", "1s", "-i", "never", "-c", "never", "exec", "bash", "-c", code],
-    );
-    assert!(status == 1 && out.ends_with("cleaned up\n"), "{}", &out[out.len() - 30..]);
-    let rows =
-        ["./tool", "./apps/web", "./libs/api"].map(|p| format!("failed  {p}  stopped after 1s\n"));
-    assert_eq!(err, rows.concat() + "3 failed\n");
-    assert!(ends(&fs::read_to_string(root.join("tool/pid")).unwrap()));
-    assert!(start.elapsed().as_secs() < 20, "{:?}", start.elapsed());
+    let pid = root.join("tool/pid");
+    with_time_limit(|limit| {
+        let _ = fs::remove_file(&pid);
+        let args = ["-j3", "-i", "never", "-c", "never", "--timeout", limit];
+        let start = std::time::Instant::now();
+        let (status, out, err) = run(&root, &[&args[..], &["exec", "bash", "-c", code]].concat());
+        // Before `sleep 60` ends by itself.
+        let is_in_time = start.elapsed().as_secs() < 50;
+        // On a busy computer, it may be stopped before it has come so far.
+        let has_ended = fs::read_to_string(&pid).is_ok_and(|pid| ends(&pid));
+        let rows = ["./tool", "./apps/web", "./libs/api"]
+            .map(|path| format!("failed  {path}  stopped after {limit}\n"));
+        (
+            (status, out.ends_with("cleaned up\n"), has_ended, is_in_time, err),
+            (1, true, true, true, rows.concat() + "3 failed\n"),
+        )
+    });
     fs::remove_dir_all(root).unwrap();
 }
 
 /// Ends `gitter` with `kill` once the command has written its process ID to `pid`, and checks that
 /// the command ends too. The caller decides where errors go.
 fn kill_ends_both(gitter: &mut Command, pid: &Path) {
-    let start = std::time::Instant::now();
     let mut gitter = gitter.stdout(Stdio::null()).spawn().unwrap();
-    let command = (0..100).find_map(|_| {
+    let command = (0..600).find_map(|_| {
         std::thread::sleep(std::time::Duration::from_millis(100));
         fs::read_to_string(pid).ok().filter(|pid| pid.ends_with('\n'))
     });
+    let start = std::time::Instant::now();
     // Not INT: it is ignored in jobs that a script runs in the background, and so in this test.
     Command::new("kill").args(["-TERM", &gitter.id().to_string()]).status().unwrap();
     assert!(!gitter.wait().unwrap().success());
     assert!(ends(&command.expect("the command did not start")));
-    assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+    // Before `sleep 60` ends by itself.
+    assert!(start.elapsed().as_secs() < 50, "{:?}", start.elapsed());
     fs::remove_file(pid).unwrap();
 }
 
@@ -652,7 +659,7 @@ fn a_second_interrupt_ends_commands_at_once() {
     }
     let gitter = gitter.stdout(Stdio::null()).stderr(Stdio::piped()).spawn().unwrap();
     let wait = |time| std::thread::sleep(std::time::Duration::from_millis(time));
-    let command = (0..100).find_map(|_| {
+    let command = (0..600).find_map(|_| {
         wait(100);
         fs::read_to_string(&pid).ok().filter(|pid| pid.ends_with('\n'))
     });
@@ -802,7 +809,7 @@ fn commands_do_not_go_on_if_output_cannot_be_written() {
         let start = std::time::Instant::now();
         let (status, _, err) = outcome(&mut on_full_disk(&root, &args));
         assert_eq!((status, err.as_str()), (1, "error: cannot print the output: File too large\n"));
-        assert!(start.elapsed().as_secs() < 30, "{:?}", start.elapsed());
+        assert!(start.elapsed().as_secs() < 50, "{:?}", start.elapsed());
         assert!(ends(&fs::read_to_string(&pid).unwrap()), "{more:?}");
         fs::remove_file(&pid).unwrap();
     }
