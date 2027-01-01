@@ -1,7 +1,7 @@
 //! Filters, placeholders and orders for branches, tags and other details.
 #![cfg(unix)]
 
-use crate::support::{Outcome, git, gitter_command, init, outcome, temp_dir};
+use crate::support::{Outcome, git, git_command, gitter_command, init, outcome, temp_dir};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -488,5 +488,32 @@ fn fetched_is_the_time_of_the_last_successful_fetch() {
     // One of gitter counts too.
     assert_eq!(gitter(&root, &["ls", "--fetch", "-f", "name:fresh"]).0, 0);
     assert_eq!(names(&root, "fetched:<1h"), "fresh old");
+    fs::remove_dir_all(root).unwrap();
+}
+
+/// Each commit is half an hour older or younger than a number of days. In some of these, the clocks
+/// were changed since then, whenever this test runs.
+#[test]
+fn active_is_right_after_the_clocks_have_changed() {
+    let root = temp_dir("detail-clocks");
+    let now = chrono::Utc::now().timestamp();
+    for days in [60, 120, 180, 240, 300] {
+        for (name, seconds) in [("older", 1800), ("younger", -1800)] {
+            let repo = root.join(format!("{name}-{days}"));
+            init(&repo);
+            let date = format!("{} +0000", now - days * 86400 - seconds);
+            let mut command = git_command(&repo);
+            command.args(["commit", "-q", "--allow-empty", "-m", "x"]);
+            command.env("GIT_AUTHOR_DATE", &date).env("GIT_COMMITTER_DATE", &date);
+            assert!(command.status().unwrap().success());
+        }
+        for (sign, expected) in [("<", "younger"), (">", "older")] {
+            let filter = format!("name:+-{days} && active:{sign}{days}d");
+            let mut command = gitter_command(&root);
+            command.env("TZ", "EST5EDT,M3.2.0,M11.1.0");
+            let (_, out, err) = outcome(command.args(["ls", "-f", &filter, "-t", "{_name_}"]));
+            assert_eq!(out, format!("{expected}-{days}\n"), "{filter}: {err}");
+        }
+    }
     fs::remove_dir_all(root).unwrap();
 }

@@ -32,6 +32,7 @@ What changed in each version of `gitter`, newest first.
 
 ### Fixed
 
+- `active:` is no longer wrong by an hour if the clocks were changed since the commit.
 - `gitter meta status` and `sync` no longer report a wrong remote if the recorded address is the one in the configuration of the project, but Git replaces it because of `url.<base>.insteadOf`.
 
 ## [0.7.0] - 2026-12-30

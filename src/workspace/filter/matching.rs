@@ -6,7 +6,7 @@ use crate::print_warn;
 use crate::repository::needed::Needed;
 use crate::repository::properties::Properties;
 use crate::style::one_line;
-use chrono::{DateTime, Duration, Local, NaiveDateTime, Utc};
+use chrono::{DateTime, Duration, Utc};
 
 impl ParsedFilter {
     fn matches(&self, repo_prop: &Properties) -> bool {
@@ -59,22 +59,19 @@ impl ParsedFilter {
                 _ => false,
             },
             FilterType::Active => {
-                let commit_time =
-                    match ParsedFilter::parse_with_system_offset(&repo_prop.absolute_time) {
-                        Some(dt) => dt,
-                        _ => {
-                            let name = one_line(&repo_prop.name);
-                            if repo_prop.repo_path.as_os_str().is_empty() {
-                                print_warn!("{name} is not cloned yet, so its age is unknown");
-                            } else if repo_prop.absolute_time.is_empty() {
-                                print_warn!("{name} has no commits, so its age is unknown");
-                            } else {
-                                print_warn!("{name} has a commit without a valid time");
-                            }
-                            return false;
-                        }
-                    };
-                self.evaluate_age(commit_time)
+                let time = repo_prop.timestamp.and_then(|time| DateTime::from_timestamp(time, 0));
+                let Some(time) = time else {
+                    let name = one_line(&repo_prop.name);
+                    if repo_prop.repo_path.as_os_str().is_empty() {
+                        print_warn!("{name} is not cloned yet, so its age is unknown");
+                    } else if repo_prop.timestamp.is_none() {
+                        print_warn!("{name} has no commits, so its age is unknown");
+                    } else {
+                        print_warn!("{name} has a commit without a valid time");
+                    }
+                    return false;
+                };
+                self.evaluate_age(time)
             }
             // Usually it is not known, for example after cloning, so there is no warning.
             FilterType::Fetched => repo_prop
@@ -121,13 +118,6 @@ impl ParsedFilter {
             FilterCondition::CountExact(n) => count == n,
             _ => false,
         })
-    }
-
-    fn parse_with_system_offset(s: &str) -> Option<DateTime<Utc>> {
-        let naive = NaiveDateTime::parse_from_str(s, "%Y-%m-%d %H:%M:%S").ok()?;
-        let local_offset = *Local::now().offset();
-        let local_dt = naive.and_local_timezone(local_offset).single()?;
-        Some(local_dt.with_timezone(&Utc))
     }
 }
 
