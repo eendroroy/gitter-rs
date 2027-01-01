@@ -4,7 +4,7 @@ use crate::eprintln;
 use crate::failed::last_failed;
 use crate::meta::store;
 use crate::placeholder::processor::needed_for;
-use crate::print::warn_unknown_placeholders;
+use crate::print::{warn_unknown_age, warn_unknown_placeholders};
 use crate::print_warn;
 use crate::repository::needed::Needed;
 use crate::repository::properties::shown_path;
@@ -38,6 +38,9 @@ pub async fn find_repos(search: Search) -> Result<Found, Stop> {
     let fetch = |dirs: &[PathBuf]| fetch(&search.fetch, dirs, &base_path);
     let mut repos =
         Repositories::new(repositories, &base_path, filter.as_ref(), display, labels, fetch).await;
+    for (name, reason) in &repos.without_age {
+        warn_unknown_age(name, reason);
+    }
     repos.unopened = found.unopened.into_iter().map(|dir| dir.path).collect();
 
     repos.sort(sort, *reverse);

@@ -31,6 +31,8 @@ pub struct Repositories {
     pub unreadable: Vec<Unreadable>,
     /// Those for which the filter could not be checked.
     pub undecided: Vec<Unreadable>,
+    /// Names of those whose age the filter needs, but nobody knows, and why.
+    pub without_age: Vec<(String, &'static str)>,
     /// Directories that could not be searched for repositories.
     pub unopened: Vec<PathBuf>,
     pub total: usize, // before filtering
@@ -108,9 +110,15 @@ impl Repositories {
 
         let total = props.len() + unreadable.len();
         let mut undecided = Vec::new();
+        let mut without_age = Vec::new();
         if let Some(filter) = filter {
             undecided = std::mem::take(&mut unreadable);
-            props.retain(|p| filter.matches(p));
+            props.retain(|p| {
+                let (matches, unknown_age) = filter.matches(p);
+                without_age.extend(unknown_age.map(|reason| (p.name.clone(), reason)));
+                matches
+            });
+            without_age.sort();
         }
         if filter_first {
             fetch(&props.iter().map(|p| p.repo_path.clone()).collect::<Vec<_>>());
@@ -133,6 +141,7 @@ impl Repositories {
             props,
             unreadable,
             undecided,
+            without_age,
             unopened: Vec::new(),
             total,
             lens: PropertyLengths::default(),

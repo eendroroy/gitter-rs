@@ -2,7 +2,7 @@ use crate::contract::Search;
 use crate::eprintln;
 use crate::placeholder::processor::unknown_placeholders;
 use crate::print_warn;
-use crate::style::tip;
+use crate::style::{one_line, tip};
 use crate::workspace::repositories::{Repositories, Unreadable};
 use std::path::Path;
 
@@ -16,6 +16,11 @@ pub fn warn_all_undecided(repos: &Repositories) {
     for Unreadable { props, reason } in &repos.undecided {
         warn_undecided(&props.shown_repo(), reason);
     }
+}
+
+/// A filter for the age does not match if the age is not known.
+pub fn warn_unknown_age(name: &str, reason: &str) {
+    print_warn!("{} {reason}", one_line(name));
 }
 
 /// Only for templates. In a command, such text may be meant as it is.

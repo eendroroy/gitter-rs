@@ -517,3 +517,29 @@ fn active_is_right_after_the_clocks_have_changed() {
     }
     fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn an_unknown_age_is_one_warning_for_each_repository() {
+    let root = workspace("no-age", &["full"]);
+    for repo in ["new-b", "new-a"] {
+        init(&root.join(repo));
+    }
+    let warning = "warning: new-a has no commits, so its age is unknown\n\
+        warning: new-b has no commits, so its age is unknown\n";
+    for (filter, expected, warnings) in [
+        ("active:<1d || active:>2d", "full\n", warning),
+        ("!active:<1d && !active:>2d", "new-a\nnew-b\n", warning),
+        ("name:full && active:<1d", "full\n", ""), // it does not matter for the others
+    ] {
+        let (status, out, err) = gitter(&root, &["ls", "-f", filter, "-t", "{_name_}"]);
+        assert_eq!((status, out.as_str(), err.as_str()), (0, expected, warnings), "{filter}");
+    }
+    // The same for a command that gets them from the metafile.
+    let metafile =
+        "version = 1\n\n[[repos]]\npath = \"gone\"\nurl = \"https://example.com/gone.git\"\n";
+    fs::write(root.join(".gitter.meta.toml"), metafile).unwrap();
+    let (_, out, err) = gitter(&root, &["meta", "list", "-f", "active:<1d || active:>2d"]);
+    assert_eq!(out, "");
+    assert_eq!(err.matches("warning: gone is not cloned yet, so its age is unknown\n").count(), 1);
+    fs::remove_dir_all(root).unwrap();
+}

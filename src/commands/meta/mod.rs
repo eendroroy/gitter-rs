@@ -13,7 +13,7 @@ use crate::cli::args::{MetaArgs, MetaCommand, MetaStatusArgs};
 use crate::contract::{Plan, Search, Stop, View};
 use crate::crash::or_crashed;
 use crate::meta::{MetaFile, Metadata, normalize_path, same_url, store};
-use crate::print::warn_undecided;
+use crate::print::{warn_undecided, warn_unknown_age};
 use crate::print_warn;
 use crate::repository::helper::{Remote, get_written_urls};
 use crate::repository::open::open_if_there;
@@ -107,7 +107,11 @@ fn matching(search: &Search, recorded: &[Metadata]) -> Result<Vec<Metadata>, Sto
             }
         };
         props.labels = meta.labels.clone();
-        filter.matches(&props)
+        let (matches, unknown_age) = filter.matches(&props);
+        if let Some(reason) = unknown_age {
+            warn_unknown_age(&props.name, reason);
+        }
+        matches
     };
     Ok(recorded.iter().filter(matches).cloned().collect())
 }

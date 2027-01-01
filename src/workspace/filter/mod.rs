@@ -17,6 +17,10 @@ enum Expression {
     Or(Box<Expression>, Box<Expression>),
 }
 
+/// Why the age of the last commit is not known, if the filter asked for it. Completes a sentence that
+/// starts with the name of the repository.
+pub type UnknownAge = Option<&'static str>;
+
 /// A parsed filter expression.
 pub struct Filter(Expression);
 
@@ -31,8 +35,10 @@ impl Filter {
         !self.needed().can_change_by_fetch()
     }
 
-    pub fn matches(&self, props: &Properties) -> bool {
-        self.0.evaluate(props)
+    /// With an unknown age, `active:` does not match. Then, the caller should say so.
+    pub fn matches(&self, props: &Properties) -> (bool, UnknownAge) {
+        let mut unknown_age = None;
+        (self.0.evaluate(props, &mut unknown_age), unknown_age)
     }
 }
 

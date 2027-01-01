@@ -1,15 +1,13 @@
 //! Whether a repository matches a filter, and what must be known about it for that.
 
-use super::Expression;
 use super::clause::{FilterCondition, FilterType, ParsedFilter};
-use crate::print_warn;
+use super::{Expression, UnknownAge};
 use crate::repository::needed::Needed;
 use crate::repository::properties::Properties;
-use crate::style::one_line;
 use chrono::{DateTime, Duration, Utc};
 
 impl ParsedFilter {
-    fn matches(&self, repo_prop: &Properties) -> bool {
+    fn matches(&self, repo_prop: &Properties, unknown_age: &mut UnknownAge) -> bool {
         let matched = match &self.filter_type {
             FilterType::Path => self.evaluate_condition(&repo_prop.relative_path),
             FilterType::Name => self.evaluate_condition(&repo_prop.name),
@@ -61,14 +59,13 @@ impl ParsedFilter {
             FilterType::Active => {
                 let time = repo_prop.timestamp.and_then(|time| DateTime::from_timestamp(time, 0));
                 let Some(time) = time else {
-                    let name = one_line(&repo_prop.name);
-                    if repo_prop.repo_path.as_os_str().is_empty() {
-                        print_warn!("{name} is not cloned yet, so its age is unknown");
+                    *unknown_age = Some(if repo_prop.repo_path.as_os_str().is_empty() {
+                        "is not cloned yet, so its age is unknown"
                     } else if repo_prop.timestamp.is_none() {
-                        print_warn!("{name} has no commits, so its age is unknown");
+                        "has no commits, so its age is unknown"
                     } else {
-                        print_warn!("{name} has a commit without a valid time");
-                    }
+                        "has a commit without a valid time"
+                    });
                     return false;
                 };
                 self.evaluate_age(time)
@@ -152,12 +149,17 @@ impl Expression {
         }
     }
 
-    pub fn evaluate(&self, repo_prop: &Properties) -> bool {
+    /// Sets `unknown_age` if the age decides, but nobody knows it.
+    pub fn evaluate(&self, props: &Properties, unknown_age: &mut UnknownAge) -> bool {
         match self {
-            Expression::Filter(f) => f.matches(repo_prop),
-            Expression::Not(expr) => !expr.evaluate(repo_prop),
-            Expression::And(left, right) => left.evaluate(repo_prop) && right.evaluate(repo_prop),
-            Expression::Or(left, right) => left.evaluate(repo_prop) || right.evaluate(repo_prop),
+            Expression::Filter(f) => f.matches(props, unknown_age),
+            Expression::Not(expr) => !expr.evaluate(props, unknown_age),
+            Expression::And(left, right) => {
+                left.evaluate(props, unknown_age) && right.evaluate(props, unknown_age)
+            }
+            Expression::Or(left, right) => {
+                left.evaluate(props, unknown_age) || right.evaluate(props, unknown_age)
+            }
         }
     }
 }
