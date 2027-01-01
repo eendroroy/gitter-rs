@@ -6,6 +6,10 @@ What changed in each version of `gitter`, newest first.
 
 ## [Unreleased]
 
+## [0.8.0] - 2027-01-01
+
+More ways to find projects, such as by file, tag or local branch, results that are grouped or left out if empty, and a progress bar for what takes longer.
+
 ### New
 
 - `has:` finds projects with a file or directory: `gitter exec -f 'has:Cargo.toml' cargo test`, or `gitter ls -f '!has:LICENSE'` for those without one. See [how](docs/filters.md#by-file).
@@ -428,7 +432,8 @@ The first version. It can:
 - skip the projects you name in a `.gitterignore` file;
 - complete commands for you when you press Tab, and explain itself with built-in help.
 
-[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.7.0...development
+[Unreleased]: https://github.com/eendroroy/gitter-rs/compare/0.8.0...development
+[0.8.0]: https://github.com/eendroroy/gitter-rs/compare/0.7.0...0.8.0
 [0.7.0]: https://github.com/eendroroy/gitter-rs/compare/0.6.1...0.7.0
 [0.6.1]: https://github.com/eendroroy/gitter-rs/compare/0.6.0...0.6.1
 [0.6.0]: https://github.com/eendroroy/gitter-rs/compare/0.5.0...0.6.0
