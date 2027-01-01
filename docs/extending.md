@@ -364,10 +364,13 @@ Prefer the first. `validate/mod.rs` passes the others on, as only the command li
 1. Add a field to `Properties` in `repository/properties.rs`, and fill it in `fill`, with a function in `repository/helper`. If the column can be aligned, add its width to `PropertyLengths` in `property_lengths.rs`.
 2. Add an entry to the table in `placeholder/holder.rs`. `gitter help placeholders` lists it from there.
 3. If it needs work to read, add its tag to `Needed::for_tag` in `repository/needed.rs`. Without that, the value stays empty.
-4. Add it to [placeholders](placeholders.md), to `tests/scripts/print_placeholders.sh`, and to `tests/integration/placeholders_tests.rs`. A test fails if the script lacks one.
+4. If it is text from others, such as a name or a message, add the field to `Properties::shown`, and an address also to `without_passwords`. Otherwise it could [control the terminal](architecture.md#real-values-and-shown-values) or show a password.
+5. If it is useful there, add it to `--json` in `print/json.rs` and to `--long` in `print/details.rs`, and describe both in [listing](listing.md).
+6. To sort by it, name it in `NAMES` in `workspace/sort.rs`, and in the help of `--sort` in `cli/args/repo_args.rs`. A number or a time also belongs in `SortValue::new` in `sort.rs`, or it is sorted as text.
+7. Add it to [placeholders](placeholders.md), to `tests/scripts/print_placeholders.sh`, and to `tests/integration/placeholders_tests.rs`. A test fails if the script lacks one.
 
 ## Add a filter
 
 1. Add it to `FilterType` in `workspace/filter/clause.rs`, and follow the compiler to where it is parsed there, and compared in `matching.rs`.
 2. Name the details it reads, so that they are there when the filter runs. If `git fetch` can never change them, they may go into `SAME_AFTER_FETCH` in `needed.rs`, and into the list in [fetch first](listing.md#fetch-first).
-3. Add it to `commands/help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`.
+3. Add it to `commands/help/print_filter_help.rs`, [filters](filters.md) and `tests/integration/filter_tests.rs`. If it takes no value, refuse one, as for `dirty:`.

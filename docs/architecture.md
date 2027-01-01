@@ -99,7 +99,7 @@ Where to look for something, and where new code belongs:
 | `style`, `macros` | Colors, widths and the look of messages, and the macros that print |
 | `crash.rs` | Turns a panic into the error of one repository |
 | `replace.rs` | Replaces a file in one step: writes a new one next to it, and renames it |
-| `address.rs` | Leaves out the password in the address of a remote |
+| `address.rs` | What the address of a remote says: `without_password` leaves out the password, and `web_page` guesses the page that belongs to it |
 
 If you are not sure between a command and `repository`, ask if the code would still make sense without a command line. `finished_branches` in `repository/finished.rs` finds the branches that can go. `commands/tidy.rs` decides what to print, what to delete and which outcome that is.
 
