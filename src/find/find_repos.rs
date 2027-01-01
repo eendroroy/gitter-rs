@@ -7,7 +7,7 @@ use crate::placeholder::processor::needed_for;
 use crate::print::{warn_unknown_age, warn_unknown_placeholders};
 use crate::print_warn;
 use crate::repository::needed::Needed;
-use crate::repository::properties::shown_path;
+use crate::repository::shown::shown_path;
 use crate::style::tip;
 use crate::workspace::find_repo_dirs::{Unopened, find_repo_dirs, open_directory};
 use crate::workspace::repositories::{Labels, Repositories};

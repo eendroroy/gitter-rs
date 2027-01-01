@@ -92,7 +92,7 @@ Where to look for something, and where new code belongs:
 | `failed.rs` | Remembers where the last command failed |
 | `workspace` | The repositories of a directory: finding them, `.gitterignore` with the [ignore](https://docs.rs/ignore) library, the filter and the sort order |
 | `placeholder` | The table of placeholders in `holder.rs`, and how to fill them in: `render_args.rs` in a list of arguments, `shell` in shell code |
-| `repository` | Facts about one repository, without printing them. `Properties` has its details, and `helper` reads each with [git2](https://docs.rs/git2). Longer questions have a file, such as `finished.rs` for `tidy`. `units.rs` has sizes, ages and durations as text |
+| `repository` | Facts about one repository, without printing them. `Properties` has its details, and `helper` reads each with [git2](https://docs.rs/git2). `shown.rs` has them as people see them. Longer questions have a file, such as `finished.rs` for `tidy`. `units.rs` has sizes, ages and durations as text |
 | `program` | Starts and stops other programs. `run_parallel.rs` runs several at once and captures their output, `limit.rs` is for `--timeout`, `stop.rs` stops programs after it or on a signal, and `processes.rs` finds what they have started |
 | `status_line.rs` | The line at the bottom of the terminal that disappears again. The macros that print, and `program` when it stops, clear it |
 | `meta` | The metafile: format, checks, reading and writing |

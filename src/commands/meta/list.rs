@@ -3,7 +3,7 @@ use crate::STYLE;
 use crate::cli::args::MetaListArgs;
 use crate::contract::{Outcome, Search, Stop, View};
 use crate::print::Columns;
-use crate::repository::properties::or_missing;
+use crate::repository::shown::or_missing;
 use crate::style::{display_width, padding};
 use crate::{eprintln, println};
 use serde_json::json;

@@ -1,7 +1,7 @@
 use crate::STYLE;
 use crate::contract::View;
 use crate::meta::Metadata;
-use crate::repository::properties::shown_path;
+use crate::repository::shown::shown_path;
 use crate::style::{display_width, one_line, padding};
 use crate::{eprintln, println};
 use colored::{Color, Colorize};

@@ -5,7 +5,7 @@ use crate::contract::{Found, Outcome, Plan, Search, Stop, View};
 use crate::meta::{MetaFile, Metadata, store};
 use crate::print::{Columns, Mark, Report};
 use crate::repository::needed::Needed;
-use crate::repository::properties::shown_path;
+use crate::repository::shown::shown_path;
 use crate::workspace::find_repo_dirs::open_directory;
 use crate::workspace::repositories::Unreadable;
 use std::io::ErrorKind;

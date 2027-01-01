@@ -1,6 +1,7 @@
 //! How wide the columns of the details must be.
 
-use crate::repository::properties::{Properties, or_missing};
+use crate::repository::properties::Properties;
+use crate::repository::shown::or_missing;
 use crate::repository::units::age_unit;
 use crate::style::display_width;
 use std::cmp::max;

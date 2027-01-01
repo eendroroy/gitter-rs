@@ -364,7 +364,7 @@ Prefer the first. `validate/mod.rs` passes the others on, as only the command li
 1. Add a field to `Properties` in `repository/properties.rs`, and fill it in `fill`, with a function in `repository/helper`. If the column can be aligned, add its width to `PropertyLengths` in `property_lengths.rs`.
 2. Add an entry to the table in `placeholder/holder.rs`. `gitter help placeholders` lists it from there.
 3. If it needs work to read, add its tag to `Needed::for_tag` in `repository/needed.rs`. Without that, the value stays empty.
-4. If it is text from others, such as a name or a message, add the field to `Properties::shown`, and an address also to `without_passwords`. Otherwise it could [control the terminal](architecture.md#real-values-and-shown-values) or show a password.
+4. If it is text from others, such as a name or a message, add the field to `Properties::shown` in `repository/shown.rs`, and an address also to `without_passwords`. Otherwise it could [control the terminal](architecture.md#real-values-and-shown-values) or show a password.
 5. If it is useful there, add it to `--json` in `print/json.rs` and to `--long` in `print/details.rs`, and describe both in [listing](listing.md).
 6. To sort by it, name it in `NAMES` in `workspace/sort.rs`, and in the help of `--sort` in `cli/args/repo_args.rs`. A number or a time also belongs in `SortValue::new` in `sort.rs`, or it is sorted as text.
 7. Add it to [placeholders](placeholders.md), to `tests/scripts/print_placeholders.sh`, and to `tests/integration/placeholders_tests.rs`. A test fails if the script lacks one.

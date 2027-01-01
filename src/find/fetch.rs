@@ -2,7 +2,7 @@ use crate::contract::Fetch;
 use crate::eprintln;
 use crate::print::show_progress;
 use crate::program::{Accepted, Event, command, problem, run_parallel};
-use crate::repository::properties::shown_path;
+use crate::repository::shown::shown_path;
 use crate::style::{one_line, show_controls};
 use crate::{print_warn, status_line};
 use std::collections::HashSet;
